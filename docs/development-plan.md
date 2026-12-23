@@ -31,7 +31,7 @@ Claude added anything marked *(suggested)*, and every "Done when" line except th
 This is our analysis step, and the most important one.
 
 - **Jira test:** a small throwaway test on a real Jira site. It covers every point the design depends on, so we don't have to make a big change later. The points come from two checks of Jira's documentation.
-- **Tools:** what we build, test and release with, including GitHub Actions and the release method. Existing ADRs still apply.
+- **Tools:** what we build, test and release with, including GitHub Actions and the release method. Decided in [[0028-one-exact-rust-version|ADR-0028]] to [[0039-lock-releases-and-prove-their-origin|ADR-0039]].
 - **Agent workflow:** the skills and instructions agents follow, listed in [[agent-workflow]].
 
 **Done when** every Jira point is confirmed or designed around, the tools are recorded as ADRs, and the skills are ready to use.
