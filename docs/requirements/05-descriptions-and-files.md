@@ -2,8 +2,9 @@
 id: E05
 title: "Descriptions and files"
 status: draft
+applies_to: [Both]
 date: 2026-12-23
-tags: [requirements]
+tags: [requirements, epic]
 ---
 
 # E05 Descriptions and files

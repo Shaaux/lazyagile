@@ -2,8 +2,9 @@
 id: E17
 title: "Running your own server"
 status: draft
+applies_to: [Own server]
 date: 2026-12-23
-tags: [requirements]
+tags: [requirements, epic]
 ---
 
 # E17 Running your own server

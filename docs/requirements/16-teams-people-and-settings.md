@@ -2,8 +2,9 @@
 id: E16
 title: "Teams, people and settings"
 status: draft
+applies_to: [Both, Jira, Own server]
 date: 2026-12-23
-tags: [requirements]
+tags: [requirements, epic]
 ---
 
 # E16 Teams, people and settings

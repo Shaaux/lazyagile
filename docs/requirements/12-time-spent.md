@@ -2,8 +2,9 @@
 id: E12
 title: "Time spent"
 status: draft
+applies_to: [Both]
 date: 2026-12-23
-tags: [requirements]
+tags: [requirements, epic]
 ---
 
 # E12 Time spent

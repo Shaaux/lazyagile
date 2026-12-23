@@ -1,0 +1,41 @@
+filters:
+  and:
+    - file.inFolder("requirements")
+    - file.hasTag("epic")
+views:
+  - type: table
+    name: All
+    order:
+      - file.name
+      - title
+      - status
+      - applies_to
+    sort:
+      - property: file.name
+        direction: ASC
+  - type: table
+    name: Jira
+    filters:
+      and:
+        - note.applies_to.containsAny("Both", "Jira")
+    order:
+      - file.name
+      - title
+      - status
+      - applies_to
+    sort:
+      - property: file.name
+        direction: ASC
+  - type: table
+    name: Own server
+    filters:
+      and:
+        - note.applies_to.containsAny("Both", "Own server")
+    order:
+      - file.name
+      - title
+      - status
+      - applies_to
+    sort:
+      - property: file.name
+        direction: ASC

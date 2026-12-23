@@ -2,8 +2,9 @@
 id: E02
 title: "Jira connection"
 status: draft
+applies_to: [Jira]
 date: 2026-12-23
-tags: [requirements]
+tags: [requirements, epic]
 ---
 
 # E02 Jira connection

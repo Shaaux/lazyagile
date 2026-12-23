@@ -2,8 +2,9 @@
 id: E10
 title: "Backlog and sprints"
 status: draft
+applies_to: [Both]
 date: 2026-12-23
-tags: [requirements]
+tags: [requirements, epic]
 ---
 
 # E10 Backlog and sprints

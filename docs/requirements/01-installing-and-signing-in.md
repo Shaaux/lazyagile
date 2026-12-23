@@ -2,8 +2,9 @@
 id: E01
 title: "Installing and signing in"
 status: draft
+applies_to: [Both, Jira, Own server]
 date: 2026-12-23
-tags: [requirements]
+tags: [requirements, epic]
 ---
 
 # E01 Installing and signing in

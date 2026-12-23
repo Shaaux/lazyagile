@@ -2,8 +2,9 @@
 id: E13
 title: "Branches and pull requests"
 status: draft
+applies_to: [Both]
 date: 2026-12-23
-tags: [requirements]
+tags: [requirements, epic]
 ---
 
 # E13 Branches and pull requests

@@ -2,8 +2,9 @@
 id: E08
 title: "Home and notifications"
 status: draft
+applies_to: [Both]
 date: 2026-12-23
-tags: [requirements]
+tags: [requirements, epic]
 ---
 
 # E08 Home and notifications

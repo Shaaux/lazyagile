@@ -2,8 +2,9 @@
 id: E15
 title: "Work between teams"
 status: draft
+applies_to: [Both, Own server]
 date: 2026-12-23
-tags: [requirements]
+tags: [requirements, epic]
 ---
 
 # E15 Work between teams
