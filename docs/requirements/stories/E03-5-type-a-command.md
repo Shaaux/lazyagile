@@ -12,6 +12,6 @@ tags: [requirements, story]
 
 # E03-5 Type a command
 
-As a user, I want `:` commands, so that I can jump to anything by name.
-- A tab, a Dev view or an item number: `:board`, `:prs`, `:142`.
-- `:sprints`, `:closed`, `:people`, `:settings`, `:teams`, `:undo`, `:q`. Own server also: `:inbox`, `:sent`, `:everyone`.
+As a user, I want `:` commands, so that I can go to things by name.
+- They open a tab, a Dev view or an item number: `:board`, `:prs`, `:142`.
+- `:sprints`, `:closed`, `:people`, `:settings`, `:teams`, `:undo`, `:q`. Own server also has `:inbox`, `:sent`, `:everyone`.

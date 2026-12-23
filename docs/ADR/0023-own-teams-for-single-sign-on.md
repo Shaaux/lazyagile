@@ -13,4 +13,4 @@ tags: [adr, auth, teams]
 
 ## Why
 - Not every provider sends groups.
-- Groups are often about access, like VPN users, not teams.
+- Groups are often for access, like VPN users.

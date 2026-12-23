@@ -12,8 +12,8 @@ tags: [requirements, story]
 
 # E13-1 Create a branch from an item
 
-As a developer, I want a branch from the item, so that name and link are right by themselves.
-- `b` lists repositories I can push to and searches as I type. First those used in the same epic, then the team's, then the rest.
-- The branch is created at the provider, with the item's full number and title in its name, such as `feat/WEB-24-accept-invite`, and linked to the item.
+As a developer, I want to create a branch from an item, so that I don't have to name and link it myself.
+- `b` lists repositories I can push to and searches as I type. Those used in the same epic come first, then the team's, then the rest.
+- Lazyagile creates the branch at the provider, with the item's full number and title in its name, such as `feat/WEB-24-accept-invite`, and linked to the item.
 - An item can have branches in several repositories, all with the same name.
 - Without a connected provider, `b` asks to connect one.

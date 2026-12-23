@@ -1,87 +1,87 @@
 # lazyagile
 
-A keyboard-driven terminal tool for team project management: sprints, epics, user stories, subtasks and issues, without leaving the terminal. Renamed from lazysprint on 2026-12-23, because [a similar terminal app](https://github.com/simobrusch/lazysprint) already uses that name.
+A terminal tool, controlled from the keyboard, for managing a team's sprints, epics, user stories, subtasks and issues. It was called lazysprint until 2026-12-23, but [a similar terminal app](https://github.com/simobrusch/lazysprint) already has that name.
 
 ## Original idea
 
 - A TUI for managing sprints, epics, user stories and issues.
-- Vim keybindings, so the mouse is never needed.
+- Vim keybindings, so you never need the mouse.
 - GitHub/GitLab integration: sync branches and development status, create branches from issues.
 - Possibly lazygit integration.
 
 ## Decisions so far
 
-Recorded as ADRs: [[xREADME|ADR]].
+The [[xREADME|ADRs]] record these.
 
-- **For teams**, not only solo use.
-- **Online only.** No offline mode and no CRDTs: merges without conflicts are not always sensible merges (two people moving the same card, deleting an epic while someone adds to it).
-- **Connected to Jira, or on your own server.** The Jira connector is built first. On your own server, the TUI is a client with live updates over a websocket.
-- **Very easy to self-host**, with the option to offer it as a paid hosted service later.
-- **GitHub is an integration**, not the backend.
+- It is for teams as well as solo use.
+- It works online only, without an offline mode or CRDTs. A merge without conflicts can still be wrong, for example when two people move the same card, or someone deletes an epic while another person adds to it.
+- It connects to Jira or to your own server. We build the Jira connector first. On your own server, the TUI is a client with live updates over a websocket.
+- It must be very easy to self-host. We may offer a paid hosted service later.
+- GitHub is an integration, not the backend.
 
 ## Product direction
 
 Added 2026-12-22.
 
-- **Simple, clean and intuitive.** Easy navigation, and simple project and sprint management for each team.
-- **Workspace / team at the top of the screen**, for example `acme / platform`: the company, then the team whose sprint is open.
-- **Larger corporations too**, not only single teams.
+- It should be simple, clean and intuitive, with easy navigation and simple project and sprint management for each team.
+- The top of the screen shows workspace / team, for example `acme / platform`: the company, then the team whose sprint is open.
+- It should work for larger corporations as well as single teams.
 
 ### Later: management view
 
-Not being built now, but the design should leave room for it.
+We aren't building this now, but the design should leave room for it.
 
 - A zoomed-out level for CEOs, CTOs and similar roles, above the individual teams.
-- See how progress is going across the company.
-- Plan out a year, like the Plans feature in Jira but much simpler and cleaner.
+- Shows progress across the company.
+- Lets them plan a year, like Plans in Jira but much simpler and cleaner.
 
 ## Wanted features
 
 ### Images and videos in descriptions
 
-Added 2026-12-22. Goes together with editable descriptions that can hold clickable links, for example to a UI design or a video.
+Added 2026-12-22. Descriptions are also editable and can hold clickable links, for example to a UI design or a video.
 
 **How it should work**
 
-- Paste an image or video into the description of an issue. The description shows an icon and the file name, not the picture itself.
+- Paste an image or video into the description of an issue. The description shows an icon and the file name instead of the picture.
 - Click it, or move to it with the keyboard and press `enter`, to open it.
 
 **Suggested approach**
 
-- **Images:** fullscreen in the terminal where it can show real images, otherwise in the normal image viewer.
-- **Videos:** in a normal player window by default. The player mpv [can draw video inside a terminal](https://github.com/mpv-player/mpv/blob/master/DOCS/man/vo.rst), but it is heavy and likely to be choppy, especially over SSH.
-- **Pasting:** terminals normally only paste text, so Lazyagile reads the image from the clipboard itself. Attaching by file path is the backup.
-- **Storage:** files are stored on the Lazyagile server, so the whole team can see them.
+- **Images:** open fullscreen if the terminal can show images, otherwise in the normal image viewer.
+- **Videos:** open in a normal player window by default. mpv [can draw video inside a terminal](https://github.com/mpv-player/mpv/blob/master/DOCS/man/vo.rst), but that is heavy and probably choppy, especially over SSH.
+- **Pasting:** terminals normally only paste text, so Lazyagile reads the image from the clipboard. You can also attach a file by its path.
+- **Storage:** the Lazyagile server stores the files, so the whole team can see them.
 
 **Terminal support for images**
 
 - Yes: kitty, Ghostty, WezTerm, iTerm2, foot and others ([list](https://yazi-rs.github.io/docs/image-preview)).
-- No: Alacritty, which is [the default in Omarchy](https://learn.omacom.io/2/the-omarchy-manual/106/terminal). Ghostty, kitty or foot can be installed from the Omarchy menu instead.
+- No: Alacritty, which is [the default in Omarchy](https://learn.omacom.io/2/the-omarchy-manual/106/terminal). You can install Ghostty, kitty or foot from the Omarchy menu.
 
-This comes from reading the linked pages, not from trying the terminals. Choppy video and reading the clipboard directly are Claude's own judgment, not tested.
+This is based on the linked pages; we haven't tried the terminals. Choppy video and reading the clipboard directly are Claude's untested judgment.
 
 ### Later: import from Jira
 
 Added 2026-12-23. Not part of the first version.
 
-- When a team moves from Jira to its own Lazyagile server, bring its items, sprints, epics and comments along.
+- A team that moves from Jira to its own Lazyagile server can bring its items, sprints, epics and comments.
 
 ## Architecture sketch
 
-- **Server:** a single binary with Postgres. Self-hosting is one Docker Compose command. The paid service would be the same binary, hosted.
+- **Server:** a single binary with Postgres. You self-host it with one Docker Compose command. The paid service would host the same binary.
 - **Data model:** items belong to a workspace, not a repository, so a non-code epic (e.g. a marketing launch) is just an epic.
-- **GitHub App:** an item can link to a branch or PR. Webhooks move cards when PRs merge. The TUI can create a branch from an item.
+- **GitHub App:** an item can link to a branch or PR. Webhooks move cards when PRs merge, and the TUI can create a branch from an item.
 - **Git providers:** GitHub, GitLab and Forgejo, through one integration layer.
-- **To build ourselves:** auth, permissions, the server.
+- We build auth, permissions and the server ourselves.
 
 ## Why not GitHub Projects as the backend
 
-- Nothing to host means nothing to sell.
-- Stuck with GitHub's data model for hierarchy, sprints, fields and reporting (burndown, velocity).
-- Every action is an API round trip; Projects v2 is GraphQL-only with rate limits, so a fast TUI needs a local cache.
-- No live updates without running a server for webhooks anyway.
-- GitHub only; some features are organisation-only.
-- Real issues must still live in a repository. Workarounds: an empty planning repo, or draft items (no labels, milestones or notifications).
+- We would have no hosting to sell.
+- We would be stuck with GitHub's data model for hierarchy, sprints, fields and reporting (burndown, velocity).
+- Every action is an API round trip. Projects v2 only has a GraphQL API with rate limits, so a fast TUI needs a local cache.
+- Live updates need a server for webhooks anyway.
+- It only works with GitHub, and some features are only for organisations.
+- Real issues still have to be in a repository. The workarounds are an empty planning repo or draft items, which have no labels, milestones or notifications.
 
 ## Open questions
 
@@ -101,6 +101,6 @@ Clients for existing trackers:
 
 Markdown-file trackers: [Backlog.md](https://github.com/cytrowski/backlog-md), [kanban-md](https://github.com/antopolskiy/kanban-md), [git-issues](https://steviee.github.io/git-issues/).
 
-Gap this project aims at: no tool found combines a real hierarchy, sprints, vim-modal navigation and git branch workflow for a team. This comes from search results, not from trying the tools.
+We found no tool that combines a real hierarchy, sprints, vim-modal navigation and a git branch workflow for a team. That is based on search results; we haven't tried the tools.
 
-Sync reference: the Obsidian plugin [Relay](https://community.obsidian.md/plugins/system3-relay) uses Yjs CRDTs with a self-hostable server. Considered and rejected for this project.
+We also considered syncing like the Obsidian plugin [Relay](https://community.obsidian.md/plugins/system3-relay), which uses Yjs CRDTs with a self-hostable server, and rejected it.

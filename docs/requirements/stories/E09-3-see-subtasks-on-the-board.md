@@ -12,6 +12,6 @@ tags: [requirements, story]
 
 # E09-3 See subtasks on the board
 
-As a developer, I want subtasks as cards of their own, so that shared work is visible.
-- Each one stands in the column of its own status, with the number of its item.
-- `z` folds them all, and shows them again.
+As a developer, I want subtasks to have their own cards, so that I can see who is doing what.
+- Each card is in the column for its own status and shows its item's number.
+- `z` hides or shows all subtasks.

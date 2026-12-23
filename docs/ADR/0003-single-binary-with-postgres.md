@@ -11,9 +11,9 @@ tags: [adr, architecture, database]
 **Decision: The server is one binary, and Postgres is the only supported database. The hosted service runs the same binary.**
 
 ## Why
-- Several servers can run side by side: updates without downtime, automatic failover.
-- Live updates can pass between servers through Postgres itself.
-- No database switch later.
+- Several servers can run side by side, for updates without downtime and automatic failover.
+- Postgres can pass live updates between servers.
+- We won't have to switch databases later.
 
 ## Rejected
 | Option | Why not |
@@ -23,5 +23,5 @@ tags: [adr, architecture, database]
 | Distributed SQLite (rqlite, Turso) | More moving parts than needed |
 
 ## Consequences
-- Self-hosting is two parts, started with one Docker Compose command.
-- Hosts handle Postgres backups and major upgrades.
+- Self-hosters run two parts, started with one Docker Compose command.
+- They handle Postgres backups and major upgrades.

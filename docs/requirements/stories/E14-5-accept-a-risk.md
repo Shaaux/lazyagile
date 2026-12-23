@@ -12,5 +12,5 @@ tags: [requirements, story]
 
 # E14-5 Accept a risk
 
-As a team, we want to accept a risk with a reason, so that the list stays honest.
-- `x` needs a reason. `C` lists accepted risks, and `x` there takes one back.
+As a team, we want to accept a risk with a reason, so that the list only shows what we still need to fix.
+- `x` asks for a reason, which is required. `C` lists accepted risks, and `x` there puts one back.

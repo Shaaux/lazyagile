@@ -12,12 +12,12 @@ tags: [adr, architecture]
 **Decision: No offline mode. Every change goes through the server.**
 
 ## Why
-- A merge without conflicts is not always a sensible one: two people move the same card, or one deletes an epic while another adds to it.
+- A merge without conflicts can still be wrong: two people move the same card, or one deletes an epic while another adds to it.
 
 ## Rejected
 | Option | Why not |
 |---|---|
-| CRDTs (Yjs, as in Relay) | Merge automatically, but not sensibly |
+| CRDTs (Yjs, as in Relay) | The automatic merge can be wrong |
 
 ## Consequences
-- No connection, no work.
+- You can't work without a connection.

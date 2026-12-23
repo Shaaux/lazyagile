@@ -12,7 +12,7 @@ tags: [requirements, story]
 
 # E01-1 Install the app
 
-As a user, I want to install Lazyagile the way I install my other tools, so that I can start right away.
-- It installs from a download, Homebrew and the AUR.
-- The installed app needs nothing else on the computer. *(suggested)*
-- `lazyagile --version` shows which version runs. *(suggested)*
+As a user, I want to install Lazyagile the way I install my other tools, so that I can start using it quickly.
+- I can install it from a download, Homebrew or the AUR.
+- The app doesn't need anything else on the computer. *(suggested)*
+- `lazyagile --version` shows the version. *(suggested)*

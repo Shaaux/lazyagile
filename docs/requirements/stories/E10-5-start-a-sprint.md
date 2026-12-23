@@ -13,5 +13,5 @@ tags: [requirements, story]
 # E10-5 Start a sprint
 
 As a planner, I want to start the next sprint, so that the team can begin.
-- Only the first planned one can start, and only when none is running. Boards with parallel sprints in Jira are the exception.
-- Items carried over get their column back.
+- I can only start the first planned sprint, and only when none is running. Jira boards with parallel sprints are the exception.
+- Items carried over go back to the column they were in.

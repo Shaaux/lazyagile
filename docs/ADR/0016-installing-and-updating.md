@@ -11,7 +11,7 @@ tags: [adr, distribution]
 **Decision: The app comes as ready-made downloads, through Homebrew and through the AUR. A fixed rule says how old an app can be and still work with a newer server.**
 
 ## Why
-- Servers and apps are updated by different people, at different times.
+- Different people update servers and apps, at different times.
 
 ## Consequences
-- The rule itself is still to be set.
+- We still have to set that rule.

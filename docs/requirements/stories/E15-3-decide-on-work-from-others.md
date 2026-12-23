@@ -11,7 +11,7 @@ tags: [requirements, story]
 
 # E15-3 Decide on work from others
 
-As a team, we want an Inbox with only work from other teams, so that every request gets an answer.
-- `enter` opens it, with where it can go. `m` takes it into the sprint or the backlog, or sends it on.
-- Priority and epic can be set first. Name and description stay locked until it is taken.
-- Once taken it gets our own number, and keeps the old one.
+As a team, we want an Inbox with only work from other teams, so that we can answer every request.
+- `enter` opens an item and shows where it can go. `m` takes it into the sprint or the backlog, or sends it on.
+- We can set priority and epic first. Name and description are locked until we take it.
+- When we take it, it gets our own number and keeps the old one.

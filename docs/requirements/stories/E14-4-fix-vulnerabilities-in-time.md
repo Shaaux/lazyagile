@@ -12,8 +12,8 @@ tags: [requirements, story]
 
 # E14-4 Fix vulnerabilities in time
 
-As a team, we want every vulnerability with a deadline, so that the worst is fixed first.
-- One row per problem, however many repositories it is in, sorted by deadline. The deadlines are in the settings.
-- `M` merges the fixes that passed, `a` adds an item for the rest, `w` gives it to someone.
-- It goes away when it is fixed everywhere, and its item is then done. On Jira that happens while someone has Lazyagile open.
-- The view is hidden where the provider has no list to read, such as Forgejo.
+As a team, we want a deadline for every vulnerability, so that we fix the worst first.
+- Each problem has one row, however many repositories it is in, sorted by deadline. We set the deadlines in the settings.
+- `M` merges the fixes that passed, `a` adds an item for the rest, and `w` gives it to someone.
+- When it is fixed everywhere, it disappears and its item is done. On Jira, that happens while someone has Lazyagile open.
+- The view is hidden if the provider has no list to read, such as Forgejo.

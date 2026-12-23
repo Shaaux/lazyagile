@@ -8,7 +8,7 @@ tags: [requirements, epic]
 
 # E07 Comments and following
 
-Talking about work, next to the work.
+Discussing items and hearing when they change.
 
 ## Stories
 

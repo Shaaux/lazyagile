@@ -13,14 +13,14 @@ tags: [adr, architecture]
 **Decision: Lazyagile stores its data on its own server. The TUI is a client with live updates over a websocket. GitHub is an integration.**
 
 ## Why
-- Own data model for hierarchy, sprints and reporting.
+- We control the data model for hierarchy, sprints and reporting.
 - Live updates and a fast TUI.
-- Can be sold as a hosted service.
+- We can sell hosting.
 
 ## Rejected
 | Option | Why not |
 |---|---|
-| GitHub Projects as backend | Its data model, rate limits and an API round trip per action; no live updates without a server; nothing to host or sell |
+| GitHub Projects as backend | Tied to its data model and rate limits, with an API round trip per action. No live updates without a server, and nothing to sell |
 
 ## Consequences
 - We build auth, permissions and the server ourselves.

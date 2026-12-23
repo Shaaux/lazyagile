@@ -12,9 +12,9 @@ tags: [requirements, story]
 
 # E03-6 Filter what is shown
 
-As a user, I want to filter items, so that I see only what matters now.
+As a user, I want to filter items, so that I only see the ones I need.
 - `f` filters by person, epic, repository, mine, blocked, late or due within a week, high priority, bugs, followed, no person, no epic and no repository.
-- Jira: also by label, when the board has any.
-- Another kind narrows the list, the same kind widens it. Picking one again takes it off.
-- The active filter is always visible. `f` `e` or `q` shows everything.
-- An empty list says that the filter is the reason.
+- Jira: I can also filter by label if the board has any.
+- Adding a different kind narrows the list, and adding the same kind widens it. Picking a filter again removes it.
+- The active filter is always visible. `f` `e` or `q` clears it.
+- If the filter leaves the list empty, a message says so.

@@ -12,6 +12,6 @@ tags: [requirements, story]
 
 # E05-6 Write at the same time as someone else
 
-As a team member, I want nobody's text to be lost, so that we can edit together.
-- Changes in different lines are joined.
-- Changes in the same lines ask whose to keep.
+As a team member, I want to edit a text at the same time as someone else, so that neither of us loses work.
+- Lazyagile merges changes to different lines.
+- If we changed the same lines, it asks whose version to keep.

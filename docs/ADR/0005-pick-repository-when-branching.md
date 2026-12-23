@@ -11,13 +11,13 @@ tags: [adr, github, data-model]
 **Decision: Items belong to a workspace, not a repository. Creating a branch asks for one, from a searchable list of those you can access, and links the branch to the item.**
 
 ## Why
-- Non-code work fits: a marketing launch is just an epic.
-- Nothing to specify ahead of time.
+- Work without code fits: a marketing launch is just an epic.
+- No need to choose repositories in advance.
 
 ## Rejected
 | Option | Why not |
 |---|---|
-| Set repositories on the item up front | Rigid; often unknown before work starts |
+| Set repositories on the item up front | Rigid, and often unknown before work starts |
 
 ## Consequences
 - You can't see which repositories a story touches until someone starts it.

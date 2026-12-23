@@ -12,5 +12,5 @@ tags: [requirements, story]
 
 # E03-12 Keep my place while others work
 
-As a user, I want the cursor to stay on my item when others move things, so that a key never changes the wrong one.
-- The cursor follows the item, not the position.
+As a user, I want the cursor to stay on my item when others move things, so that I don't change the wrong one.
+- The cursor follows the item when its position changes.

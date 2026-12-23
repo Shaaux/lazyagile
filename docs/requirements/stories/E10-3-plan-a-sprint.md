@@ -12,7 +12,7 @@ tags: [requirements, story]
 
 # E10-3 Plan a sprint
 
-As a planner, I want the sprint beside the backlog, so that I fill it without overfilling it.
-- `L` puts an item in the sprint, `H` takes it back. `h l` steps through all planned sprints.
-- It shows points planned, points that may carry over, points free and who has what.
-- Too many points gives a warning, never a stop.
+As a planner, I want to see the sprint next to the backlog, so that I don't plan too much.
+- `L` puts an item in the sprint, `H` moves it back. `h l` steps through all planned sprints.
+- It shows points planned, points that may carry over, free points and who has what.
+- If I plan too many points, I get a warning but can continue.

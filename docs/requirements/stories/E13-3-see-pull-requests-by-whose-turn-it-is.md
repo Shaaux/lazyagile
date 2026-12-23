@@ -12,7 +12,7 @@ tags: [requirements, story]
 
 # E13-3 See pull requests by whose turn it is
 
-As a team member, I want all our open pull requests in one list, so that none is forgotten.
-- Groups: waiting for a reviewer, waiting for the author, ready to merge. One that needs no approval is ready once its checks pass. Across all repositories, longest waiting first.
-- Each shows its item, who it waits for and for how long.
-- Updates from bots are folded into one row.
+As a team member, I want all our open pull requests in one list, so that we don't forget any.
+- The list covers all repositories in three groups: waiting for a reviewer, waiting for the author, and ready to merge. The longest waiting come first. If no approval is needed, a pull request is ready once its checks pass.
+- Each shows its item, who it is waiting for and for how long.
+- Bot updates share one row.

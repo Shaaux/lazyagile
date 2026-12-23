@@ -8,7 +8,7 @@ tags: [requirements, epic]
 
 # E14 Development overview
 
-Where code gets stuck, across all the team's repositories. Numbers are for the team, never per person.
+Shows where code gets stuck across the team's repositories. Numbers are per team, never per person.
 
 ## Stories
 

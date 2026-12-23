@@ -11,8 +11,8 @@ tags: [requirements, story]
 
 # E16-6 Manage everyone on the server
 
-As a server admin, I want a list of all people, so that I control who gets in.
-- A server admin looks after teams, people and sign-in for the whole server, next to the roles in a team. See [[0026-server-admins|ADR-0026]].
-- `:everyone` shows everyone's teams and when they were last here.
-- Removing someone signs them out everywhere at once, and they can't sign in until let back in. Someone whose last way to sign in ends, at the git provider or in single sign-on, is signed out within a day, and gets in again when it is back. Until a server admin, who sees it under Needs you, removes them, they keep their work.
-- Server admins can be added and removed. Nobody can remove themselves.
+As a server admin, I want a list of all people, so that I control who has access.
+- A server admin manages teams, people and sign-in for the whole server, separately from team roles. See [[0026-server-admins|ADR-0026]].
+- `:everyone` shows everyone's teams and when they were last active.
+- Removing someone signs them out everywhere at once, and they can't sign in until let back in. If someone loses their last way to sign in, at the git provider or in single sign-on, they are signed out within a day. They can sign in again when it is back. Server admins see this under Needs you, and the person keeps their work until one removes them.
+- Server admins can add and remove other server admins. Nobody can remove themselves.

@@ -12,7 +12,7 @@ tags: [requirements, story]
 
 # E08-7 See my status in the shell
 
-As a developer, I want my current item in my prompt or tmux bar, so that I see it without opening the app.
-- `lazyagile status` shows team, item and how many things need me. `--short` fits a prompt.
-- The item comes from the branch I'm on.
-- It never makes the prompt wait: it answers within 50 ms, from what it last knew. *(suggested)*
+As a developer, I want my current item in my prompt or tmux bar, so that I can see it without opening the app.
+- `lazyagile status` shows the team, item and how many things need me. `--short` is short enough for a prompt.
+- It finds the item from my current branch.
+- It answers within 50 ms from the last known data, so the prompt never waits. *(suggested)*

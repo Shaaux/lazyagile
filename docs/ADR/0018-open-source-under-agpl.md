@@ -16,9 +16,9 @@ tags: [adr, license]
 ## Rejected
 | Option | Why not |
 |---|---|
-| MIT or Apache | Allows a closed, improved version to compete |
+| MIT or Apache | Someone could compete with a closed, improved version |
 | Source-available licenses | Not open source |
 
 ## Consequences
-- Others may host and sell it too; our advantage is being the official one.
+- Others may host and sell it too. Our advantage is being official.
 - Some large companies avoid AGPL software.

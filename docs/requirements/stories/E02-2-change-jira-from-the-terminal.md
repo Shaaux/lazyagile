@@ -11,6 +11,6 @@ tags: [requirements, story]
 
 # E02-2 Change Jira from the terminal
 
-As a Jira user, I want my changes to be in Jira at once, so that colleagues in the browser see the same.
-- Every change is saved in Jira under my name.
-- A change that Jira refuses is taken back on screen, with Jira's reason. *(suggested)*
+As a Jira user, I want my changes saved to Jira immediately, so that colleagues see them in the browser.
+- Jira shows every change under my name.
+- If Jira refuses a change, Lazyagile reverts it on screen and shows Jira's reason. *(suggested)*

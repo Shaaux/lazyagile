@@ -7,34 +7,34 @@ tags: [process, agents]
 
 # Agent workflow
 
-How agents design and build Lazyagile. The goal is maintainable, secure, industry-grade code, not AI slop. The skills are part of stage 2 of the [[development-plan]].
+How agents design and build Lazyagile. The code should be maintainable, secure and up to industry standard. The skills are part of stage 2 of the [[development-plan]].
 
-Anything marked *(suggested)* comes from Claude and is not decided.
+Claude added anything marked *(suggested)*, and it is not decided.
 
 ## Steps for a feature
 The order after step 2 is *(suggested)*.
-1. **Diagram** the design in UML.
-2. **Refine** it until it follows SOLID, DRY and clean code.
-3. **Ask** Shaaux about any new dependency.
-4. **Record** any decision as an ADR.
-5. **Build** it, with durable tests.
-6. **Check** the code against the design and the same principles.
+1. Diagram the design in UML.
+2. Refine it until it follows SOLID, DRY and clean code.
+3. Ask Shaaux about any new dependency.
+4. Record any decision as an ADR.
+5. Build it, with durable tests.
+6. Check the code against the design and the same principles.
 
 ## Commits
-Commits and pull requests are in Shaaux's name. Shaaux reviews every change and answers for it.
+Commits and pull requests are in Shaaux's name. Shaaux reviews every change and is responsible for it.
 
 ## Overviews in the vault
-- An overview of notes is an Obsidian base, never a table kept by hand. Such a table is hard to update and out of sync at once.
-- What the overview shows lives in the properties of the notes themselves.
-- Embed the base where it is read, as in [[ADR/xREADME|the ADR README]] and [[requirements]].
+- Use an Obsidian base for an overview of notes, never a handwritten table. Those are hard to update and quickly get out of sync.
+- The base reads the properties of the notes.
+- Embed the base where people need it, as in [[ADR/xREADME|the ADR README]] and [[requirements]].
 
 ## Skills
 - They follow the [GeeksforGeeks](https://www.geeksforgeeks.org/) guides for development, coding practices and design patterns, without the interview material.
-- They are modular: an agent loads only what the problem at hand needs.
+- They are modular, so an agent loads only what the problem needs.
 
 | Skill | What it does | Status |
 |---|---|---|
-| Diagramming | UML diagrams | To build, replaces Shaaux's earlier one |
+| Diagramming | UML diagrams | To build, replaces Shaaux's earlier skill |
 | Design patterns | Finds the pattern that fits a problem, if any | To build |
 | Design check | Tests a design against SOLID, DRY and clean code | To build |
 | Dependencies | Applies the rules below | To build |
@@ -45,8 +45,7 @@ Commits and pull requests are in Shaaux's name. Shaaux reviews every change and 
 | Security check | Looks for vulnerabilities before a merge | *(suggested)* |
 
 ## Dependencies
-- Shaaux approves every dependency before it is added.
-- The agent first explains what it does and why we need it.
-- Every dependency is in one log, with what it does and why it is there.
-- The log also holds its license, how many other packages it pulls in, and the alternative of writing it ourselves. *(suggested)*
+- Before adding a dependency, the agent explains what it does and why we need it, and Shaaux approves it.
+- One log lists every dependency, what it does and why we use it.
+- The log also lists its license, how many other packages it pulls in, and what writing it ourselves would take. *(suggested)*
 - GitHub Actions fails when a dependency is missing from the log. *(suggested)*

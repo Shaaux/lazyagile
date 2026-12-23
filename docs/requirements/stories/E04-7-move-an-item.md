@@ -12,6 +12,6 @@ tags: [requirements, story]
 
 # E04-7 Move an item
 
-As a team member, I want to send an item anywhere from any list, so that I don't have to change tabs.
-- An item nobody has becomes mine when I move it to In progress.
-- `m` goes to any column, any sprint or the backlog. On our own server also to another team.
+As a team member, I want to move an item from any list, so that I don't have to change tabs.
+- If I move an unassigned item to In progress, it is assigned to me.
+- `m` moves it to any column, sprint or the backlog. On our own server, also to another team.

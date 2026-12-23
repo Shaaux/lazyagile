@@ -12,7 +12,7 @@ tags: [requirements, story]
 # E16-2 Make teams with single sign-on
 
 As a server admin, I want to make teams for people who sign in without a git account, so that they can work in teams too.
-- By hand, or from a sign-in group. People join a group's team, or leave it, when their sign-in is checked, at least once a day.
-- Everyone who signed in once can be added. Server admins see under Needs you when someone is in no team.
-- With a git provider connected too, its teams stay as they are, and own teams come next to them.
-- A team can be renamed and hidden.
+- I can make a team by hand or from a sign-in group. We check sign-ins at least once a day, and people join or leave a group's team then.
+- I can add anyone who has signed in once. Server admins see under Needs you when someone isn't in a team.
+- If a git provider is also connected, its teams stay as they are next to our own.
+- I can rename and hide a team.

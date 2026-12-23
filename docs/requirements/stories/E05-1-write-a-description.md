@@ -12,7 +12,7 @@ tags: [requirements, story]
 
 # E05-1 Write a description
 
-As a team member, I want to write and change descriptions, so that the item explains itself.
-- `d` edits, `ctrl+s` saves, `ctrl+x` leaves and asks when something changed.
+As a team member, I want to write and change descriptions, so that others understand the item.
+- `d` edits and `ctrl+s` saves. `ctrl+x` leaves, and asks first if I changed something.
 - `ctrl+e` opens it in my own editor.
-- Jira: formatting that Lazyagile can't show is kept when someone saves. *(suggested)*
+- Jira: saving keeps formatting that Lazyagile can't show. *(suggested)*

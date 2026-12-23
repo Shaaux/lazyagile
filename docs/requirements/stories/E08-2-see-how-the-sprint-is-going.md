@@ -12,7 +12,7 @@ tags: [requirements, story]
 
 # E08-2 See how the sprint is going
 
-As a team member, I want time and work side by side, so that I see if we are behind.
-- Two lanes: days gone, and points done, in review, in progress and to do.
-- It says how many points we are ahead or behind, and when the sprint ends.
-- Without sprints this isn't shown.
+As a team member, I want to compare time and work, so that I can see if we are behind.
+- One lane shows the days gone, the other the points done, in review, in progress and to do.
+- It shows how many points we are ahead or behind, and when the sprint ends.
+- Teams without sprints don't see this.

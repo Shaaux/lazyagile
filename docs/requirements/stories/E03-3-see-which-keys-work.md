@@ -12,6 +12,6 @@ tags: [requirements, story]
 
 # E03-3 See which keys work
 
-As a new user, I want to see the keys, so that I can learn as I go.
-- The bottom line shows the main keys of this screen, as many as fit.
+As a new user, I want to see the keys, so that I can learn them while I work.
+- The bottom line shows as many of this screen's main keys as fit.
 - `?` shows all of them.

@@ -8,7 +8,7 @@ tags: [requirements, epic]
 
 # E03 Getting around
 
-Everything by keyboard, the same way on every screen.
+Using the keyboard for everything, with the same keys on every screen.
 
 ## Stories
 

@@ -8,7 +8,7 @@ tags: [requirements, epic]
 
 # E01 Installing and signing in
 
-From nothing to your team's board.
+Installing the app, signing in and opening your team's board.
 
 ## Stories
 

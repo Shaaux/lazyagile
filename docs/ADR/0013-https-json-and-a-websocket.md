@@ -12,8 +12,8 @@ tags: [adr, architecture]
 **Decision: The app sends actions as JSON over HTTPS. Live updates arrive over an encrypted websocket.**
 
 ## Why
-- Plain and well known.
-- Everything is encrypted.
+- Simple and well known.
+- Encrypted.
 
 ## Consequences
 - Self-hosters need a TLS certificate.

@@ -12,8 +12,8 @@ tags: [requirements, story]
 
 # E03-1 Move with vim keys
 
-As a user, I want vim keys everywhere, so that I never need the mouse.
+As a user, I want vim keys on every screen, so that I don't need the mouse.
 - `h j k l`, `gg` and `G` move, `enter` opens, `q` goes back.
-- Upper case takes the item along: `H L` to the side, `J K` up and down.
-- On items, a key means the same on every tab. A key that does nothing here says so.
+- Upper case moves the item: `H L` sideways, `J K` up and down.
+- Item keys do the same thing on every tab. If a key does nothing here, a message says so.
 - Arrow keys, Home and End work in every text field.

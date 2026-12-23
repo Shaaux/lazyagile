@@ -11,6 +11,6 @@ tags: [requirements, story]
 
 # E17-4 See changes live
 
-As a team member, I want to see changes from others at once, so that we work on the same board.
-- They show within a second. *(suggested)*
+As a team member, I want to see other people's changes immediately, so that we all see the same board.
+- They appear within a second. *(suggested)*
 - It works the same with several servers side by side.

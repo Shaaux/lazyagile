@@ -11,5 +11,5 @@ tags: [requirements, story]
 
 # E02-13 Hide a board
 
-As a Jira user, I want to hide boards I never use, so that my list stays short.
-- `:teams` lists the boards, and `x` hides one or shows it again. Only for me.
+As a Jira user, I want to hide boards I never use, so that I only see the ones I need.
+- `:teams` lists the boards, and `x` hides one or shows it again, only for me.

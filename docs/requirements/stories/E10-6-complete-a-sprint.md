@@ -12,8 +12,8 @@ tags: [requirements, story]
 
 # E10-6 Complete a sprint
 
-As a planner, I want to complete a sprint, so that we begin the next one clean.
+As a planner, I want to complete a sprint, so that we can start the next one.
 - It asks where unfinished items go: the next sprint or the backlog.
 - Then it asks whether the next sprint starts now. If not, the board stays empty until one does.
 - It shows points done and what was added after the start.
-- Open subtasks of finished items are finished too.
+- It also finishes open subtasks of finished items.

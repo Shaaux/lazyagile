@@ -11,4 +11,4 @@ tags: [adr, teams]
 **Decision: Each team can turn sprints off. Its board then runs continuously, as plain kanban.**
 
 ## Why
-- Teams that don't work in sprints would otherwise have an empty board.
+- Otherwise, teams without sprints would have an empty board.

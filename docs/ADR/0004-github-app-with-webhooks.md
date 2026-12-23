@@ -12,8 +12,8 @@ tags: [adr, github]
 **Decision: A GitHub App links items to issues, branches and PRs. Webhooks move cards when PRs merge.**
 
 ## Why
-- One integration serves branches ([[0005-pick-repository-when-branching|0005]]) and teams ([[0021-identity-and-teams-from-a-provider|0021]]).
+- One integration covers branches ([[0005-pick-repository-when-branching|0005]]) and teams ([[0021-identity-and-teams-from-a-provider|0021]]).
 
 ## Consequences
-- A self-hosted server must be reachable from GitHub.
+- GitHub must be able to reach a self-hosted server.
 - GitLab comes later, through the same layer.

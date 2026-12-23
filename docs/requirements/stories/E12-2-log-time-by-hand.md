@@ -13,7 +13,7 @@ tags: [requirements, story]
 # E12-2 Log time by hand
 
 As a team member, I want to type the time I spent, so that I can add it afterwards.
-- `W` then `a` takes `1h 30m yesterday, fixed the cursor`.
-- I can change and delete only my own.
-- A time in the future is refused.
-- On Jira it goes in Jira's work log.
+- `W` then `a` accepts `1h 30m yesterday, fixed the cursor`.
+- I can only change and delete my own time.
+- I can't log time in the future.
+- On Jira, it goes into Jira's work log.

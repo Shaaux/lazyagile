@@ -11,7 +11,7 @@ tags: [requirements, story]
 
 # E01-3 Sign in to Jira
 
-As a Jira user, I want to sign in with my own API token, so that I can do exactly what I can do in Jira.
-- It asks for the site address, the Atlassian email, the token and until when the token works, because Jira doesn't tell. *(last one suggested)*
-- The token is never shown while typing, or later.
-- A wrong address, email or token gives a message that says which part is wrong, when Jira tells us. *(suggested)*
+As a Jira user, I want to sign in with my own API token, so that I have the same rights as in Jira.
+- It asks for the site address, the Atlassian email, the token and its expiry date, because Jira doesn't provide that date. *(last one suggested)*
+- The token is never shown, not even while I type it.
+- If the address, email or token is wrong, a message says which one, when Jira tells us. *(suggested)*

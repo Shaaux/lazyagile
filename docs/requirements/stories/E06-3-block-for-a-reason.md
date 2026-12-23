@@ -12,6 +12,6 @@ tags: [requirements, story]
 
 # E06-3 Block for a reason
 
-As a team member, I want to type a reason, because not everything that blocks is an item.
-- The reason shows on the card.
-- Jira: it becomes a flag plus a comment, as Jira does it.
+As a team member, I want to type why an item is blocked, because the cause isn't always another item.
+- The card shows the reason.
+- Jira: it becomes a flag and a comment, as in Jira itself.

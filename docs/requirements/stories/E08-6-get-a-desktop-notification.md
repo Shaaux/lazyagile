@@ -12,6 +12,6 @@ tags: [requirements, story]
 
 # E08-6 Get a desktop notification
 
-As a team member, I want to hear from Lazyagile while it is in the background, so that I don't have to keep looking.
-- Only while the app is open.
+As a team member, I want notifications while Lazyagile is in the background, so that I don't have to keep checking it.
+- I only get them while the app is open.
 - In the settings I choose everything under Needs you, only mentions and nudges, or nothing.

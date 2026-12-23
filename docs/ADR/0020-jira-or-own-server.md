@@ -12,16 +12,16 @@ tags: [adr, architecture, jira]
 **Decision: Lazyagile runs either as a client for Jira or on its own self-hosted server. The app has its own small data model, with one connector for each.**
 
 ## Why
-- Teams on Jira can use it without moving, and colleagues can keep the web interface.
+- Teams can use it without leaving Jira, and colleagues can keep using the web interface.
 - Anyone can still leave Jira and host everything themselves.
 
 ## Rejected
 | Option | Why not |
 |---|---|
-| Jira's data structure and API as our own | Custom fields, workflows and permission schemes our server would carry forever |
-| Own server only | Shuts out teams on Jira |
+| Jira's data structure and API as our own | Our server would always need custom fields, workflows and permission schemes |
+| Own server only | Teams on Jira couldn't use it |
 
 ## Consequences
 - With Jira, teams, roles and sign-in come from Jira, and decisions about our server don't apply.
-- The board shows as many columns as Jira has and scrolls sideways. Our server keeps four.
-- Without a server, the app checks Jira for changes instead of getting live updates.
+- The board shows all of Jira's columns and scrolls sideways. Our server keeps four.
+- There are no live updates with Jira, so the app checks for changes.

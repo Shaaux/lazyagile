@@ -12,8 +12,8 @@ tags: [requirements, story]
 
 # E13-9 Nudge someone
 
-As an author, I want to remind a reviewer, so that my pull request doesn't lie still.
-- `n` nudges whoever it waits for, once per person and pull request per day, whoever sends it.
-- It goes away when they review, push or merge. No nudge while checks are running.
-- Own server: it shows under their Needs you.
-- Jira: it becomes a comment on the pull request that mentions them, and shows the text before sending. It reaches their Needs you as a mention.
+As an author, I want to remind a reviewer, so that my pull request doesn't get stuck.
+- `n` nudges the person it is waiting for. Each person gets at most one nudge per pull request per day, whoever sends it.
+- The nudge disappears when they review, push or merge. I can't nudge while checks are running.
+- Own server: they see it under Needs you.
+- Jira: I see the text first, then it is sent as a pull request comment that mentions them. They see the mention under Needs you.

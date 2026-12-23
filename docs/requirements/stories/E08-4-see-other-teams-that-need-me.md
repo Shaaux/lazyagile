@@ -12,6 +12,6 @@ tags: [requirements, story]
 
 # E08-4 See other teams that need me
 
-As someone in several teams, I want to know when another team waits for me, so that I don't have to check them all.
-- One line on Home, and a count per team in the list that `S` opens.
-- Jira: only boards that I opened in Lazyagile before.
+As someone in several teams, I want to know when another team waits for me, so that I don't have to check each one.
+- Home shows this in one line, and the list under `S` has a count per team.
+- Jira: this only covers boards I have opened in Lazyagile before.

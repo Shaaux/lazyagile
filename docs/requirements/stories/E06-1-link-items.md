@@ -12,8 +12,8 @@ tags: [requirements, story]
 
 # E06-1 Link items
 
-As a team member, I want to link items, so that I see what belongs together.
-- `B` links: blocks, blocked by, relates to, duplicates, clones. On Jira also the site's own.
+As a team member, I want to link items, so that I can see which ones are related.
+- `B` adds a link: blocks, blocked by, relates to, duplicates or clones. Jira also offers the site's own.
 - The link shows on both items, and `enter` opens the other one.
-- The same menu takes a link away.
+- The same menu removes a link.
 - The other item can be in another team.

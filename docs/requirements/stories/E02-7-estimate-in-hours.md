@@ -11,7 +11,7 @@ tags: [requirements, story]
 
 # E02-7 Estimate in hours
 
-As a member of a board that counts hours, I want hours everywhere instead of points, so that the numbers match Jira.
-- `p` takes `6h`, `2d` or `1h 30m`.
+As a member of a board that counts hours, I want to see hours instead of points on every screen, so that the numbers match Jira.
+- `p` accepts `6h`, `2d` or `1h 30m`.
 - The length of a day comes from the Jira site.
-- Sprints, epics and progress count hours too.
+- Sprints, epics and progress also use hours.

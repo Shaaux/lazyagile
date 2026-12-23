@@ -11,6 +11,6 @@ tags: [requirements, story]
 
 # E02-11 Hide what a project doesn't have
 
-As a Jira user, I want keys hidden for things that are turned off in our project, so that nothing fails for no reason.
-- This holds for links, time tracking, due dates, priority, estimates and the backlog.
-- A board without estimates counts items instead of points, everywhere.
+As a Jira user, I want to hide keys for things our project has turned off, so that I don't try keys that can't work.
+- This applies to links, time tracking, due dates, priority, estimates and the backlog.
+- If a board has no estimates, every screen counts items instead of points.

@@ -13,8 +13,8 @@ tags: [adr, auth, teams]
 **Decision: Signing in requires Jira, a git provider (GitHub, GitLab, Gitea) or single sign-on. Teams come from Jira or the git provider. Lazyagile stores no passwords and sends no email.**
 
 ## Why
-- A real account behind every user.
-- Teams are set up once, where they already exist.
+- Every user has a real account.
+- Nobody sets up teams twice.
 
 ## Rejected
 | Option | Why not |
@@ -22,6 +22,6 @@ tags: [adr, auth, teams]
 | Teams made by hand | The provider already has them |
 
 ## Consequences
-- On a git provider, a team owns the repositories it maintains; without teams, everyone is in one base team.
-- In several teams, you pick one; it stays until `lazyagile teamselect`.
-- Single sign-on may not provide teams: see [[0023-own-teams-for-single-sign-on|0023]].
+- On a git provider, a team owns the repositories it maintains. Without teams, everyone is in one base team.
+- With several teams, you pick one until you run `lazyagile teamselect`.
+- Single sign-on may not provide teams, see [[0023-own-teams-for-single-sign-on|0023]].

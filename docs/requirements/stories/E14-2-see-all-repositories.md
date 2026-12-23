@@ -12,7 +12,7 @@ tags: [requirements, story]
 
 # E14-2 See all repositories
 
-As a team, we want one line per repository, so that we see which one needs a look.
-- Open pull requests, cycle time, main branch, production version, merged but not live, vulnerabilities.
-- First those that need a look: main branch or last deploy failed, merged work isn't live, or a vulnerability is due within a week. *(suggested)*
-- In a shared repository, only pull requests linked to our items count. For teams from the git provider, also those in the folders its CODEOWNERS file gives them.
+As a team, we want one line per repository, so that we can see which ones need attention.
+- Each line shows open pull requests, cycle time, main branch, production version, merged but not live, and vulnerabilities.
+- Repositories that need attention come first: the main branch or last deploy failed, merged work isn't live, or a vulnerability is due within a week. *(suggested)*
+- In a shared repository, we only count pull requests linked to our items. Teams from the git provider also count those in the folders its CODEOWNERS file gives them.

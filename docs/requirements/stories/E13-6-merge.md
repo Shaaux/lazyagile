@@ -13,5 +13,5 @@ tags: [requirements, story]
 # E13-6 Merge
 
 As a developer, I want to merge from Lazyagile, so that I don't need the browser.
-- `M` asks once, because it can't be undone. It merges the way the repository is set up, and the question names it.
-- It refuses with the reason when checks failed or still run, someone asked for changes, there are conflicts, or an approval that the repository requires is missing.
+- `M` asks once, because a merge can't be undone. It uses the repository's merge method, and the question names it.
+- It refuses and says why if checks failed or are still running, someone asked for changes, there are conflicts, or a required approval is missing.

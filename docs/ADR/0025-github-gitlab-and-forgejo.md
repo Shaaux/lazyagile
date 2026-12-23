@@ -12,13 +12,13 @@ tags: [adr, git]
 **Decision: Version 1.0 supports three git providers: GitHub, GitLab and Forgejo. Gitea is not promised.**
 
 ## Why
-- Forgejo is light to host yourself. GitLab is often more than a team needs.
-- Forgejo is owned by a nonprofit, has no paid features and is licensed under the GPL. That fits [[0018-open-source-under-agpl|0018]].
+- Forgejo is light to self-host. GitLab is often more than a team needs.
+- A nonprofit owns Forgejo. It is GPL without paid features, which fits [[0018-open-source-under-agpl|0018]].
 
 ## Rejected
 | Option | Why not |
 |---|---|
-| Gitea | Owned by a company, with a paid edition |
+| Gitea | Owned by a company that sells a paid edition |
 
 ## Consequences
 - Gitea may work through the [interface the two share](https://forgejo.org/docs/v17.0/user/api/versions/).

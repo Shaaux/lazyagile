@@ -12,7 +12,7 @@ tags: [requirements, story]
 
 # E03-10 Work in any window size
 
-As a user, I want the screens to fit my terminal, so that it also works in a small tmux pane.
-- From 110 columns there are panels side by side. Narrower shows one at a time, and `h l` switches.
-- The smallest size is 60 by 20. Below that, a message says so.
+As a user, I want the screens to fit my terminal, so that I can also use it in a small tmux pane.
+- From 110 columns, it shows panels side by side. Below that it shows one at a time, and `h l` switches.
+- The smallest size is 60 by 20. Below that, it shows a message.
 - Resizing never loses the cursor or typed text.

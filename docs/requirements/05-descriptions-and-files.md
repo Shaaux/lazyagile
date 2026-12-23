@@ -8,7 +8,7 @@ tags: [requirements, epic]
 
 # E05 Descriptions and files
 
-Text, links, pictures and videos on items and epics.
+Adding text, links, pictures and videos to items and epics.
 
 ## Stories
 

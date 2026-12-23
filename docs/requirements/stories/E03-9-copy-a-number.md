@@ -13,5 +13,5 @@ tags: [requirements, story]
 # E03-9 Copy a number
 
 As a user, I want to copy an item's number, so that I can paste it in a commit or chat.
-- `y` copies the number, `Y` the number and the title. An epic without a number gives its name.
-- It works for items, epics, Inbox items and pull requests, also over SSH where the terminal allows it. *(SSH suggested)*
+- `y` copies the number, `Y` the number and the title. For an epic without a number, it copies the name.
+- It works for items, epics, Inbox items and pull requests, and over SSH if the terminal allows it. *(SSH suggested)*

@@ -11,5 +11,5 @@ tags: [requirements, story]
 
 # E16-8 Delete a team
 
-As a server admin, I want to delete a team that we made ourselves, that is gone at the git provider, or that was the one for everyone, so that old ones don't stay around.
-- Its name has to be typed. Nothing in it may be open, and nothing it sent or received may still wait for an answer.
+As a server admin, I want to delete a team that we made ourselves, that is gone at the git provider, or that was the one for everyone, so that I can clean up old ones.
+- I have to type its name. It can't have open items, or sent or received work still waiting for an answer.

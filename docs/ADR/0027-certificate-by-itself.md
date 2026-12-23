@@ -12,7 +12,7 @@ tags: [adr, hosting, security]
 **Decision: Our own server gets its HTTPS certificate and renews it by itself. A host can provide their own instead.**
 
 ## Why
-- Everything is encrypted without extra work for the host.
+- All traffic is encrypted without extra work for the host.
 
 ## Rejected
 | Option | Why not |
@@ -21,4 +21,4 @@ tags: [adr, hosting, security]
 
 ## Consequences
 - The server must be reachable under its own domain name, or use a provided certificate.
-- How it is done is chosen later. A new dependency is approved separately.
+- We choose the method later. New dependencies need approval.
