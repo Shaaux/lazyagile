@@ -3,6 +3,7 @@ id: ADR-0016
 title: "Install by download, Homebrew or AUR"
 status: accepted
 date: 2026-12-23
+status_note: "The AUR follows later, because it takes no new accounts for now"
 tags: [adr, distribution]
 ---
 
