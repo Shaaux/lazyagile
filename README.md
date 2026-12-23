@@ -3,7 +3,7 @@
 Manage sprints, epics, stories and bugs from the terminal, entirely by keyboard. Lazyagile will work with Jira, or with a server you host yourself.
 
 > [!NOTE]
-> **Nothing to install yet.** Lazyagile is being designed, and this repository holds the requirements and decisions. Code comes after the architecture.
+> **Nothing to install yet.** Lazyagile is being designed, and this repository holds the requirements, decisions and a prototype. Code comes after the architecture.
 
 ## What it will do
 
@@ -20,14 +20,16 @@ It is planned for Linux and macOS, and for Windows through WSL. App and server w
 | Stage | State |
 |---|---|
 | Requirements | First version written |
+| Prototype of every screen | Done, open to changes |
 | Tools, and a test against a real Jira site | In progress |
-| Architecture and design | Not started |
+| Architecture and technical design | Not started |
 | Code | Not started |
 
 The first release, v0.1, will let you sign in to Jira, read your board and move cards. Jira comes first, your own server from v0.6. There are no dates.
 
 ## Read more
 
+- [Design](docs/design/design.md): a prototype of every screen, with sample data, to try in a browser
 - [Development plan](docs/development-plan.md): the stages, and what has to be ready before the first code
 - [Releases](docs/requirements/releases): what each version adds, from v0.1 to v1.0
 - [User stories](docs/requirements/stories): what 1.0 must do, one note per story
