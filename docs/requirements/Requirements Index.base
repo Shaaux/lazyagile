@@ -2,27 +2,46 @@ filters:
   and:
     - file.inFolder("requirements")
     - file.hasTag("epic")
+formulas:
+  epic: file.asLink(id)
+  stories: file.backlinks.filter(value.asFile().hasTag("story")).length
+  applies_to: file.backlinks.filter(value.asFile().hasTag("story")).map(value.asFile().properties.applies_to).unique().sort()
+properties:
+  formula.epic:
+    displayName: Epic
+  note.title:
+    displayName: Title
+  formula.stories:
+    displayName: Stories
+  formula.applies_to:
+    displayName: Applies to
+  note.status:
+    displayName: Status
 views:
   - type: table
     name: All
     order:
-      - file.name
+      - formula.epic
       - title
+      - formula.stories
+      - formula.applies_to
       - status
-      - applies_to
     sort:
       - property: file.name
         direction: ASC
+    summaries:
+      formula.stories: Sum
   - type: table
     name: Jira
     filters:
       and:
-        - note.applies_to.containsAny("Both", "Jira")
+        - formula.applies_to.containsAny("Both", "Jira")
     order:
-      - file.name
+      - formula.epic
       - title
+      - formula.stories
+      - formula.applies_to
       - status
-      - applies_to
     sort:
       - property: file.name
         direction: ASC
@@ -30,12 +49,13 @@ views:
     name: Own server
     filters:
       and:
-        - note.applies_to.containsAny("Both", "Own server")
+        - formula.applies_to.containsAny("Both", "Own server")
     order:
-      - file.name
+      - formula.epic
       - title
+      - formula.stories
+      - formula.applies_to
       - status
-      - applies_to
     sort:
       - property: file.name
         direction: ASC

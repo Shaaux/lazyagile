@@ -1,0 +1,15 @@
+---
+id: E02-8
+title: "Work with several running sprints"
+epic: "[[02-jira-connection]]"
+applies_to: Jira
+status: draft
+date: 2026-12-23
+tags: [requirements, story]
+---
+
+# E02-8 Work with several running sprints
+
+As a member of a board with parallel sprints, I want to switch between them, so that I see one at a time.
+- `gs` shows the next running sprint, and `ma` moves an item to the other.
+- Home, Board and Backlog follow the sprint that is shown.

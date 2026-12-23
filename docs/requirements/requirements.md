@@ -9,14 +9,15 @@ tags: [requirements]
 
 What Lazyagile 1.0 must do. The [prototype](https://claude.ai/artifact/Hkoj8turpHPX5JBQyuB9Ed) shows how it looks and which keys do what. Where a note and the prototype differ, ask.
 
-- **One note per epic.** Each story has a number that never changes, such as `E04-2`. A missing number is a story that was dropped.
-- **Both, Jira or Own server** says where a story applies. Jira is built first. The property `applies_to` sums this up per epic.
+- **One note per epic and one per story.** Each story has a number that never changes, such as `E04-2`. A missing number is a story that was dropped.
+- **A new story** starts from `Templates/Story.md`, in `stories/`. Its property `epic` puts it in the lists.
+- **`applies_to`** says where a story applies: Both, Jira or Own server. Jira is built first.
 - *(suggested)* marks an addition that is not in the prototype and not decided.
 - Commands that only play something in the prototype, such as `:notify`, `:offline` and `:jira`, are not requirements.
 
 ![[Requirements Index.base#All]]
 
-Other views in [[Requirements Index.base|Requirements Index]]: *Jira*, *Own server*.
+All stories, also only those for *Jira* or *Own server*: [[Stories.base|Stories]].
 
 Also: [[quality|Quality requirements]] and [[not-in-1.0|Not in 1.0]].
 

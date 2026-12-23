@@ -1,0 +1,15 @@
+---
+id: E08-5
+title: "See what is happening"
+epic: "[[08-home-and-notifications]]"
+applies_to: Both
+status: draft
+date: 2026-12-23
+tags: [requirements, story]
+---
+
+# E08-5 See what is happening
+
+As a team member, I want a live feed, so that I know what the others are doing.
+- New lines appear by themselves: moves, merges, new items, branches.
+- Own server: the top line shows how many are online.

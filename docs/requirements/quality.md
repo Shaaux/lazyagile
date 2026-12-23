@@ -11,7 +11,7 @@ tags: [requirements]
 These apply to every epic. None of them is in the prototype, so everything without a link to an ADR is *(suggested)*, numbers included. Which systems the app runs on (Q-17) is decided, the processors are not.
 
 ## Security
-- **Q-1** All traffic is encrypted. No plain HTTP, not even as an option. See [[17-running-your-own-server#E17-10 Be encrypted from the start|E17-10]]. ([[0013-https-json-and-a-websocket|ADR-0013]])
+- **Q-1** All traffic is encrypted. No plain HTTP, not even as an option. See [[E17-10-be-encrypted-from-the-start|E17-10]]. ([[0013-https-json-and-a-websocket|ADR-0013]])
 - **Q-2** Lazyagile stores no passwords. ([[0021-identity-and-teams-from-a-provider|ADR-0021]])
 - **Q-3** Tokens on the user's computer are kept in the system's keychain, or in a file only the user can read.
 - **Q-4** Tokens and secrets are never in logs, error messages or command history.

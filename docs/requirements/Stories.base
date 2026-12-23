@@ -1,0 +1,75 @@
+filters:
+  and:
+    - file.inFolder("requirements")
+    - file.hasTag("story")
+formulas:
+  story: file.asLink(id)
+  number: number(id.split("-")[1])
+properties:
+  formula.story:
+    displayName: Story
+  note.title:
+    displayName: Title
+  note.applies_to:
+    displayName: Applies to
+  note.status:
+    displayName: Status
+views:
+  - type: table
+    name: All
+    groupBy:
+      property: epic
+      direction: ASC
+    order:
+      - formula.story
+      - title
+      - applies_to
+      - status
+    sort:
+      - property: formula.number
+        direction: ASC
+  - type: table
+    name: Jira
+    filters:
+      and:
+        - applies_to != "Own server"
+    groupBy:
+      property: epic
+      direction: ASC
+    order:
+      - formula.story
+      - title
+      - applies_to
+      - status
+    sort:
+      - property: formula.number
+        direction: ASC
+  - type: table
+    name: Own server
+    filters:
+      and:
+        - applies_to != "Jira"
+    groupBy:
+      property: epic
+      direction: ASC
+    order:
+      - formula.story
+      - title
+      - applies_to
+      - status
+    sort:
+      - property: formula.number
+        direction: ASC
+  - type: table
+    name: This epic
+    filters:
+      and:
+        - epic == this
+    order:
+      - formula.story
+      - title
+      - applies_to
+      - status
+    sort:
+      - property: formula.number
+        direction: ASC

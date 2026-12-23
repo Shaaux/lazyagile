@@ -1,0 +1,14 @@
+---
+id: E14-5
+title: "Accept a risk"
+epic: "[[14-development-overview]]"
+applies_to: Both
+status: draft
+date: 2026-12-23
+tags: [requirements, story]
+---
+
+# E14-5 Accept a risk
+
+As a team, we want to accept a risk with a reason, so that the list stays honest.
+- `x` needs a reason. `C` lists accepted risks, and `x` there takes one back.
