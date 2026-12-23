@@ -3,6 +3,8 @@ id: E13-6
 title: "Merge"
 epic: "[[13-branches-and-pull-requests]]"
 applies_to: Both
+release_jira: "[[v0.5]]"
+release_own_server: "[[v0.8]]"
 status: draft
 date: 2026-12-23
 tags: [requirements, story]

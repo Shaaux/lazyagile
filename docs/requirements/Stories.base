@@ -10,8 +10,10 @@ properties:
     displayName: Story
   note.title:
     displayName: Title
-  note.applies_to:
-    displayName: Applies to
+  note.release_jira:
+    displayName: Jira
+  note.release_own_server:
+    displayName: Own server
   note.status:
     displayName: Status
 views:
@@ -23,43 +25,56 @@ views:
     order:
       - formula.story
       - title
-      - applies_to
+      - release_jira
+      - release_own_server
       - status
     sort:
       - property: formula.number
         direction: ASC
+    columnSize:
+      note.release_jira: 90
   - type: table
     name: Jira
     filters:
       and:
         - applies_to != "Own server"
     groupBy:
-      property: epic
+      property: release_jira
       direction: ASC
     order:
       - formula.story
       - title
-      - applies_to
+      - release_jira
+      - release_own_server
       - status
     sort:
+      - property: epic
+        direction: ASC
       - property: formula.number
         direction: ASC
+    columnSize:
+      note.release_jira: 90
   - type: table
     name: Own server
     filters:
       and:
         - applies_to != "Jira"
     groupBy:
-      property: epic
+      property: release_own_server
       direction: ASC
     order:
       - formula.story
       - title
-      - applies_to
+      - release_jira
+      - release_own_server
       - status
     sort:
+      - property: epic
+        direction: ASC
       - property: formula.number
         direction: ASC
+    columnSize:
+      note.release_jira: 90
   - type: table
     name: This epic
     filters:
@@ -68,8 +83,30 @@ views:
     order:
       - formula.story
       - title
-      - applies_to
+      - release_jira
+      - release_own_server
       - status
     sort:
       - property: formula.number
         direction: ASC
+    columnSize:
+      note.release_jira: 90
+  - type: table
+    name: This release
+    filters:
+      and:
+        - release_jira == this || release_own_server == this
+    groupBy:
+      property: epic
+      direction: ASC
+    order:
+      - formula.story
+      - title
+      - release_jira
+      - release_own_server
+      - status
+    sort:
+      - property: formula.number
+        direction: ASC
+    columnSize:
+      note.release_jira: 90

@@ -3,6 +3,7 @@ id: E02-8
 title: "Work with several running sprints"
 epic: "[[02-jira-connection]]"
 applies_to: Jira
+release_jira: "[[v0.3]]"
 status: draft
 date: 2026-12-23
 tags: [requirements, story]

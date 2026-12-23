@@ -3,6 +3,8 @@ id: E16-7
 title: "Change the team's settings"
 epic: "[[16-teams-people-and-settings]]"
 applies_to: Both
+release_jira: "[[v0.2]]"
+release_own_server: "[[v0.6]]"
 status: draft
 date: 2026-12-23
 tags: [requirements, story]

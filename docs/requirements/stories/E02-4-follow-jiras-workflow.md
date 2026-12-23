@@ -3,6 +3,7 @@ id: E02-4
 title: "Follow Jira's workflow"
 epic: "[[02-jira-connection]]"
 applies_to: Jira
+release_jira: "[[v0.1]]"
 status: draft
 date: 2026-12-23
 tags: [requirements, story]

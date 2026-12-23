@@ -3,6 +3,7 @@ id: E02-12
 title: "Know what Jira can't undo"
 epic: "[[02-jira-connection]]"
 applies_to: Jira
+release_jira: "[[v0.2]]"
 status: draft
 date: 2026-12-23
 tags: [requirements, story]

@@ -3,6 +3,8 @@ id: E13-10
 title: "Handle bot updates together"
 epic: "[[13-branches-and-pull-requests]]"
 applies_to: Both
+release_jira: "[[v0.5]]"
+release_own_server: "[[v0.8]]"
 status: draft
 date: 2026-12-23
 tags: [requirements, story]

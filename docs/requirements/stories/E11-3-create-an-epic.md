@@ -3,6 +3,8 @@ id: E11-3
 title: "Create an epic"
 epic: "[[11-epics]]"
 applies_to: Both
+release_jira: "[[v0.3]]"
+release_own_server: "[[v0.7]]"
 status: draft
 date: 2026-12-23
 tags: [requirements, story]

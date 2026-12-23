@@ -3,6 +3,8 @@ id: E07-1
 title: "Comment"
 epic: "[[07-comments-and-following]]"
 applies_to: Both
+release_jira: "[[v0.2]]"
+release_own_server: "[[v0.6]]"
 status: draft
 date: 2026-12-23
 tags: [requirements, story]

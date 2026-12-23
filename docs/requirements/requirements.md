@@ -17,9 +17,17 @@ What Lazyagile 1.0 must do. The [prototype](https://claude.ai/artifact/Hkoj8turp
 
 ![[Requirements Index.base#All]]
 
-All stories, also only those for *Jira* or *Own server*: [[Stories.base|Stories]].
+All stories, also by release for *Jira* or *Own server*: [[Stories.base|Stories]].
 
 Also: [[quality|Quality requirements]] and [[not-in-1.0|Not in 1.0]].
+
+## Releases
+The split is *(suggested)*. Each release can be used by itself, and Jira is complete before our own server starts.
+
+![[Releases.base#All]]
+
+- **`release_jira`** and **`release_own_server`** say when a story works on that side. A story for both has two.
+- A story is done when it works with everything released so far. If a later release adds something it mentions, that release adds that part too.
 
 ## To try on a real Jira site
 Next to the points in the [[development-plan#2. Feasibility study|development plan]]:

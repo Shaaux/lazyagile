@@ -3,6 +3,7 @@ id: E01-4
 title: "Connect the code"
 epic: "[[01-installing-and-signing-in]]"
 applies_to: Jira
+release_jira: "[[v0.5]]"
 status: draft
 date: 2026-12-23
 tags: [requirements, story]

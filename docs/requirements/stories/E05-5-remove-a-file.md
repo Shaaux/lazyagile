@@ -3,6 +3,8 @@ id: E05-5
 title: "Remove a file"
 epic: "[[05-descriptions-and-files]]"
 applies_to: Both
+release_jira: "[[v0.4]]"
+release_own_server: "[[v0.7]]"
 status: draft
 date: 2026-12-23
 tags: [requirements, story]

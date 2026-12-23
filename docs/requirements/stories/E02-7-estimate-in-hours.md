@@ -3,6 +3,7 @@ id: E02-7
 title: "Estimate in hours"
 epic: "[[02-jira-connection]]"
 applies_to: Jira
+release_jira: "[[v0.2]]"
 status: draft
 date: 2026-12-23
 tags: [requirements, story]

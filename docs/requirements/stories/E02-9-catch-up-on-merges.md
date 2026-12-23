@@ -3,6 +3,7 @@ id: E02-9
 title: "Catch up on merges"
 epic: "[[02-jira-connection]]"
 applies_to: Jira
+release_jira: "[[v0.5]]"
 status: draft
 date: 2026-12-23
 tags: [requirements, story]

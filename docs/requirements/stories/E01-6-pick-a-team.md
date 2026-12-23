@@ -3,6 +3,8 @@ id: E01-6
 title: "Pick a team"
 epic: "[[01-installing-and-signing-in]]"
 applies_to: Both
+release_jira: "[[v0.1]]"
+release_own_server: "[[v0.6]]"
 status: draft
 date: 2026-12-23
 tags: [requirements, story]

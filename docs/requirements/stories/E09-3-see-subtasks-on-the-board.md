@@ -3,6 +3,8 @@ id: E09-3
 title: "See subtasks on the board"
 epic: "[[09-board]]"
 applies_to: Both
+release_jira: "[[v0.1]]"
+release_own_server: "[[v0.6]]"
 status: draft
 date: 2026-12-23
 tags: [requirements, story]

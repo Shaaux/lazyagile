@@ -3,6 +3,8 @@ id: E09-6
 title: "Know why the board is empty"
 epic: "[[09-board]]"
 applies_to: Both
+release_jira: "[[v0.1]]"
+release_own_server: "[[v0.6]]"
 status: draft
 date: 2026-12-23
 tags: [requirements, story]

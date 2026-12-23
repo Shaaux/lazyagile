@@ -3,6 +3,8 @@ id: E06-2
 title: "Block by another item"
 epic: "[[06-links-and-blocking]]"
 applies_to: Both
+release_jira: "[[v0.3]]"
+release_own_server: "[[v0.7]]"
 status: draft
 date: 2026-12-23
 tags: [requirements, story]

@@ -3,6 +3,8 @@ id: E01-2
 title: "Choose where the work is kept"
 epic: "[[01-installing-and-signing-in]]"
 applies_to: Both
+release_jira: "[[v0.6]]"
+release_own_server: "[[v0.6]]"
 status: draft
 date: 2026-12-23
 tags: [requirements, story]

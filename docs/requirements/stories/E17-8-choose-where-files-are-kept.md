@@ -3,6 +3,7 @@ id: E17-8
 title: "Choose where files are kept"
 epic: "[[17-running-your-own-server]]"
 applies_to: Own server
+release_own_server: "[[v0.7]]"
 status: draft
 date: 2026-12-23
 tags: [requirements, story]

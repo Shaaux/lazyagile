@@ -3,6 +3,8 @@ id: E03-6
 title: "Filter what is shown"
 epic: "[[03-getting-around]]"
 applies_to: Both
+release_jira: "[[v0.2]]"
+release_own_server: "[[v0.6]]"
 status: draft
 date: 2026-12-23
 tags: [requirements, story]

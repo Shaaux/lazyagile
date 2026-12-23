@@ -3,6 +3,7 @@ id: E17-11
 title: "Repair the sign-in"
 epic: "[[17-running-your-own-server]]"
 applies_to: Own server
+release_own_server: "[[v0.6]]"
 status: draft
 date: 2026-12-23
 tags: [requirements, story]

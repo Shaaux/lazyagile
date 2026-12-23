@@ -23,7 +23,8 @@ Anything marked *(suggested)* comes from Claude and is not decided. The same goe
 
 **Requirements**
 - A requirement specification: the epics and user stories needed to deliver the prototype.
-- One note per epic, with its stories and their acceptance criteria. *(suggested)*
+- One note per epic and one per story, with its acceptance criteria.
+- A release version for every story, see [[requirements#Releases]].
 
 **Done when** the vault holds this plan and every feature in the prototype belongs to a story.
 
@@ -54,7 +55,8 @@ All of this is in place first:
 - [ ] The release method
 
 ## 4. Implementation
-- Story by story, following [[agent-workflow]]. Jira connection first, then our own server.
+- Release by release, and in it story by story, following [[agent-workflow]]. Jira connection first, then our own server.
+- Each story is read again just before it is built, and changed if we learned something.
 - Each story gets durable tests as it is built.
 - The testing procedure is documented as it takes shape.
 
@@ -66,9 +68,9 @@ All of this is in place first:
 **Done when** every story meets its acceptance criteria.
 
 ## 6. Deployment
-- Version 1.0 is released with the method from stage 2.
+- Every release, from v0.1 to v1.0, goes out with the method from stage 2.
 
-**Done when** 1.0 is out, with every feature in the prototype working.
+**Done when** v1.0 is out, with every feature in the prototype working.
 
 ## 7. Maintenance and support
 - Updates and bug fixes. New features go through the same stages, at a smaller scale. *(suggested)*

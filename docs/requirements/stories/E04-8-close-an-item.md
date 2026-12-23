@@ -3,6 +3,7 @@ id: E04-8
 title: "Close an item"
 epic: "[[04-items]]"
 applies_to: Own server
+release_own_server: "[[v0.6]]"
 status: draft
 date: 2026-12-23
 tags: [requirements, story]

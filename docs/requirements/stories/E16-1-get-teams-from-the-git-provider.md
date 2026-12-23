@@ -3,6 +3,7 @@ id: E16-1
 title: "Get teams from the git provider"
 epic: "[[16-teams-people-and-settings]]"
 applies_to: Own server
+release_own_server: "[[v0.6]]"
 status: draft
 date: 2026-12-23
 tags: [requirements, story]

@@ -3,6 +3,7 @@ id: E01-3
 title: "Sign in to Jira"
 epic: "[[01-installing-and-signing-in]]"
 applies_to: Jira
+release_jira: "[[v0.1]]"
 status: draft
 date: 2026-12-23
 tags: [requirements, story]

@@ -3,6 +3,8 @@ id: E06-4
 title: "Unblock by itself"
 epic: "[[06-links-and-blocking]]"
 applies_to: Both
+release_jira: "[[v0.4]]"
+release_own_server: "[[v0.7]]"
 status: draft
 date: 2026-12-23
 tags: [requirements, story]
