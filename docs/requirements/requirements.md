@@ -30,12 +30,10 @@ You can use each release by itself. We finish Jira before starting on our own se
 - A story is done when it works with everything released so far. If it mentions something from a later release, that release adds that part.
 
 ## To try on a real Jira site
-In addition to the points in the [[development-plan#2. Feasibility study|development plan]]:
-- **Finishing a blocker** (`E06-4`): replacing "blocked by" with "relates to" means removing one link and adding another. Also try it without permission, and with a blocker I can't see.
-- **Completing an epic** (`E11-5`): taking its open items out of it, also on a team-managed project.
-- **Final steps** (`E02-12`, `E10-6`): completing a sprint with open subtasks, deleting an epic, removing a file.
-- **Where our own data goes** (`E02-10`): on the board, the item and the Jira user, and how much fits there.
-- **Order of epics** (`E11-1`): whether Jira can save it on a team-managed project.
+We tried the other points on a test site on 23 December 2026, as an admin and as an ordinary member. These are left:
+- **Guests:** what they can see and change.
+- **Board admins** (`E02-10`): whether an ordinary member who is made admin of a board can save our settings on it.
+- **Parallel sprints** (`E02-8`): Jira's own setting for them. Two sprints ran at the same time without it.
 
 ## To settle in the architecture
 - **Forgejo sign-in:** we can't limit the rights of a browser sign-in, but we can with an access token. ([Forgejo's documentation](https://forgejo.org/docs/v17.0/user/authentication/oauth2-provider/)) This affects `E01-4`, `E01-5` and `Q-5`.
