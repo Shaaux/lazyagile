@@ -16,4 +16,5 @@ As a team member, I want to mark which item mine is waiting for, so that everyon
 - Every screen marks a blocked item in red and shows the item it is waiting for. It stays in its column. Only an unfinished item blocks, whatever the link says.
 - An item can wait for several others.
 - An item can't wait for itself, or for something that waits for it.
+- Jira: if I'm not allowed to see the blocking item, Jira doesn't mention it. My item then doesn't look blocked to me.
 - The board shows how many items are blocked.

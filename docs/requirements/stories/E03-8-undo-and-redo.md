@@ -14,5 +14,5 @@ tags: [requirements, story]
 
 As a user, I want to undo a mistake, so that I can work fast without worrying.
 - `u` undoes my last change in this team, `U` redoes it. I can undo everything since I opened Lazyagile.
-- I can't undo a merge, someone leaving a team, work another team has answered, or anything before those. Lazyagile shows a message. Jira has more limits: [[E02-12-know-what-jira-cant-undo|E02-12]].
+- I can't undo a merge, someone leaving a team, work another team has answered, or anything before those. Lazyagile shows a message. Jira has more limits, for example when I undo a new item: [[E02-12-know-what-jira-cant-undo|E02-12]].
 - If someone has changed the same thing since, undo shows a message and doesn't overwrite it. *(suggested)*
