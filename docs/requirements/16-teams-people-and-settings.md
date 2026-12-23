@@ -12,7 +12,7 @@ Who is in, what they may do, and how a team works.
 
 ## E16-1 Get teams from the git provider
 **Own server.** As a server admin, I want teams and people from GitHub, GitLab or Forgejo, so that I set them up once.
-- On GitLab a team is a subgroup that has direct members, and those are its people. Other subgroups are no teams. *(suggested)*
+- On GitLab a team is a subgroup that has direct members, and those are its people. Other subgroups are no teams.
 - Changes there arrive by themselves, within a day where the provider doesn't report them. A team that disappears there is hidden and keeps its work. Server admins see it under Needs you, can open it to answer its Inbox and to send or close its items, and can delete it as in [[16-teams-people-and-settings#E16-8 Delete a team|E16-8]].
 - `:teams` lists every team. `x` hides one that is only there for access, or the one for everyone.
 

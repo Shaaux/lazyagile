@@ -48,7 +48,7 @@ From nothing to your team's board.
 - The choice stays until I pick another, with `S` or `lazyagile teamselect`.
 - In only one team, nothing is asked.
 - On Jira a team is a board, shown with its columns and whether it uses sprints.
-- Own server: a company without teams at its git provider gets one team for everyone. Once it has real teams, this one stays until a server admin hides or deletes it. *(second part suggested)*
+- Own server: a company without teams at its git provider gets one team for everyone. Once it has real teams, this one stays until a server admin hides or deletes it.
 - Own server: someone in no team is told so, and gets in as soon as an admin adds them.
 
 ## E01-7 Sign out or switch account
