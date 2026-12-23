@@ -7,7 +7,7 @@ Manage sprints, epics, stories and bugs from the terminal, entirely by keyboard.
 
 ## Why I'm building it
 
-I'm using this project to test how efficient a workflow I can build for designing a whole piece of software with AI, using my own skills for AI agents and the latest features from Anthropic. I want to push AI to its limits and find out what it can really do.
+I'm using this project to test how efficient a workflow I can build for designing a whole piece of software with AI, using my own ability to guide it and set up workflows, and the latest features from Anthropic. I want to push AI to its limits and find out what it can really do.
 
 I make the decisions and review the changes. [How the agents work](docs/agent-workflow.md) is written down too.
 
