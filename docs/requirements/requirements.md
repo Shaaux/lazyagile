@@ -7,7 +7,7 @@ tags: [requirements]
 
 # Requirements
 
-What Lazyagile 1.0 must do. The [prototype](https://claude.ai/artifact/Hkoj8turpHPX5JBQyuB9Ed) shows how it looks and which keys do what. Where a note and the prototype differ, ask.
+What Lazyagile 1.0 must do. The [prototype](../design/prototype.html) shows how it looks and which keys do what. Where a note and the prototype differ, ask.
 
 - **One note per epic and one per story.** Each story has a number that never changes, such as `E04-2`. A missing number is a story that was dropped.
 - **A new story** starts from `Templates/Story.md`, in `stories/`. Its property `epic` puts it in the lists.

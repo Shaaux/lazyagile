@@ -9,7 +9,7 @@ tags: [process]
 
 Lazyagile follows the seven stages of the [GeeksforGeeks system design life cycle](https://www.geeksforgeeks.org/system-design/system-design-life-cycle-phases-models-and-use-cases/), in order. No product code is written before the [[#Before implementation|gate]] is passed.
 
-- **End result:** the [prototype](https://claude.ai/artifact/Hkoj8turpHPX5JBQyuB9Ed). It is the source of truth for what we build.
+- **End result:** the [prototype](design/prototype.html). It is the source of truth for what we build.
 - **No deadline.** This is a hobby project, so there is no risk analysis and no MoSCoW prioritization.
 - **How agents work:** [[agent-workflow]].
 - **Decisions:** [[ADR/xREADME|ADRs]].
