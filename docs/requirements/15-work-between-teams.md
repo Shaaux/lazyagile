@@ -20,6 +20,7 @@ Only on our own server, except the list of bugs (E15-6). See [[0022-inbox-only-b
 **Own server.** As a sender, I want to see what happened to it, so that I don't have to ask.
 - Sent shows what is waiting and what is taken.
 - `x` takes a waiting one back.
+- Work that is sent on stays in our Sent, with where it is and the answer.
 
 ## E15-3 Decide on work from others
 **Own server.** As a team, we want an Inbox with only work from other teams, so that every request gets an answer.
@@ -31,10 +32,11 @@ Only on our own server, except the list of bugs (E15-6). See [[0022-inbox-only-b
 **Own server.** As a team, we want to deny a request with a reason, so that the sender knows why.
 - `x` needs a reason, and it goes back to the sender's Inbox.
 - The sender takes it back, sends it again with a comment, or closes it.
+- Work that was sent on goes back to the team that sent it on. That team takes it, sends it on again or denies it. Only the first sender can close it.
 
 ## E15-5 Share the conversation
 **Own server.** As a sender, I want one list of comments with the other team, so that we talk in one place.
-- Both teams see the same comments and the history of who sent, took or denied it.
+- All teams it went through see the same comments and the history of who sent, took or denied it.
 
 ## E15-6 See all bugs
 **Both.** As a team, we want our bugs in one place, so that we see how we are doing.

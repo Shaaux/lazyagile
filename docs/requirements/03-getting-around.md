@@ -32,7 +32,7 @@ Everything by keyboard, the same way on every screen.
 - `/` finds items, epics, pull requests and finished epics. On our own server also the Inbox and what we sent.
 - It finds closed items too.
 - It searches titles, descriptions, comments, types, priorities and numbers. A matching number comes first.
-- An item of another team opens in that team, and `S` goes back. If I'm not in that team, I see only its title.
+- An item of another team opens in that team, and `S` goes back. Own server: if I'm not in that team, I see only its title, unless we sent it. Jira: I see what Jira lets me see.
 
 ## E03-5 Type a command
 **Both.** As a user, I want `:` commands, so that I can jump to anything by name.
@@ -56,8 +56,8 @@ Everything by keyboard, the same way on every screen.
 
 ## E03-8 Undo and redo
 **Both.** As a user, I want to undo a mistake, so that I dare to work fast.
-- `u` undoes my last change in this team, `U` redoes it.
-- A merge, someone leaving a team and work another team has answered can't be undone. Lazyagile says so. Jira has more: [[02-jira-connection#E02-12 Know what Jira can't undo|E02-12]].
+- `u` undoes my last change in this team, `U` redoes it. It goes back to when I opened Lazyagile.
+- A merge, someone leaving a team and work another team has answered can't be undone, nor can anything before it. Lazyagile says so. Jira has more: [[02-jira-connection#E02-12 Know what Jira can't undo|E02-12]].
 - If someone changed the same thing since, undo says so and doesn't overwrite it. *(suggested)*
 
 ## E03-9 Copy a number

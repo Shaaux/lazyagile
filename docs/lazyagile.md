@@ -72,7 +72,6 @@ Added 2026-12-23. Not part of the first version.
 - **Data model:** items belong to a workspace, not a repository, so a non-code epic (e.g. a marketing launch) is just an epic.
 - **GitHub App:** an item can link to a branch or PR. Webhooks move cards when PRs merge. The TUI can create a branch from an item.
 - **Git providers:** GitHub, GitLab and Forgejo, through one integration layer.
-- **Later:** import from GitHub Issues to ease adoption.
 - **To build ourselves:** auth, permissions, the server.
 
 ## Why not GitHub Projects as the backend

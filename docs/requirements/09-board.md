@@ -30,7 +30,7 @@ The running sprint, or the team's continuous flow.
 ## E09-4 Limit work in progress
 **Both.** As a team, we want a limit per column, so that we finish before we start.
 - Above the limit the count turns red and the move gives a message. It is never refused.
-- Subtasks don't count.
+- Subtasks don't count. On Jira the board decides that.
 
 ## E09-5 See what came in after the start
 **Both.** As a planner, I want to see what was added during the sprint, so that I know why it grew.

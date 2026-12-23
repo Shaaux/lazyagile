@@ -17,7 +17,8 @@ Planning: what comes next, and when.
 
 ## E10-2 See what fits in which sprint
 **Both.** As a planner, I want the backlog cut at our usual pace, so that I see when something can be done.
-- The usual pace is the average of the last three sprints, adjusted for their length.
+- The usual pace is the average of the last three sprints, adjusted for their length. Without sprints, it is what was finished in the last six weeks. *(second part suggested)*
+- Until something is finished, no line and no expected end is shown. *(suggested)*
 - A line shows where each future sprint is full.
 
 ## E10-3 Plan a sprint
@@ -42,6 +43,7 @@ Planning: what comes next, and when.
 - It asks where unfinished items go: the next sprint or the backlog.
 - Then it asks whether the next sprint starts now. If not, the board stays empty until one does.
 - It shows points done and what was added after the start.
+- Open subtasks of finished items are finished too.
 
 ## E10-7 Look back at finished sprints
 **Both.** As a team, we want to see old sprints, so that we can learn from them.
@@ -49,12 +51,13 @@ Planning: what comes next, and when.
 
 ## E10-8 Work without sprints
 **Both.** As a team that doesn't use sprints, we want the board to just keep running, so that Lazyagile fits us too.
-- An admin turns sprints off in the settings.
+- Own server: an admin turns sprints off in the settings.
 - `L` on Backlog puts an item on the board. No screen mentions sprints any more.
+- Own server: finished items leave the board after two weeks, and can still be found. *(suggested)*
 - Turning them off puts planned items back in the backlog. Turning them on makes the board the first sprint.
 
 ## E10-9 Set the dates of a sprint
 **Both.** As a planner, I want to type dates the way I say them, so that planning is quick.
 - `t` in the list takes a start and an end, or a start and a length: `28 Dec to 8 Jan`, `4 Jan, 2 weeks`, `today, 10 days`, `3 weeks`. Days are workdays.
-- Later sprints move along and keep their length. Sprints never overlap.
-- A sprint can't end before it starts, or in the past. The start of a running one can't change.
+- Later sprints move along and keep their length. Sprints never overlap, except parallel ones in Jira.
+- A sprint can't end before it starts, or in the past. The start of a running one can't be later than today.

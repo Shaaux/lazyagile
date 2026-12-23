@@ -17,7 +17,7 @@ These apply to every epic. None of them is in the prototype, so everything witho
 - **Q-4** Tokens and secrets are never in logs, error messages or command history.
 - **Q-5** The server stores tokens of others encrypted, and asks the provider for the fewest rights that work.
 - **Q-6** The server checks every request: who it is, in which team, with which role.
-- **Q-7** Messages from a git provider are only accepted with a valid signature.
+- **Q-7** Messages from a git provider are only accepted with a valid signature, or the shared secret on a GitLab too old to sign.
 - **Q-8** Text from others can't control the terminal: control characters are removed before showing.
 - **Q-9** Links open only `http` and `https`. Attachments are never run.
 - **Q-10** Every release is checked for known vulnerabilities in dependencies.

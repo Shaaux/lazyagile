@@ -29,8 +29,9 @@ Lazyagile as a client for Jira Cloud, with no server in between. Built first.
 
 ## E02-4 Follow Jira's workflow
 **Jira.** As a Jira user, I want to see which moves Jira allows, so that I don't have to guess.
-- The move menu marks what isn't allowed and names the status that has to come first.
+- The move menu marks what isn't allowed. It names the status that has to come first, when I may see the workflow.
 - A refused move leaves the item where it was and says why.
+- When a column holds several statuses, `m` lists each one, and `H L` takes the first that Jira allows.
 
 ## E02-5 Fill in what Jira requires
 **Jira.** As a Jira user, I want to be asked for required fields, so that adding or moving an item never fails.
@@ -40,7 +41,8 @@ Lazyagile as a client for Jira Cloud, with no server in between. Built first.
 
 ## E02-6 Close with a reason
 **Jira.** As a Jira user, I want `x` to finish an item with a reason, because Jira has no "closed".
-- The reasons are those Jira offers, such as Won't do or Duplicate.
+- The reasons are those Jira offers, such as Won't do or Duplicate. Where a project doesn't let me choose one, Lazyagile keeps the reason on the item and adds it as a comment.
+- Done and Fixed count as done. With any other reason the item leaves the board and doesn't count, also when it was closed in the browser. *(suggested)*
 - `C` lists these items with their reason, and `x` there opens one again.
 
 ## E02-7 Estimate in hours
@@ -56,24 +58,26 @@ Lazyagile as a client for Jira Cloud, with no server in between. Built first.
 
 ## E02-9 Catch up on merges
 **Jira.** As a Jira user, I want cards moved whose pull requests merged while nobody had Lazyagile open, so that the board is right.
-- The next person who opens it moves those cards, and sees which ones.
+- The next person who opens it moves those cards, and sees which ones. Only someone who can see all branches and pull requests of an item, or all repositories of a vulnerability, moves its card.
 - The same goes for vulnerabilities fixed in the meantime. *(suggested)*
-- Two people opening at once don't move a card twice. *(suggested)*
+- Each merge counts once. A card that someone moved after the merge stays where it is.
 
 ## E02-10 Keep our settings on the board
 **Jira.** As a team, we want settings that Jira doesn't have saved on the board in Jira, so that everyone gets the same.
 - On the board, for everyone: the points to pick from, vulnerability deadlines, and added or hidden repositories. Also accepted risks, and who fixes a vulnerability. *(last two suggested)*
+- On the item, for everyone: its branches and pull requests, the vulnerability it was made for and in which repositories, and a closing reason Jira has no place for. *(suggested)*
 - On my own Jira user, only for me: the running timer, what I cleared from Needs you, and the boards I hid or opened before. *(suggested)*
-- Someone who may not change the board gets a personal copy of its settings, and is told so.
+- Someone who may not change the board gets a personal copy of its settings, and is told so. Accepting a risk or giving a vulnerability to someone is refused instead.
 
 ## E02-11 Hide what a project doesn't have
 **Jira.** As a Jira user, I want keys hidden for things that are turned off in our project, so that nothing fails for no reason.
-- This holds for links, time tracking, due dates and priority.
+- This holds for links, time tracking, due dates, priority, estimates and the backlog.
+- A board without estimates counts items instead of points, everywhere.
 
 ## E02-12 Know what Jira can't undo
 **Jira.** As a Jira user, I want to know before I do something final, so that I don't count on undo.
-- Completing a sprint, deleting an epic and removing a file can't be undone in Jira. Lazyagile asks once first. *(suggested)*
-- Undoing a move is a move too. If the workflow refuses it, Lazyagile says why.
+- Starting or completing a sprint, deleting an epic and removing a file can't be undone in Jira. Lazyagile asks once first. *(suggested)*
+- Undoing a move is a move too, and undoing a new item deletes it. If Jira refuses either, Lazyagile says why.
 
 ## E02-13 Hide a board
 **Jira.** As a Jira user, I want to hide boards I never use, so that my list stays short.

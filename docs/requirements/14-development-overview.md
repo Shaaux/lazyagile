@@ -21,12 +21,12 @@ Where code gets stuck, across all the team's repositories. Numbers are for the t
 **Both.** As a team, we want one line per repository, so that we see which one needs a look.
 - Open pull requests, cycle time, main branch, production version, merged but not live, vulnerabilities.
 - First those that need a look: main branch or last deploy failed, merged work isn't live, or a vulnerability is due within a week. *(suggested)*
-- In a shared repository, only pull requests in our folders or linked to our items count. The folders come from its CODEOWNERS file.
+- In a shared repository, only pull requests linked to our items count. For teams from the git provider, also those in the folders its CODEOWNERS file gives them.
 
 ## E14-3 Decide which repositories are ours
 **Both.** As a team, we want the right repositories without a setup, so that the numbers mean something.
-- Own server with a git provider: those the team maintains, or on Forgejo is admin of. An admin can count write access too.
-- Jira or single sign-on: those with a branch or pull request for one of our items. An admin adds with `a` and hides with `x`. On Jira, see [[16-teams-people-and-settings#E16-7 Change the team's settings|E16-7]] for who that is.
+- Own server with a git provider: those the team maintains, or on Forgejo is admin of. The one team for everyone has all of them. A server admin can count write access too, for all teams.
+- Jira or single sign-on: those with a branch or pull request for one of our items. An admin adds with `a`, from those they can open themselves, and hides with `x`. On Jira, see [[16-teams-people-and-settings#E16-7 Change the team's settings|E16-7]] for who that is.
 
 ## E14-4 Fix vulnerabilities in time
 **Both.** As a team, we want every vulnerability with a deadline, so that the worst is fixed first.

@@ -23,6 +23,8 @@ For whoever hosts Lazyagile. See [[0003-single-binary-with-postgres|ADR-0003]].
 
 ## E17-3 Connect the git provider
 **Own server.** As a server admin, I want to connect GitHub, GitLab or Forgejo once, so that it works for everyone.
+- The admin picks the organization or group. One server is for one company.
+- On GitLab and Forgejo, the server gets an account of its own there, so that it keeps working when people leave.
 - GitLab and Forgejo ask for the address, with gitlab.com filled in for GitLab.
 - On GitHub it is a GitHub App. See [[0004-github-app-with-webhooks|ADR-0004]].
 - The guide says which addresses the provider must reach. *(suggested)*
@@ -41,7 +43,7 @@ For whoever hosts Lazyagile. See [[0003-single-binary-with-postgres|ADR-0003]].
 
 ## E17-7 Back up and restore
 **Own server.** As a host, I want a described and tested way to back up, so that I can sleep.
-- The guide covers the database and the attachments. *(suggested)*
+- The guide covers the database, the attachments and the key that protects stored tokens. *(suggested)*
 - Restoring on an empty server is tested for every release. *(suggested)*
 
 ## E17-8 Choose where files are kept
@@ -58,3 +60,8 @@ For whoever hosts Lazyagile. See [[0003-single-binary-with-postgres|ADR-0003]].
 **Own server.** As a host, I want HTTPS without extra work, so that nobody runs it unprotected.
 - The server gets a certificate and renews it by itself. See [[0027-certificate-by-itself|ADR-0027]].
 - I can use my own certificate instead.
+
+## E17-11 Repair the sign-in
+**Own server.** As a server admin, I want to change how we sign in, so that an expired secret or a new address doesn't lock us out.
+- The details of the git provider and single sign-on can be changed at any time.
+- When nobody can sign in, or no server admin is left, a command on the server prints a new code, as in [[17-running-your-own-server#E17-2 Be the first admin|E17-2]].

@@ -32,18 +32,18 @@ What Lazyagile 1.0 must do. The [prototype](https://claude.ai/artifact/Hkoj8turp
 | [[14-development-overview\|E14 Development overview]] | 6 | 6 |  |  |
 | [[15-work-between-teams\|E15 Work between teams]] | 6 | 1 |  | 5 |
 | [[16-teams-people-and-settings\|E16 Teams, people and settings]] | 8 | 1 | 1 | 6 |
-| [[17-running-your-own-server\|E17 Running your own server]] | 9 |  |  | 9 |
-| **Total** | **126** | **86** | **17** | **23** |
+| [[17-running-your-own-server\|E17 Running your own server]] | 10 |  |  | 10 |
+| **Total** | **127** | **86** | **17** | **24** |
 
 Also: [[quality|Quality requirements]] and [[not-in-1.0|Not in 1.0]].
 
 ## To try on a real Jira site
 Next to the points in the [[development-plan#2. Feasibility study|development plan]]:
-- **Finishing a blocker** (`E06-4`): replacing "blocked by" with "relates to" means removing one link and adding another. Also without the permission.
-- **Completing an epic** (`E11-5`): taking its open items out of it. Also without the permission.
-- **What can't be undone** (`E02-12`): completing a sprint, deleting an epic, removing a file.
-- **Where our own data goes** (`E02-10`): on the board and on the Jira user, and who may write there.
-- **Order of epics** (`E11-1`): whether Jira can save it.
+- **Finishing a blocker** (`E06-4`): replacing "blocked by" with "relates to" means removing one link and adding another. Also without the permission, and with a blocker I may not see.
+- **Completing an epic** (`E11-5`): taking its open items out of it, also on a team-managed project.
+- **Final steps** (`E02-12`, `E10-6`): completing a sprint with open subtasks, deleting an epic, removing a file.
+- **Where our own data goes** (`E02-10`): on the board, the item and the Jira user, and what fits there.
+- **Order of epics** (`E11-1`): whether Jira can save it on a team-managed project.
 
 ## To settle in the architecture
 - **Forgejo sign-in:** signing in through the browser can't be limited to certain rights, while an access token can. ([Forgejo's documentation](https://forgejo.org/docs/v17.0/user/authentication/oauth2-provider/)) This touches `E01-4`, `E01-5` and `Q-5`.

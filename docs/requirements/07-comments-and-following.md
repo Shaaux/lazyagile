@@ -27,6 +27,6 @@ Talking about work, next to the work.
 
 ## E07-3 Follow an item
 **Both.** As a team member, I want to follow an item I don't have, so that I hear what happens to it.
-- `F` follows and stops following. On Jira this is Jira's watching.
+- `F` follows and stops following. On Jira this is Jira's watching, so what Jira made me watch counts too.
 - Changes by others to its status, person, due date or comments show under Needs you, and opening it clears them.
 - Following ends when the item becomes mine or goes to another team.

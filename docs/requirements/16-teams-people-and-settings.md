@@ -12,19 +12,21 @@ Who is in, what they may do, and how a team works.
 
 ## E16-1 Get teams from the git provider
 **Own server.** As a server admin, I want teams and people from GitHub, GitLab or Forgejo, so that I set them up once.
-- Changes there arrive by themselves.
+- Changes there arrive by themselves, within a day where the provider doesn't report them. A team that disappears there is hidden and keeps its work. Server admins see it under Needs you, can open it and send its items to other teams or close them, and can delete it as in [[16-teams-people-and-settings#E16-8 Delete a team|E16-8]].
 - `:teams` lists every team. `x` hides one that is only there for access.
 
 ## E16-2 Make teams with single sign-on
-**Own server.** As a server admin, I want to make teams myself when our sign-in has none, so that we can still work in teams.
-- By hand, or from a sign-in group. A team from a group follows the group.
-- Everyone who signed in once can be added.
+**Own server.** As a server admin, I want to make teams for people who sign in without a git account, so that they can work in teams too.
+- By hand, or from a sign-in group. People join a group's team, or leave it, when their sign-in is checked, at least once a day.
+- Everyone who signed in once can be added. Server admins see under Needs you when someone is in no team.
+- With a git provider connected too, its teams stay as they are, and own teams come next to them.
 - A team can be renamed and hidden.
 
 ## E16-3 Give people a role
 **Own server.** As an admin, I want three roles, so that not everyone can change everything.
 - Admin also changes settings, people and roles. Member plans and changes all work. Reader reads and comments, and gets no work.
-- Maintainers at the git provider start as admins. Forgejo has no maintainers, so there its admins do.
+- Maintainers at the git provider start as admins. Forgejo has no maintainers, so there the owners of the organization do. In other teams, whoever made the team does. In the one team for everyone, server admins do.
+- Server admins can give roles in every team.
 - Nobody can change their own role.
 - Someone who becomes a Reader keeps their open items until they are given away. The admin sees how many.
 - The server checks the role on every change, not only the app. *(suggested)*
@@ -42,17 +44,17 @@ Who is in, what they may do, and how a team works.
 **Own server.** As a server admin, I want a list of all people, so that I control who gets in.
 - A server admin looks after teams, people and sign-in for the whole server, next to the roles in a team. See [[0026-server-admins|ADR-0026]].
 - `:everyone` shows everyone's teams and when they were last here.
-- Removing someone signs them out everywhere at once, and they can't sign in until let back in.
+- Removing someone signs them out everywhere at once, and they can't sign in until let back in. Someone whose last way to sign in ends, at the git provider or in single sign-on, is signed out within a day, and gets in again when it is back.
 - Server admins can be added and removed. Nobody can remove themselves.
 
 ## E16-7 Change the team's settings
 **Both.** As an admin, I want the few settings in one place, so that there is little to learn.
 - `,` opens them: sprints or not, length of new sprints, limit per column, points to pick from, vulnerability deadlines.
 - Everyone can see them. Only admins change them.
-- On Jira, columns, limits, sprints and the way of estimating come from the board, and are changed there.
+- On Jira, columns, limits, sprints and the way of estimating come from the board, and are changed there. The length of new sprints isn't a setting there.
 - On Jira, whoever may change the board counts as admin for the rest. Others get a personal copy, see [[02-jira-connection#E02-10 Keep our settings on the board|E02-10]].
 - Notifications and my account are my own settings.
 
 ## E16-8 Delete a team
-**Own server.** As a server admin, I want to delete a team we made ourselves, so that old ones don't stay around.
+**Own server.** As a server admin, I want to delete a team that we made ourselves or that is gone at the git provider, so that old ones don't stay around.
 - Its name has to be typed, and nothing in it may be open.

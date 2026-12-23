@@ -14,8 +14,10 @@ Stories, tasks, bugs and their subtasks. See [[0008-three-level-hierarchy|ADR-00
 **Both.** As a team member, I want to add an item from where I am, so that I don't lose my thought.
 - `a` asks for a title. Tab switches between story, bug, task, subtask and epic, plus Jira's own types.
 - It lands where I am: the column, sprint, backlog or epic under the cursor. Without a running sprint it goes to the backlog.
+- Added on the board in To do or In progress, it is mine.
 - The cursor is on the new item, so the next key changes it.
-- If a filter would hide the new item, the filter is turned off.
+- If a filter would hide the new item, the filter is turned off. If the Jira board itself leaves it out, Lazyagile says so and gives its number.
+- On a Jira board with several projects it asks which one, starting with the one under the cursor.
 
 ## E04-2 See everything about an item
 **Both.** As a team member, I want one card per item, so that I don't have to look anywhere else.
@@ -34,6 +36,7 @@ Stories, tasks, bugs and their subtasks. See [[0008-three-level-hierarchy|ADR-00
 **Both.** As a planner, I want priorities like Jira's, so that everyone knows what comes first.
 - `i` sets Highest, High, Medium, Low or Lowest. Medium is the default.
 - Lists mark only what isn't Medium.
+- On Jira, the priorities and the default are the site's.
 
 ## E04-5 Set a due date
 **Both.** As a team member, I want an optional due date, so that a promise isn't forgotten.
@@ -51,6 +54,7 @@ Stories, tasks, bugs and their subtasks. See [[0008-three-level-hierarchy|ADR-00
 
 ## E04-7 Move an item
 **Both.** As a team member, I want to send an item anywhere from any list, so that I don't have to change tabs.
+- An item nobody has becomes mine when I move it to In progress.
 - `m` goes to any column, any sprint or the backlog. On our own server also to another team.
 
 ## E04-8 Close an item
