@@ -8,11 +8,11 @@ tags: [requirements]
 
 # E13 Branches and pull requests
 
-From item to merged code, on GitHub, GitLab and Gitea. Everything uses the provider's own words: a merge request on GitLab.
+From item to merged code, on GitHub, GitLab and Forgejo. See [[0025-github-gitlab-and-forgejo|ADR-0025]]. Everything uses the provider's own words: a merge request on GitLab.
 
 ## E13-1 Create a branch from an item
 **Both.** As a developer, I want a branch from the item, so that name and link are right by themselves.
-- `b` lists repositories I can push to, likely ones first, and searches as I type.
+- `b` lists repositories I can push to and searches as I type. First those used in the same epic, then the team's, then the rest.
 - The branch is created at the provider, with the number and title in its name, and linked to the item.
 - An item can have branches in several repositories, all with the same name.
 - Without a connected provider, `b` asks to connect one.
@@ -32,7 +32,8 @@ From item to merged code, on GitHub, GitLab and Gitea. Everything uses the provi
 ## E13-4 Judge a pull request
 **Both.** As a reviewer, I want one page per pull request, so that I can decide without searching.
 - Checks, size, conflicts, reviewer, comments and its item.
-- `b` checks it out here, `o` opens it in the browser.
+- `o` opens it in the browser. `b` checks it out in my local folder of that repository.
+- Lazyagile finds the folder by its git address, below a folder I choose once. With unsaved changes there, it refuses and says so. *(suggested)*
 
 ## E13-5 Review
 **Both.** As a reviewer, I want to approve or ask for changes, so that the author can go on.
@@ -53,15 +54,17 @@ From item to merged code, on GitHub, GitLab and Gitea. Everything uses the provi
 
 ## E13-8 Link a pull request to an item
 **Both.** As a developer, I want to link a pull request made without an item, so that it counts.
-- `e` links it to an item, makes a new task from it, or unlinks it. Likely items come first.
+- `e` links it to an item, makes a new task from it, or unlinks it.
+- First the items with a branch in that repository, a similar title or the same person.
 
 ## E13-9 Nudge someone
 **Both.** As an author, I want to remind a reviewer, so that my pull request doesn't lie still.
 - `n` nudges whoever it waits for, once per person and pull request per day, whoever sends it.
-- It goes away when they review, push or merge.
+- It goes away when they review, push or merge. No nudge while checks are running.
 - Own server: it shows under their Needs you.
-- Jira: it becomes a comment on the pull request, and shows the text before sending.
+- Jira: it becomes a comment on the pull request that mentions them, and shows the text before sending. It reaches their Needs you as a mention.
 
 ## E13-10 Handle bot updates together
 **Both.** As a developer, I want to merge dependency updates in one go, so that they don't pile up.
-- `b` on Dev lists them, and `A` merges all that passed their checks, after asking once.
+- The last row of the pull request list opens them.
+- `A` merges all that passed their checks, `M` merges one. Both ask once.

@@ -13,19 +13,19 @@ For whoever hosts Lazyagile. See [[0003-single-binary-with-postgres|ADR-0003]].
 ## E17-1 Start a server
 **Own server.** As a host, I want one command to start it, so that I'm running within minutes.
 - A ready-made Docker Compose file starts the server and Postgres.
-- The settings a host must fill in are few, and each is explained in the guide.
+- A host fills in only the address of the server and the database password. The guide explains both. *(suggested)*
 - A wrong or missing setting stops the start with a clear message. *(suggested)*
 
 ## E17-2 Be the first admin
 **Own server.** As a host, I want to set the server up from the app, so that nobody else can take it over.
-- The server prints a one-time code in its log. Whoever types it becomes the first admin.
+- The server prints a code in its log. Whoever types it becomes the first server admin, and the code stops working.
 - Then they connect a git provider, single sign-on or both. At least one is needed.
-- The code stops working once it is used. *(suggested)*
 
 ## E17-3 Connect the git provider
-**Own server.** As a server admin, I want to connect GitHub, GitLab or Gitea once, so that it works for everyone.
+**Own server.** As a server admin, I want to connect GitHub, GitLab or Forgejo once, so that it works for everyone.
+- GitLab and Forgejo ask for the address, with gitlab.com filled in for GitLab.
 - On GitHub it is a GitHub App. See [[0004-github-app-with-webhooks|ADR-0004]].
-- The guide says which addresses the provider must reach.
+- The guide says which addresses the provider must reach. *(suggested)*
 - Missed messages from the provider are caught up. *(suggested)*
 
 ## E17-4 See changes live
@@ -35,18 +35,13 @@ For whoever hosts Lazyagile. See [[0003-single-binary-with-postgres|ADR-0003]].
 
 ## E17-5 Update without losing anything
 **Own server.** As a host, I want to update by starting a newer version, so that it isn't a project.
-- The database is brought up to date by itself.
+- The database is brought up to date by itself. *(suggested)*
 - With several servers side by side there is no downtime.
 - A failed update leaves the data as it was. *(suggested)*
 
-## E17-6 Know when the app is too old
-**Both.** As a user, I want to be told when my app is too old, so that I don't get strange errors.
-- App and server compare versions when they connect.
-- The message says how to update.
-
 ## E17-7 Back up and restore
 **Own server.** As a host, I want a described and tested way to back up, so that I can sleep.
-- The guide covers the database and the attachments.
+- The guide covers the database and the attachments. *(suggested)*
 - Restoring on an empty server is tested for every release. *(suggested)*
 
 ## E17-8 Choose where files are kept
@@ -58,3 +53,8 @@ For whoever hosts Lazyagile. See [[0003-single-binary-with-postgres|ADR-0003]].
 **Own server.** As a host, I want to see if the server works, so that I notice before the team does. *(suggested)*
 - A health address for monitoring.
 - Logs that say what went wrong, without secrets or item texts.
+
+## E17-10 Be encrypted from the start
+**Own server.** As a host, I want HTTPS without extra work, so that nobody runs it unprotected.
+- The server gets a certificate and renews it by itself. See [[0027-certificate-by-itself|ADR-0027]].
+- I can use my own certificate instead.

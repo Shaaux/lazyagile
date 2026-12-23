@@ -22,18 +22,22 @@ Listed once, so that it doesn't come back by accident.
 | Subtasks of subtasks, points on subtasks | [[0008-three-level-hierarchy\|ADR-0008]] |
 | A column for blocked items | Blocked is a mark on the card |
 | Teams made by hand, except with single sign-on | [[0023-own-teams-for-single-sign-on\|ADR-0023]] |
+| Access per project inside a team | Make a separate team. [[0010-three-roles\|ADR-0010]] |
 | Atlassian teams | [[0024-a-jira-board-is-a-team\|ADR-0024]] |
 | Passwords, email, sign-in codes | [[0021-identity-and-teams-from-a-provider\|ADR-0021]] |
 | SQLite, NATS | [[0003-single-binary-with-postgres\|ADR-0003]], [[0015-live-updates-through-postgres\|ADR-0015]] |
 | Video inside the terminal | [[0011-attachments-on-the-server\|ADR-0011]] |
 | Paid features | [[0018-open-source-under-agpl\|ADR-0018]] |
-| Numbers per person | *(suggested)* The team is measured, not people |
+| Performance numbers per person | *(suggested)* The team is measured, not people |
 | Jira Data Center | *(suggested)* Another API, and Atlassian is ending it |
 
 ## Later
 | What | Note |
 |---|---|
 | Management view across teams, year planning | Every screen leaves room for a level above the team |
+| A rule for how old an app may be | Until 1.0, app and server are updated together. [[0016-installing-and-updating\|ADR-0016]] |
+| Gitea | May work, because it shares an interface with Forgejo. Not promised. [[0025-github-gitlab-and-forgejo\|ADR-0025]] |
+| Windows without WSL | |
 | Import from Jira | When a team moves to its own server |
 | Public page of a project | Read only, with a way to report bugs |
 | Time reports | Time is logged from the start |

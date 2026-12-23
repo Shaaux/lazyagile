@@ -31,6 +31,8 @@ What belongs together, and what is waiting.
 
 ## E06-4 Unblock by itself
 **Both.** As a team member, I want the block gone when the work is done, so that nobody waits for nothing.
-- When the last blocking item is finished or closed, the block goes and an ordinary link stays.
+- When the last blocking item is finished or closed, the block goes and the link becomes "relates to". In Jira too.
+- If Jira refuses, because I may not change links there, the link stays. Lazyagile stops showing the item as blocked and says why the link is still there. *(suggested)*
+- Jira: this happens while someone has Lazyagile open.
 - Whoever has the unblocked item sees it under Needs you.
 - It works across teams too.

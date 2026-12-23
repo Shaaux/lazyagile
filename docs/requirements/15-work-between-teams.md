@@ -8,7 +8,7 @@ tags: [requirements]
 
 # E15 Work between teams
 
-Only on our own server. See [[0022-inbox-only-between-teams|ADR-0022]].
+Only on our own server, except the list of bugs (E15-6). See [[0022-inbox-only-between-teams|ADR-0022]].
 
 ## E15-1 Send work to another team
 **Own server.** As a team member, I want to send an item to the right team, so that it isn't lost.

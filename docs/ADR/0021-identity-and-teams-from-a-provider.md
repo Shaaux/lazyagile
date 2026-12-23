@@ -3,6 +3,7 @@ id: ADR-0021
 title: "Identity and teams come from a provider"
 status: accepted
 date: 2026-12-23
+status_note: "Forgejo instead of Gitea, see ADR-0025"
 supersedes: [ADR-0006, ADR-0014]
 tags: [adr, auth, teams]
 ---

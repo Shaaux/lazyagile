@@ -8,10 +8,10 @@ tags: [requirements]
 
 # Quality requirements
 
-These apply to every epic. None of them is in the prototype, so everything without a link to an ADR is *(suggested)*, numbers included.
+These apply to every epic. None of them is in the prototype, so everything without a link to an ADR is *(suggested)*, numbers included. Which systems the app runs on (Q-17) is decided, the processors are not.
 
 ## Security
-- **Q-1** All traffic is encrypted. No plain HTTP, not even as an option. ([[0013-https-json-and-a-websocket|ADR-0013]])
+- **Q-1** All traffic is encrypted. No plain HTTP, not even as an option. See [[17-running-your-own-server#E17-10 Be encrypted from the start|E17-10]]. ([[0013-https-json-and-a-websocket|ADR-0013]])
 - **Q-2** Lazyagile stores no passwords. ([[0021-identity-and-teams-from-a-provider|ADR-0021]])
 - **Q-3** Tokens on the user's computer are kept in the system's keychain, or in a file only the user can read.
 - **Q-4** Tokens and secrets are never in logs, error messages or command history.
@@ -23,6 +23,7 @@ These apply to every epic. None of them is in the prototype, so everything witho
 - **Q-10** Every release is checked for known vulnerabilities in dependencies.
 
 ## Speed
+Measured on an ordinary laptop in a 120 by 34 window, with 50 ms to the server.
 - **Q-11** A key press shows its result within 50 ms. Saving happens behind it.
 - **Q-12** The app opens on Home within one second on our own server, and three on Jira.
 - **Q-13** It stays that fast with 10,000 items in a team.
@@ -33,9 +34,8 @@ These apply to every epic. None of them is in the prototype, so everything witho
 - **Q-16** A crash leaves the terminal usable, and says where to report it.
 
 ## Compatibility
-- **Q-17** The app runs on Linux and macOS, on x86-64 and ARM.
+- **Q-17** The app runs on Linux and macOS, and on Windows through WSL. On x86-64 and ARM.
 - **Q-18** It works in every terminal with a Nerd Font, also over SSH and in tmux.
-- **Q-19** A server works with every app version of the last six months. The rule itself is still open in [[0016-installing-and-updating|ADR-0016]].
 - **Q-20** Jira Cloud only.
 
 ## Open source

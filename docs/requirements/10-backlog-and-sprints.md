@@ -30,8 +30,6 @@ Planning: what comes next, and when.
 **Both.** As a planner, I want to plan several sprints ahead, so that the team sees what is coming.
 - `s` on Backlog lists finished, running and planned sprints.
 - `a` adds one, `r` sets its goal, `t` its dates. `x` deletes a planned one, and its items go to the backlog.
-- Dates are a start and an end, or a start and a length: `28 Dec to 8 Jan`, `4 Jan, 2 weeks`, `3 weeks`.
-- Later sprints move along and keep their length. Sprints never overlap.
 - New sprints get the length from the settings. Jira: two weeks, unless told otherwise. *(suggested)*
 
 ## E10-5 Start a sprint
@@ -51,6 +49,12 @@ Planning: what comes next, and when.
 
 ## E10-8 Work without sprints
 **Both.** As a team that doesn't use sprints, we want the board to just keep running, so that Lazyagile fits us too.
-- An admin turns sprints off in the settings. On Jira it follows the board.
+- An admin turns sprints off in the settings.
 - `L` on Backlog puts an item on the board. No screen mentions sprints any more.
 - Turning them off puts planned items back in the backlog. Turning them on makes the board the first sprint.
+
+## E10-9 Set the dates of a sprint
+**Both.** As a planner, I want to type dates the way I say them, so that planning is quick.
+- `t` in the list takes a start and an end, or a start and a length: `28 Dec to 8 Jan`, `4 Jan, 2 weeks`, `today, 10 days`, `3 weeks`. Days are workdays.
+- Later sprints move along and keep their length. Sprints never overlap.
+- A sprint can't end before it starts, or in the past. The start of a running one can't change.

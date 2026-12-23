@@ -39,7 +39,7 @@ Stories, tasks, bugs and their subtasks. See [[0008-three-level-hierarchy|ADR-00
 **Both.** As a team member, I want an optional due date, so that a promise isn't forgotten.
 - `D` takes a date as people type it: `4 Jan`, `tomorrow`, `fri`, `in 3 days`, `+2w`, `2027-01-04`. `none` removes it.
 - It is yellow in the last three days and red when late.
-- It warns when the date has passed, or when the item is planned to end after it.
+- A date that has passed is refused. A date before the item's planned end gives a warning.
 
 ## E04-6 Break an item into subtasks
 **Both.** As a developer, I want subtasks that are real work, so that several people can share one story.
@@ -62,3 +62,9 @@ Stories, tasks, bugs and their subtasks. See [[0008-three-level-hierarchy|ADR-00
 ## E04-9 See an item's history
 **Both.** As a team member, I want to see who changed what, so that I don't have to ask.
 - `h` on the card lists every change with who and when, oldest first.
+
+## E04-10 Give items a number
+**Own server.** As a team member, I want every item to have a short number, so that I can name it in a branch, a commit or a chat.
+- Each team has its own prefix, made from its name, such as `WEB-24`. No two teams share one, and it stays when the team is renamed.
+- Numbers count up and are never used again. *(second part suggested)*
+- On Jira, items have their Jira numbers.

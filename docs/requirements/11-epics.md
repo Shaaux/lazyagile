@@ -13,7 +13,7 @@ The larger goals, and whether they will make it.
 ## E11-1 See all epics on a timeline
 **Both.** As a planner, I want every epic with its dates and progress, so that I see the coming months at once.
 - Each one shows items done, start, target and expected end at the usual pace.
-- It leaves room for a company-wide year plan later.
+- `J K` changes the order. On Jira only if Jira can save it. *(second part suggested)*
 
 ## E11-2 Know why an epic is late
 **Both.** As a planner, I want to see what makes an epic late, so that I can decide what to do.
@@ -33,5 +33,7 @@ The larger goals, and whether they will make it.
 
 ## E11-5 Finish an epic
 **Both.** As a planner, I want to finish an epic, so that the list shows only what is current.
-- `x` completes or deletes it. Open items stay and lose their epic.
+- `x` completes or deletes it. Open items stay, without an epic.
+- In Jira too, the open items are taken out of the epic.
+- If Jira refuses for some items, the epic isn't completed, and Lazyagile names them and says why. *(suggested)*
 - `C` lists finished epics, and `x` there opens one again.

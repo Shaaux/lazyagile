@@ -3,6 +3,7 @@ id: ADR-0004
 title: "Integrate through a GitHub App with webhooks"
 status: accepted
 date: 2026-12-22
+status_note: "GitLab is part of 1.0, see ADR-0025"
 tags: [adr, github]
 ---
 

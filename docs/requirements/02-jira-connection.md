@@ -57,13 +57,24 @@ Lazyagile as a client for Jira Cloud, with no server in between. Built first.
 ## E02-9 Catch up on merges
 **Jira.** As a Jira user, I want cards moved whose pull requests merged while nobody had Lazyagile open, so that the board is right.
 - The next person who opens it moves those cards, and sees which ones.
+- The same goes for vulnerabilities fixed in the meantime. *(suggested)*
 - Two people opening at once don't move a card twice. *(suggested)*
 
 ## E02-10 Keep our settings on the board
 **Jira.** As a team, we want settings that Jira doesn't have saved on the board in Jira, so that everyone gets the same.
-- This holds for the points to pick from, vulnerability deadlines, and added or hidden repositories.
-- Someone who may not change the board gets a personal copy, and is told so.
+- On the board, for everyone: the points to pick from, vulnerability deadlines, and added or hidden repositories. Also accepted risks, and who fixes a vulnerability. *(last two suggested)*
+- On my own Jira user, only for me: the running timer, what I cleared from Needs you, and the boards I hid or opened before. *(suggested)*
+- Someone who may not change the board gets a personal copy of its settings, and is told so.
 
 ## E02-11 Hide what a project doesn't have
 **Jira.** As a Jira user, I want keys hidden for things that are turned off in our project, so that nothing fails for no reason.
 - This holds for links, time tracking, due dates and priority.
+
+## E02-12 Know what Jira can't undo
+**Jira.** As a Jira user, I want to know before I do something final, so that I don't count on undo.
+- Completing a sprint, deleting an epic and removing a file can't be undone in Jira. Lazyagile asks once first. *(suggested)*
+- Undoing a move is a move too. If the workflow refuses it, Lazyagile says why.
+
+## E02-13 Hide a board
+**Jira.** As a Jira user, I want to hide boards I never use, so that my list stays short.
+- `:teams` lists the boards, and `x` hides one or shows it again. Only for me.

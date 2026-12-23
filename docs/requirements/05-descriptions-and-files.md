@@ -37,7 +37,7 @@ Text, links, pictures and videos on items and epics.
 
 ## E05-5 Remove a file
 **Both.** As a team member, I want to take a file off an item, so that a wrong screenshot disappears.
-- `x` while viewing removes it, and `u` brings it back.
+- `x` while viewing removes it, and `u` brings it back. Not on Jira: [[02-jira-connection#E02-12 Know what Jira can't undo|E02-12]].
 
 ## E05-6 Write at the same time as someone else
 **Both.** As a team member, I want nobody's text to be lost, so that we can edit together.

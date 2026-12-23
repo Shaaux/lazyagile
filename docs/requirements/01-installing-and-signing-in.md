@@ -30,19 +30,21 @@ From nothing to your team's board.
 
 ## E01-4 Connect the code
 **Jira.** As a Jira user, I want to say where our code is, so that branches and pull requests work too.
-- GitHub, GitLab and Gitea can be chosen.
+- GitHub, GitLab and Forgejo can be chosen. GitLab and Forgejo ask for the address, with gitlab.com filled in for GitLab.
+- I sign in there as myself, because approving, merging and commenting happen in my name.
+- A team without code can skip this and connect later. Until then nothing about code is shown.
 
 ## E01-5 Sign in to our server
 **Own server.** As a team member, I want to sign in with an account I already have, so that there is no new password.
 - It asks for the address of the server. `lazyagile login <address>` skips that question.
-- GitHub, GitLab, Gitea or single sign-on, whichever the server has connected.
+- GitHub, GitLab, Forgejo or single sign-on, whichever the server has connected.
 - Signing in happens in the browser.
 - With single sign-on, a git provider can be connected right away or later.
 
 ## E01-6 Pick a team
 **Both.** As someone in several teams, I want to pick the one I work in, so that Lazyagile opens there every time.
 - The choice stays until I pick another, with `S` or `lazyagile teamselect`.
-- In only one team, nothing is asked. *(suggested)*
+- In only one team, nothing is asked.
 - On Jira a team is a board, shown with its columns and whether it uses sprints.
 - Own server: a company without teams gets one team for everyone.
 - Own server: someone in no team is told so, and gets in as soon as an admin adds them.

@@ -3,6 +3,7 @@ id: ADR-0013
 title: "HTTPS with JSON, plus a websocket"
 status: accepted
 date: 2026-12-23
+status_note: "The server gets the certificate by itself, see ADR-0027"
 tags: [adr, architecture]
 ---
 

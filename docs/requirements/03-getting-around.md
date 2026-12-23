@@ -14,22 +14,23 @@ Everything by keyboard, the same way on every screen.
 **Both.** As a user, I want vim keys everywhere, so that I never need the mouse.
 - `h j k l`, `gg` and `G` move, `enter` opens, `q` goes back.
 - Upper case takes the item along: `H L` to the side, `J K` up and down.
-- A key means the same on every tab. A key that does nothing here says so.
+- On items, a key means the same on every tab. A key that does nothing here says so.
 - Arrow keys, Home and End work in every text field.
 
 ## E03-2 Switch between tabs
 **Both.** As a user, I want one key per tab, so that everything is one step away.
 - `1` Home, `2` Board, `3` Backlog, `4` Epics, `5` Issues, `6` Dev. `gt` and `gT` go to the next and the previous.
-- The top line shows company / team, and counts on tabs that need attention.
+- The top line shows company / team, with counts beside Home (Needs you) and Issues (Inbox).
 
 ## E03-3 See which keys work
 **Both.** As a new user, I want to see the keys, so that I can learn as I go.
-- The bottom line shows the most useful keys for this screen.
+- The bottom line shows the main keys of this screen, as many as fit.
 - `?` shows all of them.
 
 ## E03-4 Find anything
 **Both.** As a user, I want one search for everything, so that I don't have to know where something is.
 - `/` finds items, epics, pull requests and finished epics. On our own server also the Inbox and what we sent.
+- It finds closed items too.
 - It searches titles, descriptions, comments, types, priorities and numbers. A matching number comes first.
 - An item of another team opens in that team, and `S` goes back. If I'm not in that team, I see only its title.
 
@@ -56,7 +57,7 @@ Everything by keyboard, the same way on every screen.
 ## E03-8 Undo and redo
 **Both.** As a user, I want to undo a mistake, so that I dare to work fast.
 - `u` undoes my last change in this team, `U` redoes it.
-- A merge, someone leaving a team and work another team has answered can't be undone. Lazyagile says so.
+- A merge, someone leaving a team and work another team has answered can't be undone. Lazyagile says so. Jira has more: [[02-jira-connection#E02-12 Know what Jira can't undo|E02-12]].
 - If someone changed the same thing since, undo says so and doesn't overwrite it. *(suggested)*
 
 ## E03-9 Copy a number
