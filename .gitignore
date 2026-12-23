@@ -1,3 +1,10 @@
 # Obsidian, per computer
 docs/.obsidian/workspace*.json
 docs/.trash/
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key

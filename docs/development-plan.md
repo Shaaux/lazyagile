@@ -18,7 +18,7 @@ Anything marked *(suggested)* comes from Claude and is not decided. The same goe
 
 ## 1. Planning
 **Setup**
-- One [GitHub repository](https://github.com/Shaaux/lazyagile), private while we set up.
+- One [GitHub repository](https://github.com/Shaaux/lazyagile), public once it is cleaned up and protected.
 - Its `docs/` folder is a new Obsidian vault, so the docs are version controlled and stay next to the code.
 
 **Requirements**
@@ -31,7 +31,7 @@ Anything marked *(suggested)* comes from Claude and is not decided. The same goe
 ## 2. Feasibility study
 Our analysis step, and the most important one.
 
-- **Jira test:** a small throwaway test on a real Jira site. It covers every point the design depends on, so a surprise can't force a big change later. The points come from the two checks of Jira's documentation: [features](https://claude.ai/artifact/XLk6tWUWeFtYssvU7L3Y8B) and [later additions](https://claude.ai/artifact/P8WaxxptCbwNEDnmKMYfkR).
+- **Jira test:** a small throwaway test on a real Jira site. It covers every point the design depends on, so a surprise can't force a big change later. The points come from two checks of Jira's documentation.
 - **Tools:** what we build, test and release with, including GitHub Actions and the release method. What the ADRs already decide stays decided.
 - **Agent workflow:** the skills and instructions agents follow, listed in [[agent-workflow]].
 
@@ -79,5 +79,3 @@ All of this is in place first:
 | Question | Suggestion |
 |---|---|
 | Do we need 4+1 next to C4? | Decide at the start of architecture. |
-| What happens to the current Lazyagile folder in the PKM vault? | Move its notes and ADRs to `docs/` and leave a link, so there is one copy. |
-| When does the repository go public? | At the gate, before the first code. |

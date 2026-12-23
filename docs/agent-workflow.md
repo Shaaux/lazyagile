@@ -21,7 +21,7 @@ The order after step 2 is *(suggested)*.
 6. **Check** the code against the design and the same principles.
 
 ## Commits
-All changes are committed in Shaaux's name, under Shaaux's GitHub profile, with no credit to Claude.
+Commits and pull requests are in Shaaux's name. Shaaux reviews every change and answers for it.
 
 ## Overviews in the vault
 - An overview of notes is an Obsidian base, never a table kept by hand. Such a table is hard to update and out of sync at once.
