@@ -19,7 +19,7 @@ Only on our own server, except the list of bugs (E15-6). See [[0022-inbox-only-b
 ## E15-2 Follow what we sent
 **Own server.** As a sender, I want to see what happened to it, so that I don't have to ask.
 - Sent shows what is waiting and what is taken.
-- `x` takes a waiting one back.
+- `x` takes one back until a team has taken it, also when it was sent on. A taken one it only removes from the list.
 - Work that is sent on stays in our Sent, with where it is and the answer.
 
 ## E15-3 Decide on work from others

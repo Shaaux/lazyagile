@@ -12,8 +12,9 @@ Who is in, what they may do, and how a team works.
 
 ## E16-1 Get teams from the git provider
 **Own server.** As a server admin, I want teams and people from GitHub, GitLab or Forgejo, so that I set them up once.
-- Changes there arrive by themselves, within a day where the provider doesn't report them. A team that disappears there is hidden and keeps its work. Server admins see it under Needs you, can open it and send its items to other teams or close them, and can delete it as in [[16-teams-people-and-settings#E16-8 Delete a team|E16-8]].
-- `:teams` lists every team. `x` hides one that is only there for access.
+- On GitLab a team is a subgroup that has direct members, and those are its people. Other subgroups are no teams. *(suggested)*
+- Changes there arrive by themselves, within a day where the provider doesn't report them. A team that disappears there is hidden and keeps its work. Server admins see it under Needs you, can open it to answer its Inbox and to send or close its items, and can delete it as in [[16-teams-people-and-settings#E16-8 Delete a team|E16-8]].
+- `:teams` lists every team. `x` hides one that is only there for access, or the one for everyone.
 
 ## E16-2 Make teams with single sign-on
 **Own server.** As a server admin, I want to make teams for people who sign in without a git account, so that they can work in teams too.
@@ -37,14 +38,14 @@ Who is in, what they may do, and how a team works.
 
 ## E16-5 Handle someone leaving
 **Own server.** As an admin, I want the open work of someone who leaves to be visible, so that nothing is forgotten.
-- Their open items go to nobody, and admins get the list under Needs you.
+- When someone is removed, or leaves a team but can still sign in, their open items go to nobody, and admins get the list under Needs you.
 - Their history and comments stay.
 
 ## E16-6 Manage everyone on the server
 **Own server.** As a server admin, I want a list of all people, so that I control who gets in.
 - A server admin looks after teams, people and sign-in for the whole server, next to the roles in a team. See [[0026-server-admins|ADR-0026]].
 - `:everyone` shows everyone's teams and when they were last here.
-- Removing someone signs them out everywhere at once, and they can't sign in until let back in. Someone whose last way to sign in ends, at the git provider or in single sign-on, is signed out within a day, and gets in again when it is back.
+- Removing someone signs them out everywhere at once, and they can't sign in until let back in. Someone whose last way to sign in ends, at the git provider or in single sign-on, is signed out within a day, and gets in again when it is back. Until a server admin, who sees it under Needs you, removes them, they keep their work.
 - Server admins can be added and removed. Nobody can remove themselves.
 
 ## E16-7 Change the team's settings
@@ -56,5 +57,5 @@ Who is in, what they may do, and how a team works.
 - Notifications and my account are my own settings.
 
 ## E16-8 Delete a team
-**Own server.** As a server admin, I want to delete a team that we made ourselves or that is gone at the git provider, so that old ones don't stay around.
-- Its name has to be typed, and nothing in it may be open.
+**Own server.** As a server admin, I want to delete a team that we made ourselves, that is gone at the git provider, or that was the one for everyone, so that old ones don't stay around.
+- Its name has to be typed. Nothing in it may be open, and nothing it sent or received may still wait for an answer.

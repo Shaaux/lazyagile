@@ -25,8 +25,8 @@ Where code gets stuck, across all the team's repositories. Numbers are for the t
 
 ## E14-3 Decide which repositories are ours
 **Both.** As a team, we want the right repositories without a setup, so that the numbers mean something.
-- Own server with a git provider: those the team maintains, or on Forgejo is admin of. The one team for everyone has all of them. A server admin can count write access too, for all teams.
-- Jira or single sign-on: those with a branch or pull request for one of our items. An admin adds with `a`, from those they can open themselves, and hides with `x`. On Jira, see [[16-teams-people-and-settings#E16-7 Change the team's settings|E16-7]] for who that is.
+- A team from the git provider: those the team maintains, or on Forgejo is admin of. The one team for everyone has all of them. A server admin can count write access too, for all teams.
+- Jira, or a team we made ourselves: those with a branch or pull request for one of our items. An admin adds with `a`, from those they can open themselves, and hides with `x`. On Jira, see [[16-teams-people-and-settings#E16-7 Change the team's settings|E16-7]] for who that is.
 
 ## E14-4 Fix vulnerabilities in time
 **Both.** As a team, we want every vulnerability with a deadline, so that the worst is fixed first.

@@ -41,8 +41,8 @@ Lazyagile as a client for Jira Cloud, with no server in between. Built first.
 
 ## E02-6 Close with a reason
 **Jira.** As a Jira user, I want `x` to finish an item with a reason, because Jira has no "closed".
-- The reasons are those Jira offers, such as Won't do or Duplicate. Where a project doesn't let me choose one, Lazyagile keeps the reason on the item and adds it as a comment.
-- Done and Fixed count as done. With any other reason the item leaves the board and doesn't count, also when it was closed in the browser. *(suggested)*
+- The reasons are those Jira offers, such as Won't do or Duplicate, without Done and Fixed. Where a project doesn't let me choose one, Lazyagile keeps the reason on the item and adds it as a comment.
+- An item closed with `x` leaves the board and doesn't count as done. One finished in the browser counts, whatever its reason. *(suggested)*
 - `C` lists these items with their reason, and `x` there opens one again.
 
 ## E02-7 Estimate in hours
@@ -65,7 +65,7 @@ Lazyagile as a client for Jira Cloud, with no server in between. Built first.
 ## E02-10 Keep our settings on the board
 **Jira.** As a team, we want settings that Jira doesn't have saved on the board in Jira, so that everyone gets the same.
 - On the board, for everyone: the points to pick from, vulnerability deadlines, and added or hidden repositories. Also accepted risks, and who fixes a vulnerability. *(last two suggested)*
-- On the item, for everyone: its branches and pull requests, the vulnerability it was made for and in which repositories, and a closing reason Jira has no place for. *(suggested)*
+- On the item, for everyone: its branches and pull requests, the vulnerability it was made for and in which repositories, and that it was closed with `x` and why. *(suggested)*
 - On my own Jira user, only for me: the running timer, what I cleared from Needs you, and the boards I hid or opened before. *(suggested)*
 - Someone who may not change the board gets a personal copy of its settings, and is told so. Accepting a risk or giving a vulnerability to someone is refused instead.
 

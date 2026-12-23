@@ -32,7 +32,7 @@ Everything by keyboard, the same way on every screen.
 - `/` finds items, epics, pull requests and finished epics. On our own server also the Inbox and what we sent.
 - It finds closed items too.
 - It searches titles, descriptions, comments, types, priorities and numbers. A matching number comes first.
-- An item of another team opens in that team, and `S` goes back. Own server: if I'm not in that team, I see only its title, unless we sent it. Jira: I see what Jira lets me see.
+- An item of another team opens in that team, and `S` goes back. Own server: if I'm not in that team, I see only its title, unless it went through our team. Jira: I see what Jira lets me see.
 
 ## E03-5 Type a command
 **Both.** As a user, I want `:` commands, so that I can jump to anything by name.
@@ -62,7 +62,7 @@ Everything by keyboard, the same way on every screen.
 
 ## E03-9 Copy a number
 **Both.** As a user, I want to copy an item's number, so that I can paste it in a commit or chat.
-- `y` copies the number, `Y` the number and the title.
+- `y` copies the number, `Y` the number and the title. An epic without a number gives its name.
 - It works for items, epics, Inbox items and pull requests, also over SSH where the terminal allows it. *(SSH suggested)*
 
 ## E03-10 Work in any window size
