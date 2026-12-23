@@ -5,6 +5,12 @@ Manage sprints, epics, stories and bugs from the terminal, entirely by keyboard.
 > [!NOTE]
 > **Nothing to install yet.** Lazyagile is being designed, and this repository holds the requirements, decisions and a prototype. Code comes after the architecture.
 
+## Why I'm building it
+
+I'm using this project to test how efficient a workflow I can build for designing a whole piece of software with AI, using my own skills for AI agents and the latest features from Anthropic. I want to push AI to its limits and find out what it can really do.
+
+I make the decisions and review the changes. [How the agents work](docs/agent-workflow.md) is written down too.
+
 ## What it will do
 
 - **Everything by keyboard.** Vim keys on every screen, and never a need for the mouse.
@@ -40,15 +46,11 @@ The `docs` folder is an [Obsidian](https://obsidian.md) vault. GitHub doesn't sh
 
 ## Contributing
 
-Ideas and questions are welcome as [issues](https://github.com/Shaaux/lazyagile/issues). Pull requests open after v0.1. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Found a problem, or have an idea? [Open an issue](https://github.com/Shaaux/lazyagile/issues). I will fix things that are reported there, but I won't be accepting pull requests until v1.0 is released. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Security
 
 Please report a vulnerability in private, as described in [SECURITY.md](SECURITY.md).
-
-## How it is made
-
-Lazyagile is a hobby project by [Shaaux](https://github.com/Shaaux), built with the help of AI agents. Shaaux makes the decisions and reviews the changes. [How the agents work](docs/agent-workflow.md) is written down too.
 
 ## License
 

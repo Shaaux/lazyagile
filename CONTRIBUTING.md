@@ -1,9 +1,5 @@
 # Contributing
 
-Lazyagile is still being designed, so ideas are more useful than code right now.
-
-- **Ideas, questions and mistakes:** [open an issue](https://github.com/Shaaux/lazyagile/issues). Please look at [what is left out of 1.0](docs/requirements/not-in-1.0.md) first.
-- **Pull requests:** closed to outsiders until v0.1 is out, because the design still changes. They open after that.
+- **Problems and ideas:** [open an issue](https://github.com/Shaaux/lazyagile/issues). I will fix things that are reported there. For ideas, please look at [what is left out of 1.0](docs/requirements/not-in-1.0.md) first.
+- **Pull requests:** I won't be accepting any until v1.0 is released. This project tests how far I can get with AI, see [the README](README.md#why-im-building-it).
 - **Vulnerabilities:** report them in private, see [SECURITY.md](SECURITY.md).
-
-Shaaux decides what goes in.
