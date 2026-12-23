@@ -71,7 +71,7 @@ Added 2026-12-23. Not part of the first version.
 - **Server:** a single binary with Postgres. Self-hosting is one Docker Compose command. The paid service would be the same binary, hosted.
 - **Data model:** items belong to a workspace, not a repository, so a non-code epic (e.g. a marketing launch) is just an epic.
 - **GitHub App:** an item can link to a branch or PR. Webhooks move cards when PRs merge. The TUI can create a branch from an item.
-- **Later:** GitLab through the same integration layer, import from GitHub Issues to ease adoption.
+- **Git providers:** GitHub, GitLab and Forgejo, through one integration layer.
 - **To build ourselves:** auth, permissions, the server.
 
 ## Why not GitHub Projects as the backend
@@ -85,7 +85,6 @@ Added 2026-12-23. Not part of the first version.
 
 ## Open questions
 
-- Per-project access, which matters for larger teams.
 - Before committing to the name: check the domain, GitHub org name and trademarks. `lazyagile` is free on crates.io, npm, PyPI, Homebrew and the AUR (checked 2026-12-23).
 
 ## Prior art

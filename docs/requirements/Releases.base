@@ -1,0 +1,27 @@
+filters:
+  and:
+    - file.inFolder("requirements")
+    - file.hasTag("release")
+formulas:
+  release: file.asLink(id)
+  stories: file.backlinks.filter(value.asFile().hasTag("story")).length
+properties:
+  formula.release:
+    displayName: Release
+  note.title:
+    displayName: Title
+  formula.stories:
+    displayName: Stories
+  note.status:
+    displayName: Status
+views:
+  - type: table
+    name: All
+    order:
+      - formula.release
+      - title
+      - formula.stories
+      - status
+    sort:
+      - property: file.name
+        direction: ASC

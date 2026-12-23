@@ -23,6 +23,11 @@ The order after step 2 is *(suggested)*.
 ## Commits
 All changes are committed in Shaaux's name, under Shaaux's GitHub profile, with no credit to Claude.
 
+## Overviews in the vault
+- An overview of notes is an Obsidian base, never a table kept by hand. Such a table is hard to update and out of sync at once.
+- What the overview shows lives in the properties of the notes themselves.
+- Embed the base where it is read, as in [[ADR/xREADME|the ADR README]] and [[requirements]].
+
 ## Skills
 - They follow the [GeeksforGeeks](https://www.geeksforgeeks.org/) guides for development, coding practices and design patterns, without the interview material.
 - They are modular: an agent loads only what the problem at hand needs.

@@ -3,6 +3,7 @@ id: ADR-0002
 title: "Online only"
 status: accepted
 date: 2026-12-22
+status_note: "Reading still works without a connection, changing does not (as designed 2026-12-23)"
 tags: [adr, architecture]
 ---
 
