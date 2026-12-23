@@ -36,6 +36,10 @@ The first release, v0.1, will let you sign in to Jira, read your board and move 
 
 The `docs` folder is an [Obsidian](https://obsidian.md) vault. GitHub doesn't show its overview tables, or links written as `[[note]]`. To see those, clone the repository and open `docs` as a vault.
 
+## Contributing
+
+Ideas and questions are welcome as [issues](https://github.com/Shaaux/lazyagile/issues). Pull requests open after v0.1. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Security
 
 Please report a vulnerability in private, as described in [SECURITY.md](SECURITY.md).
