@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lazyagile prototype</title>
+    <style>
+      @font-face {
+        font-family: 'JBM Nerd';
+        src: url('fonts/font-Regular.woff2') format('woff2');
+        font-weight: 400;
+      }
+      @font-face {
+        font-family: 'JBM Nerd';
+        src: url('fonts/font-Bold.woff2') format('woff2');
+        font-weight: 700;
+      }
+      body {
+        margin: 0;
+        background: #17181c;
+      }
+      #terminal {
+        position: relative;
+        box-sizing: border-box;
+        height: 100vh;
+        padding: 24px;
+        overflow: hidden;
+        outline: none;
+        background: #17181c;
+        color: #dcdbd6;
+        font:
+          16px/21px 'JBM Nerd',
+          'JetBrainsMono Nerd Font Mono',
+          monospace;
+        font-variant-ligatures: none;
+      }
+      .row {
+        height: 21px;
+        white-space: pre;
+      }
+      .row a {
+        color: inherit;
+        text-decoration: none;
+      }
+      /* a picture in the terminal */
+      #picture img {
+        position: absolute;
+        left: 24px;
+        top: 55px;
+        width: calc(100% - 48px);
+        height: calc(100% - 142px);
+        object-fit: contain;
+      }
+      /* the video player or picture viewer that opens next to the terminal */
+      .window {
+        position: absolute;
+        left: 50%;
+        top: 45%;
+        transform: translate(-50%, -50%);
+        width: min(840px, 86%);
+        overflow: hidden;
+        border-radius: 10px;
+        background: #000;
+        box-shadow: 0 24px 70px rgba(0, 0, 0, 0.7);
+        font-family: Inter, Helvetica, Arial, sans-serif;
+      }
+      .window header {
+        display: flex;
+        justify-content: space-between;
+        height: 38px;
+        padding: 0 16px;
+        background: #e6e7ea;
+        color: #22232a;
+        font-size: 15px;
+        line-height: 38px;
+      }
+      .window header span + span {
+        color: #555966;
+      }
+      .window video,
+      .window img {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 20 / 11;
+        object-fit: contain;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="terminal" role="application" aria-label="Lazyagile prototype" tabindex="0">
+      <div id="rows"></div>
+      <div id="picture"></div>
+      <div id="window"></div>
+    </div>
+    <script src="app.js"></script>
+    <script type="module">
+      // Shows the screens of app.js in the browser and passes on keys, pastes and clicks.
+      // A module, so that names here can't replace functions with the same name in app.js.
+      const CELL = { width: 9.6, height: 21 };
+      const PADDING = 24;
+      const $ = (id) => document.getElementById(id);
+      const terminal = $('terminal');
+      const state = start({ focus: false, sized: 1 });
+
+      function element(tag, props = {}, ...children) {
+        const el = Object.assign(document.createElement(tag), props);
+        el.append(...children);
+        return el;
+      }
+
+      // Replaces the content of an element only when it changed, so links stay clickable and videos keep playing.
+      function update(el, value, children) {
+        const key = JSON.stringify(value) ?? '';
+        if (el.shown === key) return;
+        el.shown = key;
+        el.replaceChildren(...(value ? children(value) : []));
+      }
+
+      function run({ t: text, s: style, h: href, f: file }) {
+        const el = element('a', { textContent: text });
+        el.style.cssText = style;
+        if (href) Object.assign(el, { href, target: '_blank', rel: 'noopener' });
+        if (file) el.dataset.file = file;
+        return el;
+      }
+
+      function mediaWindow({ name, app, src, film }) {
+        const title = element(
+          'header',
+          {},
+          element('span', { textContent: name }),
+          element('span', { textContent: `${app}, q closes it` }),
+        );
+        const content = film
+          ? element('video', { src, autoplay: true, loop: true, controls: true })
+          : element('img', { src, alt: name });
+        return element('div', { className: 'window' }, title, content);
+      }
+
+      // Columns and rows follow the size of the window. The letters keep their size.
+      const cells = (pixels, size) => Math.max(1, Math.floor((pixels - 2 * PADDING) / size + 0.01));
+
+      function draw() {
+        const columns = cells(terminal.clientWidth, CELL.width);
+        const lines = cells(terminal.clientHeight, CELL.height);
+        const screen = render(state, columns, lines).rows();
+        const rows = $('rows');
+        while (rows.childElementCount < screen.length) rows.append(element('div', { className: 'row' }));
+        while (rows.childElementCount > screen.length) rows.lastElementChild.remove();
+        screen.forEach((row, i) => update(rows.children[i], row.runs, (runs) => runs.map(run)));
+
+        const { view, win } = media(state);
+        update($('picture'), view, ({ src, name }) => [element('img', { src, alt: name })]);
+        update($('window'), win, (file) => [mediaWindow(file)]);
+      }
+
+      function copy(text) {
+        let copied = false;
+        const put = (event) => {
+          event.clipboardData.setData('text/plain', text);
+          event.preventDefault();
+          copied = true;
+        };
+        document.addEventListener('copy', put, { once: true, capture: true });
+        document.execCommand('copy');
+        document.removeEventListener('copy', put, true);
+        if (!copied) navigator.clipboard?.writeText(text).catch(() => {});
+      }
+
+      const fileSize = (bytes) =>
+        bytes > 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1e3))} KB`;
+
+      const focusTerminal = () => terminal.focus({ preventScroll: true });
+
+      function setFocus(focus) {
+        state.focus = focus;
+        draw();
+      }
+
+      terminal.addEventListener('keydown', (event) => {
+        const altGraph = event.getModifierState('AltGraph');
+        if (event.metaKey || (event.altKey && !altGraph) || event.key === 'Shift') return;
+        if (event.key === 'Tab') event.preventDefault();
+        if (onKey(state, event.key, event.ctrlKey && !altGraph)) event.preventDefault();
+        if (state.copy) copy(state.copy);
+        if (state.open) element('a', { href: state.open, target: '_blank', rel: 'noopener' }).click();
+        state.copy = '';
+        state.open = '';
+        draw();
+      });
+
+      terminal.addEventListener('click', (event) => {
+        const file = event.target.closest('[data-file]')?.dataset.file;
+        if (file) {
+          state.toast = '';
+          openFile(state, file);
+          draw();
+        }
+        focusTerminal();
+      });
+
+      window.addEventListener('paste', (event) => {
+        const files = [...event.clipboardData.files].map((file) => ({
+          name: file.name,
+          size: fileSize(file.size),
+          film: file.type.startsWith('video/'),
+          src: URL.createObjectURL(file),
+        }));
+        if (onPaste(state, event.clipboardData.getData('text/plain'), files)) event.preventDefault();
+        draw();
+      });
+
+      terminal.addEventListener('focus', () => setFocus(true));
+      terminal.addEventListener('blur', () => setFocus(false));
+      window.addEventListener('focus', focusTerminal);
+      new ResizeObserver(draw).observe(terminal);
+      setInterval(() => state.timer && draw(), 5000); // a running timer counts on
+      draw();
+      focusTerminal();
+    </script>
+  </body>
+</html>
