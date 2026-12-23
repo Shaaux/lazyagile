@@ -14,3 +14,4 @@ tags: [requirements, story]
 
 As a team member, I want to remove a file from an item, so that I can fix a mistake such as a wrong screenshot.
 - `x` while viewing removes it, and `u` restores it. Jira can't restore it: [[E02-12-know-what-jira-cant-undo|E02-12]].
+- Jira: by default I can only remove files I added myself. Someone else's file needs extra rights.

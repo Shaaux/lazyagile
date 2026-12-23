@@ -15,3 +15,4 @@ tags: [requirements, story]
 As a team member, I want to edit a text at the same time as someone else, so that neither of us loses work.
 - Lazyagile merges changes to different lines.
 - If we changed the same lines, it asks whose version to keep.
+- Jira: Lazyagile checks for a newer text just before it saves. If two people save at almost the same moment, the last one still wins without a warning. The other text stays in Jira's history.

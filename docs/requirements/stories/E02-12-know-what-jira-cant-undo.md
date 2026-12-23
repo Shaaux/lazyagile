@@ -13,4 +13,5 @@ tags: [requirements, story]
 
 As a Jira user, I want a warning before I do something I can't undo, so that I can still change my mind.
 - Jira can't undo starting or completing a sprint, deleting an epic or removing a file. Lazyagile asks once before doing these. *(suggested)*
-- Undoing a move is another move in Jira, and undoing a new item deletes it. If Jira refuses, Lazyagile says why. For a new item, it then offers to close it as Won't do, as in [[E02-6-close-with-a-reason|E02-6]].
+- Undoing a move is another move in Jira. If Jira refuses, Lazyagile says why.
+- Undoing a new item deletes it, if I have the right to delete items. By default most members don't, not even for their own. Lazyagile then offers to close it as Won't do, as in [[E02-6-close-with-a-reason|E02-6]].

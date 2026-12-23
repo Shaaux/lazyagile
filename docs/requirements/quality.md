@@ -30,7 +30,7 @@ Measured on an ordinary laptop in a 120 by 34 window, with 50 ms to the server.
 - **Q-14** One small server (2 cores, 2 GB) handles 200 people at once.
 
 ## Reliability
-- **Q-15** When two people change the same item, nobody loses a change without being told.
+- **Q-15** When two people change the same item, nobody loses a change without being told. Jira can't guarantee this for texts saved at almost the same moment, see [[E05-6-write-at-the-same-time-as-someone-else|E05-6]].
 - **Q-16** After a crash the terminal still works, and a message says where to report it.
 
 ## Compatibility
