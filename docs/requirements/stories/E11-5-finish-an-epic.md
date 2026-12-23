@@ -12,8 +12,8 @@ tags: [requirements, story]
 
 # E11-5 Finish an epic
 
-As a planner, I want to finish an epic, so that the list shows only what is current.
-- `x` completes or deletes it. Open items stay, without an epic.
-- In Jira too, the open items are taken out of the epic.
-- If Jira refuses for some items, the epic isn't completed, and Lazyagile names them and says why. *(suggested)*
-- `C` lists finished epics, and `x` there opens one again.
+As a planner, I want to finish an epic, so that the list only shows current ones.
+- `x` completes or deletes it. Its open items stay, without an epic.
+- Open items are also removed from the epic in Jira.
+- If Jira refuses for some items, the epic isn't completed, and Lazyagile lists them and says why. *(suggested)*
+- `C` lists finished epics, and `x` there reopens one.

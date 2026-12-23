@@ -11,6 +11,6 @@ tags: [requirements, story]
 
 # E17-9 See that it is healthy
 
-As a host, I want to see if the server works, so that I notice before the team does. *(suggested)*
-- A health address for monitoring.
-- Logs that say what went wrong, without secrets or item texts.
+As a host, I want to see if the server works, so that I notice problems before the team does. *(suggested)*
+- It has a health address for monitoring.
+- Logs say what went wrong, without secrets or item texts.

@@ -8,7 +8,7 @@ tags: [requirements, epic]
 
 # E16 Teams, people and settings
 
-Who is in, what they may do, and how a team works.
+Managing teams, people, their roles and the team's settings.
 
 ## Stories
 

@@ -1,7 +1,7 @@
 # Security
 
-There is no release yet, so there is no version to support. Problems in this repository or in the design are still good to know about.
+There is no release to support yet, but I still want to know about problems in this repository or the design.
 
-**Please don't open a public issue for a vulnerability.** Report it in private: open the [Security tab](https://github.com/Shaaux/lazyagile/security/advisories) and choose **Report a vulnerability**. Describe what is wrong, how to reproduce it and what someone could do with it.
+**Please don't open a public issue for a vulnerability.** Report it privately: open the [Security tab](https://github.com/Shaaux/lazyagile/security/advisories) and choose **Report a vulnerability**. Describe the problem, how to reproduce it and what an attacker could do with it.
 
-This is a hobby project run by one person, so an answer can take some days.
+I run this alone as a hobby, so it may take me a few days to answer.

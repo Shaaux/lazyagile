@@ -11,7 +11,7 @@ tags: [requirements, story]
 
 # E01-8 Renew the token in time
 
-As a Jira user, I want a warning before my token expires, so that I am never locked out by surprise.
-- Two weeks before, it shows under Needs you, and enter asks for the new token and its date.
-- The settings show until when the token works.
-- The same goes for an access token of the git provider.
+As a Jira user, I want a warning before my token expires, so that I don't suddenly lose access.
+- The warning shows under Needs you two weeks before. Enter asks for the new token and its date.
+- The settings show when the token expires.
+- Access tokens for the git provider work the same way.

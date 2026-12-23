@@ -12,7 +12,7 @@ tags: [requirements, story]
 
 # E04-5 Set a due date
 
-As a team member, I want an optional due date, so that a promise isn't forgotten.
-- `D` takes a date as people type it: `4 Jan`, `tomorrow`, `fri`, `in 3 days`, `+2w`, `2027-01-04`. `none` removes it.
+As a team member, I want to set an optional due date, so that we don't forget what we promised.
+- `D` accepts dates such as `4 Jan`, `tomorrow`, `fri`, `in 3 days`, `+2w`, `2027-01-04`. `none` removes the date.
 - It is yellow in the last three days and red when late.
-- A date that has passed is refused. A date before the item's planned end gives a warning.
+- I can't set a date in the past. If the date is before the item's planned end, I get a warning.

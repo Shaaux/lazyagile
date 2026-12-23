@@ -12,7 +12,7 @@ tags: [requirements, story]
 
 # E13-5 Review
 
-As a reviewer, I want to approve or ask for changes, so that the author can go on.
-- `A` approves. `R` asks for changes and needs a text.
-- I can't approve my own.
+As a reviewer, I want to approve or ask for changes, so that the author can continue.
+- `A` approves. `R` asks for changes and requires a comment.
+- I can't approve my own pull request.
 - `w` chooses the reviewer.

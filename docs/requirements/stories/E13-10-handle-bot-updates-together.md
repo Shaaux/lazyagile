@@ -12,6 +12,6 @@ tags: [requirements, story]
 
 # E13-10 Handle bot updates together
 
-As a developer, I want to merge dependency updates in one go, so that they don't pile up.
+As a developer, I want to merge dependency updates together, so that they don't pile up.
 - The last row of the pull request list opens them.
-- `A` merges all that passed their checks, `M` merges one. Both ask once.
+- `A` merges all that passed their checks, and `M` merges one. Both ask once.

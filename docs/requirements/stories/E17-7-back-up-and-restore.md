@@ -11,6 +11,6 @@ tags: [requirements, story]
 
 # E17-7 Back up and restore
 
-As a host, I want a described and tested way to back up, so that I can sleep.
+As a host, I want a documented and tested way to back up, so that I can recover our data.
 - The guide covers the database, the attachments and the key that protects stored tokens. *(suggested)*
-- Restoring on an empty server is tested for every release. *(suggested)*
+- We test restoring to an empty server for every release. *(suggested)*

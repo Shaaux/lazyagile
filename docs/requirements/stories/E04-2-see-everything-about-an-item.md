@@ -12,7 +12,7 @@ tags: [requirements, story]
 
 # E04-2 See everything about an item
 
-As a team member, I want one card per item, so that I don't have to look anywhere else.
+As a team member, I want one card with everything about an item, so that I don't have to look elsewhere.
 - `enter` opens it: description, status, person, priority, due date, estimate, epic, subtasks, links, time spent and the newest comment.
-- Repositories, branches and pull requests show only once there is a branch.
-- Every change can be made from the card.
+- Repositories, branches and pull requests only show once there is a branch.
+- I can make every change from the card.

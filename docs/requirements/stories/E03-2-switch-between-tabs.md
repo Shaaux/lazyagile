@@ -12,6 +12,6 @@ tags: [requirements, story]
 
 # E03-2 Switch between tabs
 
-As a user, I want one key per tab, so that everything is one step away.
+As a user, I want one key per tab, so that I can switch quickly.
 - `1` Home, `2` Board, `3` Backlog, `4` Epics, `5` Issues, `6` Dev. `gt` and `gT` go to the next and the previous.
 - The top line shows company / team, with counts beside Home (Needs you) and Issues (Inbox).

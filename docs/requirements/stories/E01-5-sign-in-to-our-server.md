@@ -11,9 +11,9 @@ tags: [requirements, story]
 
 # E01-5 Sign in to our server
 
-As a team member, I want to sign in with an account I already have, so that there is no new password.
-- It asks for the address of the server. `lazyagile login <address>` skips that question.
-- GitHub, GitLab, Forgejo or single sign-on, whichever the server has connected.
-- Only members of the company's organization or group there, or of one of its subgroups, can sign in, or anyone the single sign-on lets through. Single sign-on is OpenID Connect.
-- Signing in happens in the browser. Over SSH it shows an address to open on any computer.
-- With single sign-on, a git provider can be connected right away or later. If Lazyagile knows that git account already, the two become one person with all their work.
+As a team member, I want to sign in with an account I already have, so that I don't need a new password.
+- It asks for the server's address. `lazyagile login <address>` skips that question.
+- I sign in with GitHub, GitLab, Forgejo or single sign-on, whichever the server uses.
+- Only members of the company's organization, group or subgroups there can sign in, or anyone single sign-on accepts. Single sign-on uses OpenID Connect.
+- I sign in through the browser. Over SSH it shows an address I can open on any computer.
+- With single sign-on, I can connect a git provider right away or later. If Lazyagile already knows that git account, it merges the two into one person with all their work.

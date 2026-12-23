@@ -13,7 +13,7 @@ tags: [requirements, story]
 # E05-3 Add pictures and videos
 
 As a reporter, I want to paste a screenshot or video, so that others see what I mean.
-- Pasting reads the clipboard. `ctrl+o` takes a file path instead.
+- Pasting reads the clipboard. `ctrl+o` asks for a file path instead.
 - The text shows an icon and the file name.
-- Other kinds of files are refused with a message.
-- Jira: they are attached to the item and listed under the text.
+- Lazyagile refuses other kinds of files with a message.
+- Jira: files are attached to the item and listed under the text.

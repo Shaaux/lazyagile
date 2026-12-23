@@ -12,6 +12,6 @@ tags: [requirements, story]
 
 # E11-1 See all epics on a timeline
 
-As a planner, I want every epic with its dates and progress, so that I see the coming months at once.
-- Each one shows items done, start, target and expected end at the usual pace.
-- `J K` changes the order. On Jira only if Jira can save it. *(second part suggested)*
+As a planner, I want to see every epic with its dates and progress, so that I have an overview of the coming months.
+- Each epic shows items done, start, target and expected end at the usual pace.
+- `J K` changes the order. On Jira, this only works if Jira can save it. *(second part suggested)*

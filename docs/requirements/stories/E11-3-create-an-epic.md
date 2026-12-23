@@ -12,6 +12,6 @@ tags: [requirements, story]
 
 # E11-3 Create an epic
 
-As a planner, I want to add an epic quickly, so that new goals get a place.
+As a planner, I want to add an epic quickly, so that we can start planning new goals.
 - `a` on Epics asks for a name and an optional target date.
-- Names are unique within the team. On Jira, where that isn't so, the number tells them apart. *(Jira part suggested)*
+- Names are unique within the team. Jira allows duplicates, so there the number tells them apart. *(Jira part suggested)*

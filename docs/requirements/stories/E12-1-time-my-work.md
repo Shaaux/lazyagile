@@ -13,8 +13,8 @@ tags: [requirements, story]
 # E12-1 Time my work
 
 As a team member, I want a timer, so that I don't have to remember how long I worked.
-- `T` starts and stops it. There is one per person, visible on every tab, and it keeps running when the app closes.
-- Stopping lets me correct the time first.
-- `T` on another item logs the first and starts there.
-- When its item is finished, closed or sent away, the timer stops and asks me to confirm.
-- After more than ten hours I have to type the real time.
+- `T` starts and stops it. Each person has one timer. It is visible on every tab and keeps running when the app closes.
+- When I stop it, I can correct the time first.
+- `T` on another item logs the first and starts a timer there.
+- If its item is finished, closed or sent away, the timer stops and asks me to confirm.
+- After more than ten hours, I have to type the real time.

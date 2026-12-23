@@ -11,5 +11,5 @@ tags: [requirements, story]
 
 # E16-4 Use people and rights from Jira
 
-As a Jira admin, I want Lazyagile to follow Jira's people and rights, so that there is nothing extra to manage.
-- Lazyagile shows them, and says that they are changed in Jira.
+As a Jira admin, I want Lazyagile to use Jira's people and rights, so that I only manage them once.
+- Lazyagile shows them, and says to change them in Jira.

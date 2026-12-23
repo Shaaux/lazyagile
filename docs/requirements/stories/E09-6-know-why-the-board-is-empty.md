@@ -12,5 +12,5 @@ tags: [requirements, story]
 
 # E09-6 Know why the board is empty
 
-As a team member, I want to be told when no sprint is running, so that I know what to do.
-- Home and Board say so, and how to start one. Without sprints this message never shows.
+As a team member, I want a message when no sprint is running, so that I know why the board is empty.
+- Home and Board show it and explain how to start a sprint. Teams without sprints never see it.

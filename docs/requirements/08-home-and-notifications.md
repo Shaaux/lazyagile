@@ -8,7 +8,7 @@ tags: [requirements, epic]
 
 # E08 Home and notifications
 
-What do I do now, and who is waiting for me?
+Seeing your own work and who is waiting for you.
 
 ## Stories
 

@@ -12,7 +12,7 @@ tags: [requirements, story]
 
 # E04-4 Set a priority
 
-As a planner, I want priorities like Jira's, so that everyone knows what comes first.
+As a planner, I want priorities like Jira's, so that everyone knows what to do first.
 - `i` sets Highest, High, Medium, Low or Lowest. Medium is the default.
-- Lists mark only what isn't Medium.
-- On Jira, the priorities and the default are the site's.
+- Lists only mark items that aren't Medium.
+- On Jira, the site sets the priorities and the default.

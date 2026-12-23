@@ -11,7 +11,7 @@ tags: [requirements, story]
 
 # E17-5 Update without losing anything
 
-As a host, I want to update by starting a newer version, so that it isn't a project.
-- The database is brought up to date by itself. *(suggested)*
+As a host, I want to update by starting a newer version, so that updating is easy.
+- The server updates the database automatically. *(suggested)*
 - With several servers side by side there is no downtime.
-- A failed update leaves the data as it was. *(suggested)*
+- If an update fails, the data stays as it was. *(suggested)*

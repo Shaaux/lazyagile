@@ -12,8 +12,8 @@ tags: [requirements, story]
 
 # E03-7 Change several items at once
 
-As a planner, I want to select items and change them together, so that planning is quick.
-- `v` selects, `q` lets go. The number selected is shown.
+As a planner, I want to select items and change them together, so that I can plan faster.
+- `v` selects and `q` clears the selection. The screen shows how many are selected.
 - `m w p e i D F x H L` change all of them, and `y Y` copies them.
-- One undo takes it all back.
-- Items that can't change stay as they are, and the message says how many.
+- One undo reverts all of it.
+- Items that can't change stay the same, and a message says how many.

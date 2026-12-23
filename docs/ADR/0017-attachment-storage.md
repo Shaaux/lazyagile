@@ -12,7 +12,7 @@ tags: [adr, attachments]
 **Decision: Attachments are stored on the server's own disk by default. S3-compatible storage is an option.**
 
 ## Why
-- Nothing extra to set up for a single server.
+- A single server needs no extra setup.
 
 ## Consequences
 - Several servers side by side need S3-compatible storage.

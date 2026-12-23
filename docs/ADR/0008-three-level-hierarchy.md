@@ -11,14 +11,14 @@ tags: [adr, data-model]
 **Decision: Epic → story, task or bug → subtask, and no deeper. A subtask is a full item with its own status and assignee. Only stories, tasks and bugs have points.**
 
 ## Why
-- Subtasks are real work, not checklist lines.
+- Subtasks are real work.
 - Points on one level are never counted twice.
 
 ## Rejected
 | Option | Why not |
 |---|---|
 | Subtasks as a tick and a text | Can't be assigned or tracked |
-| Points on subtasks | More estimating |
+| Points on subtasks | More work to estimate |
 
 ## Consequences
-- Points count only when the whole item is done.
+- Points only count when the whole item is done.

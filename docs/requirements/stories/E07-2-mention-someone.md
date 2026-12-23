@@ -12,7 +12,7 @@ tags: [requirements, story]
 
 # E07-2 Mention someone
 
-As a team member, I want to mention someone, so that they see it.
+As a team member, I want to mention someone, so that they see my comment.
 - `@` suggests names and tab fills one in.
-- It shows under their Needs you. So do comments on items they have.
-- Answering takes it off the list.
+- They see it under Needs you, along with comments on items assigned to them.
+- Replying removes it from the list.

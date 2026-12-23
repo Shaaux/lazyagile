@@ -13,13 +13,13 @@ tags: [adr, teams]
 **Decision: Issues from other teams and GitHub land in the team's Inbox. The team's own go straight to the backlog. Work from another team is taken, or denied and sent back with a reason.**
 
 ## Why
-- The Inbox means one thing: someone outside is waiting for an answer.
-- Denied work returns to its sender instead of disappearing.
+- The Inbox only holds outside requests that need an answer.
+- Denied work goes back to its sender instead of disappearing.
 
 ## Rejected
 | Option | Why not |
 |---|---|
-| Own team's issues in the Inbox too | Mixes own work with requests |
+| Own team's issues in the Inbox too | Mixes the team's work with requests |
 
 ## Consequences
-- The sender can undo only until the other team has answered.
+- The sender can only undo until the other team answers.

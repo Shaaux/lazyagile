@@ -12,7 +12,7 @@ tags: [requirements, story]
 
 # E10-2 See what fits in which sprint
 
-As a planner, I want the backlog cut at our usual pace, so that I see when something can be done.
-- The usual pace is the average of the last three sprints, adjusted for their length. Without sprints, it is what was finished in the last six weeks. *(second part suggested)*
-- Until something is finished, no line and no expected end is shown. *(suggested)*
-- A line shows where each future sprint is full.
+As a planner, I want to split the backlog by our usual pace, so that I can see when we could do something.
+- The usual pace is the average of the last three sprints, adjusted for their length. Without sprints, it is what the team finished in the last six weeks. *(second part suggested)*
+- Until the team has finished something, there are no lines or expected end dates. *(suggested)*
+- A line marks where each future sprint is full.

@@ -8,7 +8,7 @@ tags: [requirements, epic]
 
 # E12 Time spent
 
-For teams that keep track of hours.
+Logging hours, for teams that track them.
 
 ## Stories
 

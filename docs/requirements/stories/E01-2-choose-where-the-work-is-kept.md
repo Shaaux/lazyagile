@@ -12,7 +12,7 @@ tags: [requirements, story]
 
 # E01-2 Choose where the work is kept
 
-As a new user, I want to choose Jira or our own server at the first start, so that I see my team's real work.
-- The first start asks one question at a time, and `q` goes one step back.
-- The choice can be changed later.
-- Nothing has to be installed or hosted for Jira.
+As a new user, I want to choose Jira or our own server when I first start the app, so that I see my team's work.
+- Setup asks one question at a time, and `q` goes back a step.
+- I can change the choice later.
+- Jira doesn't require installing or hosting anything else.

@@ -11,7 +11,7 @@ tags: [requirements, story]
 
 # E04-10 Give items a number
 
-As a team member, I want every item to have a short number, so that I can name it in a branch, a commit or a chat.
-- Each team has its own prefix, made from its name, such as `WEB-24`. No two teams share one, and it stays when the team is renamed.
-- Numbers count up and are never used again. *(second part suggested)*
-- On Jira, items have their Jira numbers.
+As a team member, I want every item to have a short number, so that I can use it in a branch, a commit or a chat.
+- Each team has its own prefix based on its name, as in `WEB-24`. Prefixes are unique and stay the same when a team is renamed.
+- Numbers count up and are never reused. *(second part suggested)*
+- On Jira, items keep their Jira numbers.

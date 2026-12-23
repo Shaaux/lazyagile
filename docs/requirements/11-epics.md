@@ -8,7 +8,7 @@ tags: [requirements, epic]
 
 # E11 Epics
 
-The larger goals, and whether they will make it.
+Larger goals, and whether they will be done on time.
 
 ## Stories
 

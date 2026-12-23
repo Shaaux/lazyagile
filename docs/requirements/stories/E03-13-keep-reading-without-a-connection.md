@@ -12,7 +12,7 @@ tags: [requirements, story]
 
 # E03-13 Keep reading without a connection
 
-As a user, I want to keep reading when the connection drops, so that I'm not stuck.
-- What was loaded stays readable, and the bottom line says there is no connection.
-- Every change is refused with a message, and typed text is kept.
-- It reconnects by itself and catches up.
+As a user, I want to keep reading when the connection drops, so that I can still look things up.
+- I can still read what was loaded, and the bottom line says there is no connection.
+- Lazyagile refuses every change with a message, and keeps what I typed.
+- It reconnects and catches up automatically.

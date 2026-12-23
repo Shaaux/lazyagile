@@ -14,9 +14,9 @@ tags: [adr, teams, github]
 
 ## Why
 - Lazyagile replaces GitHub issues.
-- Jira has no such hand-over between teams.
+- Jira can't hand work over between teams.
 
 ## Consequences
 - The team's own work goes straight to the backlog.
-- The sender can undo only until the other team has answered.
+- The sender can only undo until the other team answers.
 - Items link to branches and PRs, not to GitHub issues.

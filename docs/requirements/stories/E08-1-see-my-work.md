@@ -12,6 +12,6 @@ tags: [requirements, story]
 
 # E08-1 See my work
 
-As a team member, I want my own work first, so that I can start right away.
-- In progress, in review and up next, with subtasks and the state of pull requests.
-- The epic of the item under the cursor, with its progress.
+As a team member, I want to see my own work first, so that I know what to work on.
+- Home shows what is in progress, in review and up next, with subtasks and the state of pull requests.
+- It also shows the epic of the item under the cursor, with its progress.

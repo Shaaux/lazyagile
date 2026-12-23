@@ -11,7 +11,7 @@ tags: [requirements, story]
 
 # E04-8 Close an item
 
-As a team member, I want to close what we won't do, so that the backlog stays short.
-- `x` closes it, subtasks included. An item in Done has to leave Done first.
-- `C` lists closed items, and `x` there opens one again where it was.
-- On Jira this is [[E02-6-close-with-a-reason|E02-6]].
+As a team member, I want to close items we won't do, so that they don't clutter the backlog.
+- `x` closes the item and its subtasks. I have to move an item out of Done before closing it.
+- `C` lists closed items, and `x` there reopens one where it was.
+- On Jira, see [[E02-6-close-with-a-reason|E02-6]].

@@ -11,6 +11,6 @@ tags: [requirements, story]
 
 # E17-8 Choose where files are kept
 
-As a host, I want attachments on disk or in S3-compatible storage, so that it fits what I have.
+As a host, I want attachments on disk or in S3-compatible storage, so that I can use the storage I have.
 - Disk is the default. Several servers side by side need S3.
-- There is a largest file size, and the host can change it. *(suggested)*
+- There is a maximum file size, which I can change. *(suggested)*

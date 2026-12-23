@@ -12,8 +12,8 @@ tags: [requirements, story]
 
 # E04-3 Change an item
 
-As a team member, I want one key per change, so that keeping items up to date costs nothing.
-- `r` name, `t` type, `w` person, `p` estimate, `e` epic. `e` then `n` makes a new epic for it.
-- With more than nine people in the team, `w` becomes type to find.
+As a team member, I want one key per change, so that I can keep items up to date quickly.
+- `r` name, `t` type, `w` person, `p` estimate, `e` epic. `e` then `n` creates a new epic for it.
+- If the team has more than nine people, I type a name after `w` to find someone.
 - A name can't be empty.
-- The points to pick from come from the settings.
+- The settings define which points I can pick.

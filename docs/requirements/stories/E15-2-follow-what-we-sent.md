@@ -11,7 +11,7 @@ tags: [requirements, story]
 
 # E15-2 Follow what we sent
 
-As a sender, I want to see what happened to it, so that I don't have to ask.
-- Sent shows what is waiting and what is taken.
-- `x` takes one back until a team has taken it, also when it was sent on. A taken one it only removes from the list.
-- Work that is sent on stays in our Sent, with where it is and the answer.
+As a sender, I want to see what happened to the items I sent, so that I don't have to ask.
+- Sent shows which items are waiting and which are taken.
+- `x` takes an item back, even if it was sent on, until a team takes it. After that, `x` only removes it from the list.
+- Items that are sent on stay in our Sent list, showing where they are and the answer.

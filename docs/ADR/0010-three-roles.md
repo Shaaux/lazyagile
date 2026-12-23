@@ -12,7 +12,7 @@ tags: [adr, permissions]
 **Decision: Everyone is Admin, Member or Reader. Only admins change settings. GitHub maintainers start as admins.**
 
 ## Why
-- Simple, and works from the first GitHub connection.
+- Simple, and works once GitHub is connected.
 
 ## Consequences
-- Per-project access is still open.
+- Access per project is undecided.

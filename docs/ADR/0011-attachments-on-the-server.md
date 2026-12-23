@@ -12,13 +12,13 @@ tags: [adr, attachments]
 
 ## Why
 - The whole team can open them.
-- Works in every terminal.
+- File names work in every terminal.
 
 ## Rejected
 | Option | Why not |
 |---|---|
-| Video inside the terminal | Heavy, and likely choppy over SSH |
+| Video inside the terminal | Heavy, and probably choppy over SSH |
 
 ## Consequences
-- Lazyagile reads images from the clipboard itself; a file path is the backup.
+- Lazyagile reads images from the clipboard or a file path.
 - Self-hosters must back up files as well as the database.

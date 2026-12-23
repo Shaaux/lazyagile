@@ -12,8 +12,8 @@ tags: [requirements, story]
 
 # E06-2 Block by another item
 
-As a team member, I want to say what my item waits for, so that everyone sees why it stands still.
-- A blocked item is marked red everywhere, with the item it waits for. It keeps its column. Only an unfinished item blocks, whatever the link says.
-- An item can wait for several.
+As a team member, I want to mark which item mine is waiting for, so that everyone sees why it is blocked.
+- Every screen marks a blocked item in red and shows the item it is waiting for. It stays in its column. Only an unfinished item blocks, whatever the link says.
+- An item can wait for several others.
 - An item can't wait for itself, or for something that waits for it.
-- The board shows how many are blocked.
+- The board shows how many items are blocked.

@@ -12,6 +12,6 @@ tags: [requirements, story]
 
 # E09-4 Limit work in progress
 
-As a team, we want a limit per column, so that we finish before we start.
-- Above the limit the count turns red and the move gives a message. It is never refused.
-- Subtasks don't count. On Jira the board decides that.
+As a team, we want a limit per column, so that we finish work before starting more.
+- Above the limit, the count turns red and the move shows a message, but still goes through.
+- Subtasks don't count. On Jira, the board decides that.

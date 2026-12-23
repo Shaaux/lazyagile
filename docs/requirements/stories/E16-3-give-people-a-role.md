@@ -11,10 +11,10 @@ tags: [requirements, story]
 
 # E16-3 Give people a role
 
-As an admin, I want three roles, so that not everyone can change everything.
-- Admin also changes settings, people and roles. Member plans and changes all work. Reader reads and comments, and gets no work.
-- Maintainers at the git provider start as admins. Forgejo has no maintainers, so there the owners of the organization do. In other teams, whoever made the team does. In the one team for everyone, server admins do.
+As an admin, I want three roles, so that I can limit who changes what.
+- Members plan and change all work. Admins can also change settings, people and roles. Readers can read and comment, but can't be given work.
+- Maintainers at the git provider start as admins. Forgejo has no maintainers, so the owners of the organization do. In other teams, the person who made the team does. In the one team for everyone, server admins do.
 - Server admins can give roles in every team.
 - Nobody can change their own role.
-- Someone who becomes a Reader keeps their open items until they are given away. The admin sees how many.
-- The server checks the role on every change, not only the app. *(suggested)*
+- If someone becomes a Reader, they keep their open items until those are given away. The admin sees how many.
+- The server also checks the role on every change. *(suggested)*

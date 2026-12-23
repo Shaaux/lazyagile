@@ -12,6 +12,6 @@ tags: [requirements, story]
 
 # E12-3 See the time spent
 
-As a team member, I want to see all time on an item, so that I know what it cost.
-- `W` lists who, when, how long and the note.
+As a team member, I want to see all time on an item, so that I know how much work it took.
+- `W` lists each entry's person, date, time spent and note.
 - The total includes subtasks.

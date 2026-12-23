@@ -12,9 +12,9 @@ tags: [requirements, story]
 
 # E01-6 Pick a team
 
-As someone in several teams, I want to pick the one I work in, so that Lazyagile opens there every time.
-- The choice stays until I pick another, with `S` or `lazyagile teamselect`.
-- In only one team, nothing is asked.
-- On Jira a team is a board, shown with its columns and whether it uses sprints.
-- Own server: a company without teams at its git provider gets one team for everyone. Once it has real teams, this one stays until a server admin hides or deletes it.
-- Own server: someone in no team is told so, and gets in as soon as an admin adds them.
+As someone in several teams, I want to pick the one I work in, so that Lazyagile always opens that team.
+- Lazyagile remembers my choice until I pick another team with `S` or `lazyagile teamselect`.
+- If I'm only in one team, it doesn't ask.
+- On Jira a team is a board, and the list shows its columns and whether it uses sprints.
+- Own server: if a company has no teams at its git provider, everyone shares one team. When it adds real teams, the shared one stays until a server admin hides or deletes it.
+- Own server: a message tells people who aren't in a team, and they get in as soon as an admin adds them.

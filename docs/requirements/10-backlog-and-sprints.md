@@ -8,7 +8,7 @@ tags: [requirements, epic]
 
 # E10 Backlog and sprints
 
-Planning: what comes next, and when.
+Planning what to do next, and when.
 
 ## Stories
 

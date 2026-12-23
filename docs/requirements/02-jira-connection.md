@@ -8,7 +8,7 @@ tags: [requirements, epic]
 
 # E02 Jira connection
 
-Lazyagile as a client for Jira Cloud, with no server in between. Built first.
+Lazyagile connects directly to Jira Cloud, without a server in between. We build this first.
 
 ## Stories
 

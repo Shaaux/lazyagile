@@ -11,7 +11,7 @@ tags: [requirements, story]
 
 # E02-1 See the board as it is in Jira
 
-As a Jira user, I want my board's items, columns, sprints and estimates, so that there is nothing to set up.
-- Everything on the board comes along, also with thousands of items in the backlog. *(suggested)*
+As a Jira user, I want my board's items, columns, sprints and estimates, so that I don't have to set anything up.
+- It shows everything on the board, even with thousands of items in the backlog. *(suggested)*
 - Items show Jira's own types and priorities.
 - An item shows the labels it has in Jira. Lazyagile doesn't manage labels.

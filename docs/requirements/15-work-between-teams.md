@@ -8,7 +8,7 @@ tags: [requirements, epic]
 
 # E15 Work between teams
 
-Only on our own server, except the list of bugs (E15-6). See [[0022-inbox-only-between-teams|ADR-0022]].
+Only works on our own server, except for the list of bugs (E15-6). See [[0022-inbox-only-between-teams|ADR-0022]].
 
 ## Stories
 

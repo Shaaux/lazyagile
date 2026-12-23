@@ -8,7 +8,7 @@ tags: [requirements, epic]
 
 # E06 Links and blocking
 
-What belongs together, and what is waiting.
+Linking related items and showing which ones are blocked.
 
 ## Stories
 

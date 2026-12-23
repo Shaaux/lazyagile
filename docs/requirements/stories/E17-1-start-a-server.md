@@ -11,7 +11,7 @@ tags: [requirements, story]
 
 # E17-1 Start a server
 
-As a host, I want one command to start it, so that I'm running within minutes.
+As a host, I want one command to start it, so that I can set it up in minutes.
 - A ready-made Docker Compose file starts the server and Postgres.
-- A host fills in only the address of the server and the database password. The guide explains both. *(suggested)*
-- A wrong or missing setting stops the start with a clear message. *(suggested)*
+- I only fill in the server's address and the database password. The guide explains both. *(suggested)*
+- If a setting is wrong or missing, the server doesn't start and shows a clear message. *(suggested)*

@@ -12,6 +12,6 @@ tags: [requirements, story]
 
 # E15-6 See all bugs
 
-As a team, we want our bugs in one place, so that we see how we are doing.
-- The Issues tab lists open bugs with where they are planned, and those fixed this sprint, or without sprints those still on the board.
-- On Jira the tab shows only this.
+As a team, we want to see all our bugs together, so that we know which are open and which are fixed.
+- The Issues tab lists open bugs and where they are planned, plus bugs fixed this sprint. Without sprints, it lists fixed bugs still on the board.
+- On Jira, the tab shows only this.

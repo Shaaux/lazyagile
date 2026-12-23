@@ -11,9 +11,9 @@ tags: [adr, architecture]
 **Decision: The app and the server are written in Rust. The TUI uses Ratatui.**
 
 ## Why
-- One language, so app and server can share code.
+- App and server can share code in one language.
 
 ## Rejected
 | Option | Why not |
 |---|---|
-| Go with Bubble Tea | Quicker to write, but Rust was preferred |
+| Go with Bubble Tea | Quicker to write, but we preferred Rust |

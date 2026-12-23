@@ -8,7 +8,7 @@ tags: [requirements, epic]
 
 # E09 Board
 
-The running sprint, or the team's continuous flow.
+The current sprint, or all ongoing work for teams without sprints.
 
 ## Stories
 

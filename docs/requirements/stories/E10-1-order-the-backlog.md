@@ -12,6 +12,6 @@ tags: [requirements, story]
 
 # E10-1 Order the backlog
 
-As a planner, I want one ranked list, so that the most important is always on top.
-- `J K` changes the order. On Jira this is Jira's rank.
-- Items without an estimate stand apart at the bottom.
+As a planner, I want one ranked list, so that the most important items are at the top.
+- `J K` changes the order. On Jira, this changes Jira's rank.
+- Items without an estimate are in a separate group at the bottom.

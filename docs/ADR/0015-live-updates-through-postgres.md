@@ -11,9 +11,9 @@ tags: [adr, architecture, database]
 **Decision: Servers running side by side tell each other about changes through Postgres.**
 
 ## Why
-- Postgres is already there ([[0003-single-binary-with-postgres|0003]]).
+- We already use Postgres ([[0003-single-binary-with-postgres|0003]]).
 
 ## Rejected
 | Option | Why not |
 |---|---|
-| A message system such as NATS | One more thing to host |
+| A message system such as NATS | Another service to host |

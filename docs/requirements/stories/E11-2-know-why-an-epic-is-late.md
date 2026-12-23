@@ -13,5 +13,5 @@ tags: [requirements, story]
 # E11-2 Know why an epic is late
 
 As a planner, I want to see what makes an epic late, so that I can decide what to do.
-- It names the items that end after the target date and those that are blocked.
-- Lazyagile never suggests or makes the change itself.
+- It lists the blocked items and those that end after the target date.
+- Lazyagile never suggests or makes changes itself.

@@ -13,15 +13,15 @@ tags: [adr, auth]
 **Decision: Every user signs in with a GitHub account or the company's single sign-on. Lazyagile stores no passwords and sends no email.**
 
 ## Why
-- A real account behind every user.
-- No email server to run.
+- Every user has a real account.
+- No email server needed.
 
 ## Rejected
 | Option | Why not |
 |---|---|
-| Sign-in codes by email | No real account behind the user; needs an email server |
+| Sign-in codes by email | No real account, and needs an email server |
 
 ## Consequences
-- Without single sign-on, everyone needs a GitHub account, also outside development.
-- People are added by GitHub username; notifications stay in the app.
-- GitLab, Gitea and others may come later.
+- Without single sign-on, everyone needs a GitHub account, including non-developers.
+- Admins add people by GitHub username. Notifications stay in the app.
+- We may add GitLab, Gitea and others later.

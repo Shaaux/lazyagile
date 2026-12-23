@@ -12,9 +12,9 @@ tags: [adr, jira, teams]
 **Decision: When connected to Jira, a team is a Jira board. You pick one at first start.**
 
 ## Why
-- Jira keeps columns, sprints, the backlog and estimates on boards, so there is nothing to set up.
+- A Jira board already has columns, sprints, a backlog and estimates, so nothing needs setting up.
 
 ## Rejected
 | Option | Why not |
 |---|---|
-| Atlassian teams | Only hold people: each must also be tied to a board, and it needs the company's organization ID |
+| Atlassian teams | Only hold people. Each must be tied to a board and needs the company's organization ID |

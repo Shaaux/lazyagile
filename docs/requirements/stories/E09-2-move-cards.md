@@ -12,6 +12,6 @@ tags: [requirements, story]
 
 # E09-2 Move cards
 
-As a team member, I want to move a card with one key, so that the board is always right.
+As a team member, I want to move a card with one key, so that I can easily keep the board up to date.
 - `H L` moves it to the next column, `J K` changes its place in the column.
-- The cursor stays on the card.
+- The cursor moves with the card.
