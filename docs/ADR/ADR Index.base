@@ -1,0 +1,57 @@
+filters:
+  and:
+    - file.inFolder("ADR")
+    - file.hasTag("adr")
+views:
+  - type: table
+    name: All
+    order:
+      - file.name
+      - title
+      - status
+      - date
+      - superseded_by
+    sort:
+      - property: file.name
+        direction: ASC
+  - type: table
+    name: Accepted
+    filters:
+      and:
+        - note.status == "accepted"
+    order:
+      - file.name
+      - title
+      - date
+      - status_note
+    sort:
+      - property: file.name
+        direction: ASC
+  - type: table
+    name: Superseded
+    filters:
+      and:
+        - note.status == "superseded"
+    order:
+      - file.name
+      - title
+      - superseded
+      - superseded_by
+    sort:
+      - property: file.name
+        direction: ASC
+  - type: table
+    name: Open conditions
+    filters:
+      or:
+        - file.hasTag("deferred")
+        - file.hasTag("temporary")
+        - file.hasTag("not-built")
+    order:
+      - file.name
+      - title
+      - tags
+      - status_note
+    sort:
+      - property: file.name
+        direction: ASC
