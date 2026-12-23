@@ -1,0 +1,60 @@
+---
+id: E17
+title: "Running your own server"
+status: draft
+date: 2026-12-23
+tags: [requirements]
+---
+
+# E17 Running your own server
+
+For whoever hosts Lazyagile. See [[0003-single-binary-with-postgres|ADR-0003]].
+
+## E17-1 Start a server
+**Own server.** As a host, I want one command to start it, so that I'm running within minutes.
+- A ready-made Docker Compose file starts the server and Postgres.
+- The settings a host must fill in are few, and each is explained in the guide.
+- A wrong or missing setting stops the start with a clear message. *(suggested)*
+
+## E17-2 Be the first admin
+**Own server.** As a host, I want to set the server up from the app, so that nobody else can take it over.
+- The server prints a one-time code in its log. Whoever types it becomes the first admin.
+- Then they connect a git provider, single sign-on or both. At least one is needed.
+- The code stops working once it is used. *(suggested)*
+
+## E17-3 Connect the git provider
+**Own server.** As a server admin, I want to connect GitHub, GitLab or Gitea once, so that it works for everyone.
+- On GitHub it is a GitHub App. See [[0004-github-app-with-webhooks|ADR-0004]].
+- The guide says which addresses the provider must reach.
+- Missed messages from the provider are caught up. *(suggested)*
+
+## E17-4 See changes live
+**Own server.** As a team member, I want to see changes from others at once, so that we work on the same board.
+- They show within a second. *(suggested)*
+- It works the same with several servers side by side.
+
+## E17-5 Update without losing anything
+**Own server.** As a host, I want to update by starting a newer version, so that it isn't a project.
+- The database is brought up to date by itself.
+- With several servers side by side there is no downtime.
+- A failed update leaves the data as it was. *(suggested)*
+
+## E17-6 Know when the app is too old
+**Both.** As a user, I want to be told when my app is too old, so that I don't get strange errors.
+- App and server compare versions when they connect.
+- The message says how to update.
+
+## E17-7 Back up and restore
+**Own server.** As a host, I want a described and tested way to back up, so that I can sleep.
+- The guide covers the database and the attachments.
+- Restoring on an empty server is tested for every release. *(suggested)*
+
+## E17-8 Choose where files are kept
+**Own server.** As a host, I want attachments on disk or in S3-compatible storage, so that it fits what I have.
+- Disk is the default. Several servers side by side need S3.
+- There is a largest file size, and the host can change it. *(suggested)*
+
+## E17-9 See that it is healthy
+**Own server.** As a host, I want to see if the server works, so that I notice before the team does. *(suggested)*
+- A health address for monitoring.
+- Logs that say what went wrong, without secrets or item texts.

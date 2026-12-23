@@ -1,0 +1,67 @@
+---
+id: E13
+title: "Branches and pull requests"
+status: draft
+date: 2026-12-23
+tags: [requirements]
+---
+
+# E13 Branches and pull requests
+
+From item to merged code, on GitHub, GitLab and Gitea. Everything uses the provider's own words: a merge request on GitLab.
+
+## E13-1 Create a branch from an item
+**Both.** As a developer, I want a branch from the item, so that name and link are right by themselves.
+- `b` lists repositories I can push to, likely ones first, and searches as I type.
+- The branch is created at the provider, with the number and title in its name, and linked to the item.
+- An item can have branches in several repositories, all with the same name.
+- Without a connected provider, `b` asks to connect one.
+
+## E13-2 Manage branches
+**Both.** As a developer, I want to link, rename and unlink branches, so that the item stays right.
+- A branch with the item's number in its name links itself.
+- `b` also links an existing branch.
+- A branch without a pull request shows as "branch only".
+
+## E13-3 See pull requests by whose turn it is
+**Both.** As a team member, I want all our open pull requests in one list, so that none is forgotten.
+- Groups: waiting for a reviewer, waiting for the author, ready to merge. Across all repositories, longest waiting first.
+- Each shows its item, who it waits for and for how long.
+- Updates from bots are folded into one row.
+
+## E13-4 Judge a pull request
+**Both.** As a reviewer, I want one page per pull request, so that I can decide without searching.
+- Checks, size, conflicts, reviewer, comments and its item.
+- `b` checks it out here, `o` opens it in the browser.
+
+## E13-5 Review
+**Both.** As a reviewer, I want to approve or ask for changes, so that the author can go on.
+- `A` approves. `R` asks for changes and needs a text.
+- I can't approve my own.
+- `w` chooses the reviewer.
+
+## E13-6 Merge
+**Both.** As a developer, I want to merge from Lazyagile, so that I don't need the browser.
+- `M` asks once, because it can't be undone.
+- It refuses with the reason when checks, approval or conflicts stand in the way.
+
+## E13-7 Move the item when its code is merged
+**Both.** As a team, we want the card to move by itself, so that the board matches the code.
+- When the last pull request merges and no branch is left without one, the item goes to Done. On Jira it goes as far as the workflow allows.
+- A merge never brings back a closed item, or one sent to another team.
+- Own server: it also works while nobody has the app open. Jira: see [[02-jira-connection#E02-9 Catch up on merges|E02-9]].
+
+## E13-8 Link a pull request to an item
+**Both.** As a developer, I want to link a pull request made without an item, so that it counts.
+- `e` links it to an item, makes a new task from it, or unlinks it. Likely items come first.
+
+## E13-9 Nudge someone
+**Both.** As an author, I want to remind a reviewer, so that my pull request doesn't lie still.
+- `n` nudges whoever it waits for, once per person and pull request per day, whoever sends it.
+- It goes away when they review, push or merge.
+- Own server: it shows under their Needs you.
+- Jira: it becomes a comment on the pull request, and shows the text before sending.
+
+## E13-10 Handle bot updates together
+**Both.** As a developer, I want to merge dependency updates in one go, so that they don't pile up.
+- `b` on Dev lists them, and `A` merges all that passed their checks, after asking once.
