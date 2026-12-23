@@ -1,6 +1,51 @@
-# lazyagile
-A TUI Jira Client with optional self hosted backend.
+# Lazyagile
 
-Not built yet. The [docs](docs) folder is an Obsidian vault: start with the [development plan](docs/development-plan.md).
+Manage sprints, epics, stories and bugs from the terminal, entirely by keyboard. Lazyagile will work with Jira, or with a server you host yourself.
 
-License: [AGPL-3.0](LICENSE)
+> [!NOTE]
+> **Nothing to install yet.** Lazyagile is being designed, and this repository holds the requirements and decisions. Code comes after the architecture.
+
+## What it will do
+
+- **Everything by keyboard.** Vim keys on every screen, and never a need for the mouse.
+- **Jira or your own server.** Use it as a client for Jira Cloud, or host your own server with Postgres and leave Jira out.
+- **Sprints, or no sprints.** Board, backlog, epics on a timeline and subtasks. A team can also turn sprints off and keep the board running.
+- **From item to merged code.** Create a branch from an item, review and merge its pull request, and see the item move. For GitHub, GitLab and Forgejo.
+- **Several teams.** On your own server, teams can send work to each other.
+
+It is planned for Linux and macOS, and for Windows through WSL. App and server will be written in Rust, with [Ratatui](https://ratatui.rs) for the screens.
+
+## Where it stands
+
+| Stage | State |
+|---|---|
+| Requirements | First version written |
+| Tools, and a test against a real Jira site | In progress |
+| Architecture and design | Not started |
+| Code | Not started |
+
+The first release, v0.1, will let you sign in to Jira, read your board and move cards. Jira comes first, your own server from v0.6. There are no dates.
+
+## Read more
+
+- [Development plan](docs/development-plan.md): the stages, and what has to be ready before the first code
+- [Releases](docs/requirements/releases): what each version adds, from v0.1 to v1.0
+- [User stories](docs/requirements/stories): what 1.0 must do, one note per story
+- [Not in 1.0](docs/requirements/not-in-1.0.md): what is left out, and why
+- [Decisions](docs/ADR): the larger choices, one short note each
+
+The `docs` folder is an [Obsidian](https://obsidian.md) vault. GitHub doesn't show its overview tables, or links written as `[[note]]`. To see those, clone the repository and open `docs` as a vault.
+
+## Security
+
+Please report a vulnerability in private, as described in [SECURITY.md](SECURITY.md).
+
+## How it is made
+
+Lazyagile is a hobby project by [Shaaux](https://github.com/Shaaux), built with the help of AI agents. Shaaux makes the decisions and reviews the changes. [How the agents work](docs/agent-workflow.md) is written down too.
+
+## License
+
+[AGPL-3.0](LICENSE). You can use, change and host Lazyagile freely. If you offer a changed version to others, also over a network, you share your changes under the same license.
+
+Lazyagile is not affiliated with Atlassian. Jira is a trademark of Atlassian.
