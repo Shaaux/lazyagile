@@ -22,7 +22,7 @@ All stories, also by release for *Jira* or *Own server*: [[Stories.base|Stories]
 Also: [[quality|Quality requirements]] and [[not-in-1.0|Not in 1.0]].
 
 ## Releases
-The split is *(suggested)*. Each release can be used by itself, and Jira is complete before our own server starts.
+Each release can be used by itself, and Jira is complete before our own server starts.
 
 ![[Releases.base#All]]
 
