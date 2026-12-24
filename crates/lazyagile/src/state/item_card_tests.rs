@@ -213,7 +213,7 @@ fn j_and_k_scroll_past_the_subtasks_and_return_to_them() {
 fn a_selected_subtask_below_the_window_scrolls_into_view() {
     let ids: Vec<_> = (2..40).map(|id| id.to_string()).collect();
     let parent = Item {
-        subtasks: ids.iter().map(|id| ItemId::new(id)).collect(),
+        subtasks: ids.iter().map(ItemId::new).collect(),
         ..item("1", "open")
     };
     let mut state = signed_in(vec![parent]);
