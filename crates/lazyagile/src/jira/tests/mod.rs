@@ -17,7 +17,7 @@ use crate::account::Token;
 fn jira(server: &MockServer) -> Jira {
     let site = Url::parse(&server.base_url()).unwrap();
     Jira {
-        client: client(&site).unwrap(),
+        client: client().unwrap(),
         site,
         email: "me@acme.test".into(),
         token: Token::new("secret"),
