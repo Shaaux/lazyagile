@@ -18,7 +18,6 @@ pub fn draw(state: &State, area: Rect, buffer: &mut Buffer) {
     }
     let last = Rect {
         y: area.y + 2,
-        height: 1,
         ..area
     };
     let mut line = Line::from(vec![
@@ -48,9 +47,13 @@ fn hints(place: Place, width: u16) -> Line<'static> {
         let hints = hints.iter().chain(&all).map(Vec::as_slice);
         Line::from(hints.collect::<Vec<_>>().join(&Span::raw("   ")))
     };
-    while !hints.is_empty() && join(&hints).width() > usize::from(width) - 4 {
-        hints.pop();
-    }
+    let room = usize::from(width) - 4;
+    let fits = |count: &usize| {
+        let first: Vec<_> = hints.iter().take(*count).cloned().collect();
+        join(&first).width() <= room
+    };
+    let count = (0..=hints.len()).rev().find(fits).unwrap_or(0);
+    hints.truncate(count);
     join(&hints)
 }
 
