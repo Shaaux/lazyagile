@@ -368,32 +368,27 @@ impl Jira {
         item: &ItemId,
         step: &Move,
     ) -> ChangeError {
-        if refusal.errors.is_empty() {
-            return nothing_to_ask(reason);
-        }
-        let path = format!("/rest/api/3/issue/{}/editmeta", item.as_str());
-        let on_item = match self.get::<EditFields>(&path, &[]).await {
-            Ok(raw) => raw.fields,
-            Err(
-                error @ (JiraError::NoConnection | JiraError::SignedOut | JiraError::SlowDown(_)),
-            ) => return error.into(),
-            Err(_) => BTreeMap::new(),
-        };
-        let mut fields = Vec::new();
-        for id in refusal.errors.keys() {
-            let on_move = step
-                .fields
-                .iter()
-                .find(|field| field.field.id.as_str() == id);
-            let field = on_move
-                .map(|field| field.field.clone())
-                .or_else(|| Some(field(id, on_item.get(id)?, false)));
-            match field {
-                Some(field) => fields.push(field),
-                None => return nothing_to_ask(reason),
+        let on_move = |id: &str| step.fields().find(|field| field.id.as_str() == id);
+        let on_item = if refusal.errors.keys().all(|id| on_move(id).is_some()) {
+            BTreeMap::new()
+        } else {
+            let path = format!("/rest/api/3/issue/{}/editmeta", item.as_str());
+            match self.get::<EditFields>(&path, &[]).await {
+                Ok(raw) => raw.fields,
+                Err(JiraError::Refused(_) | JiraError::NotAllowed(_) | JiraError::NotFound) => {
+                    return nothing_to_ask(reason);
+                }
+                Err(error) => return error.into(),
             }
+        };
+        let fields = refusal.errors.keys().map(|id| {
+            let on_move = on_move(id).cloned();
+            on_move.or_else(|| Some(field(id, on_item.get(id)?, false)))
+        });
+        match fields.collect::<Option<Vec<_>>>() {
+            Some(fields) if !fields.is_empty() => askable(reason.clone(), fields),
+            _ => nothing_to_ask(reason),
         }
-        askable(reason.clone(), fields)
     }
 
     async fn put_somewhere(

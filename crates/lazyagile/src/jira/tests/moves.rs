@@ -214,10 +214,11 @@ async fn asks_for_a_field_that_jira_only_names_when_it_refuses() {
         on_item(&server, json!([step("5", "done", &fields)])).await;
         refuse(&server, POST, MOVES, named.clone()).await;
         let meta = json!({ "fields": { "duedate": due } });
-        on_get(&server, "/rest/api/3/issue/1/editmeta", meta).await;
+        let asked = on_get(&server, "/rest/api/3/issue/1/editmeta", meta).await;
 
         let error = save(&server, move_to(Target::Column(2), vec![])).await;
 
+        assert_eq!(asked.calls_async().await, usize::from(!on_move));
         let reason = Text::clean("Due date is required");
         assert_eq!(
             error,
@@ -592,4 +593,40 @@ async fn a_broken_answer_is_never_a_refusal() {
         let broken = ChangeError::Jira(JiraError::Unexpected);
         assert_eq!(error, Err(broken), "{name}");
     }
+}
+
+/// The first request finds what is missing, and the second what it needs.
+#[tokio::test]
+async fn a_broken_answer_about_fields_is_never_a_refusal() {
+    let reason = required("Reason", &json!({ "type": "string" }));
+    for fields in [json!({ "reason": reason }), json!({})] {
+        let server = MockServer::start_async().await;
+        on_item(&server, json!([step("5", "done", &fields)])).await;
+        let named = json!({ "errors": { "duedate": "Fill it in" } });
+        refuse(&server, POST, MOVES, named).await;
+        server
+            .mock_async(|when, then| {
+                when.method(GET);
+                then.status(500);
+            })
+            .await;
+
+        let error = save(&server, move_to(Target::Column(2), vec![])).await;
+
+        assert_eq!(error, Err(ChangeError::Jira(JiraError::Unexpected)));
+    }
+}
+
+#[tokio::test]
+async fn shows_the_reason_if_i_may_not_see_the_fields() {
+    let server = MockServer::start_async().await;
+    on_item(&server, json!([step("5", "done", &json!({}))])).await;
+    let named = json!({ "errors": { "duedate": "Fill it in!" } });
+    refuse(&server, POST, MOVES, named).await;
+
+    // The stand-in for Jira answers 404.
+    let error = save(&server, move_to(Target::Column(2), vec![])).await;
+
+    let expected = "Fill it in! If something has to be filled in first, do that in Jira";
+    assert_eq!(error, Err(refused(expected)));
 }
