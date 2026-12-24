@@ -1,0 +1,21 @@
+filters:
+  and:
+    - file.inFolder("design")
+    - file.hasTag("design-note")
+views:
+  - type: table
+    name: All
+    groupBy:
+      property: release
+      direction: ASC
+    order:
+      - file.name
+      - title
+      - stories
+      - status
+    sort:
+      - property: order
+        direction: ASC
+    columnSize:
+      note.title: 260
+      note.stories: 420

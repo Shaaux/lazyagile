@@ -1,0 +1,27 @@
+sequenceDiagram
+    accTitle: How does a card open without waiting for Jira?
+    actor M as : TeamMember
+    participant S as : State
+    participant T as : Tasks
+    participant J as : JiraCloud
+    M-)S: enter
+    activate S
+    S-)M: card with what the board knows
+    S-)T: details(item)
+    deactivate S
+    activate T
+    T->>+J: description, links, comments, time
+    alt answer
+        J--)T: item
+        T-)S: detailsLoaded(item)
+        S-)M: the rest of the card
+    else item is gone
+        J--)T: not found
+        T-)S: itemGone
+        S-)M: card closes, with a message
+    else no answer
+        J--)-T: nothing in 10 s
+        T-)S: connectionLost
+        S-)M: these parts could not be loaded
+    end
+    deactivate T

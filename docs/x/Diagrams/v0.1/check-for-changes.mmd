@@ -1,0 +1,31 @@
+sequenceDiagram
+    accTitle: How does the app notice what others changed?
+    participant S as : State
+    participant T as : Tasks
+    participant J as : JiraCloud
+    loop 10 s after the previous check ended
+        S-)T: check(board, known items, minutes)
+        activate T
+        par
+            T->>+J: running and planned sprints
+            J--)-T: sprints
+        and
+            T->>+J: numbers, the same way as when loading
+            J--)-T: numbers
+        and
+            T->>+J: items changed in the last minutes
+            J--)-T: items
+        end
+        opt a number is not known yet
+            T->>+J: those items
+            J--)-T: items
+        end
+        alt every request was answered
+            T-)S: checked(when it started, sprints, numbers, items)
+            S->>S: update items and order, settle my own changes
+        else one was not
+            T-)S: checkFailed(reason)
+            Note over S,J: Nothing from this check is used
+        end
+        deactivate T
+    end

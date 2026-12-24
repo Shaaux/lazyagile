@@ -1,0 +1,36 @@
+classDiagram
+    accTitle: What does the app know while a board is open?
+    direction LR
+    class State {
+        -connection: Connection
+        -tab: Tab
+        -windows: Window [*]
+        +update(message: Message) Task [*]
+    }
+    class OpenBoard {
+        -order: ItemId [*]
+        -cursor: Cursor
+        +shown(id: ItemId) Item
+    }
+    class Board {
+        +name: Text
+        +columns: Column [1..*]
+        +estimate: Estimate
+        +sprints: Sprints [0..1]
+    }
+    class Item {
+        +id: ItemId
+        +status: StatusId
+        +person: Person [0..1]
+        +updated: Timestamp
+    }
+    class Pending {
+        -change: Change
+        -before: Before
+        -progress: Progress
+    }
+    State *-- "0..1" OpenBoard : open
+    OpenBoard *-- "1" Board : board
+    OpenBoard *-- "*" Item : saved
+    OpenBoard *-- "*" Pending : pending
+    Pending --> "1" Item : changes
