@@ -9,6 +9,10 @@ license = "AGPL-3.0-only"
 repository = "https://github.com/Shaaux/lazyagile"
 publish = false
 
+[workspace.dependencies]
+jiff = "1.1.1"
+rules = { path = "crates/rules" }
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 missing_debug_implementations = "warn"
