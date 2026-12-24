@@ -471,6 +471,20 @@ fn a_long_answer_shows_the_part_at_the_cursor() {
 }
 
 #[test]
+fn an_answer_scrolls_only_when_the_cursor_needs_the_room() {
+    let shown = |address: String| {
+        let mut sign_in = sign_in_at(Step::Address);
+        sign_in.address = TextField::new(address);
+        screen(&window(Window::SignIn(Box::new(sign_in)), 60, 20))
+    };
+    let longest = format!("a{}", "x".repeat(36));
+
+    assert!(shown(longest.clone()).contains(&format!("  {longest}    │")));
+
+    assert!(shown(format!("b{longest}")).contains(&format!("  {longest}    │")));
+}
+
+#[test]
 fn the_question_about_a_file() {
     let token = Token::new("secret");
 
