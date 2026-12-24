@@ -1,5 +1,6 @@
 use std::io::{Read, Write};
 use std::net::TcpListener;
+use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
@@ -237,17 +238,19 @@ async fn a_connection_that_drops_halfway_says_nothing_about_the_site() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address =
         Address::unencrypted_for_test(&format!("http://{}", listener.local_addr().unwrap()));
-    let server = thread::spawn(move || {
+    let (report_sent, sent) = mpsc::channel();
+    thread::spawn(move || {
         let (mut stream, _) = listener.accept().unwrap();
         let mut request = [0; 1024];
         assert!(stream.read(&mut request).unwrap() > 0);
         let half = "HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n{\"deploymentType\":";
         stream.write_all(half.as_bytes()).unwrap();
+        report_sent.send(()).unwrap();
     });
 
     assert_eq!(
         address.check_is_jira_cloud().await,
         Err(SiteError::NoAnswer)
     );
-    server.join().unwrap();
+    sent.recv_timeout(Duration::from_secs(1)).unwrap();
 }
