@@ -385,9 +385,11 @@ mod tests {
     fn goes_back_one_question_at_a_time() {
         let mut sign_in = at(Step::Expires);
         let mut steps = Vec::new();
-        while sign_in.back() {
+        for _ in 0..3 {
+            assert!(sign_in.back());
             steps.push(sign_in.step);
         }
+        assert!(!sign_in.back());
 
         assert_eq!(steps, [Step::Token, Step::Email, Step::Address]);
         assert_eq!(sign_in.token.text(), "secret");
