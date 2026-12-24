@@ -37,9 +37,9 @@ tags: [design, design-note]
 ### Interfaces
 ```rust
 impl Jira {
-    async fn numbers(&self, board: &Board) -> Result<Vec<ItemId>, JiraError>;
+    async fn item_ids(&self, board: &Board) -> Result<Vec<ItemId>, JiraError>;
     async fn items(&self, ids: &[ItemId], board: &Board) -> Result<Vec<Item>, JiraError>;    // up to 100
-    async fn check(&self, board: &Board, known: &HashSet<ItemId>, mine: &[ItemId], minutes: u32) -> Result<Checked, JiraError>;
+    async fn check(&self, board: &Board, known: &HashSet<ItemId>, changed_by_me: &[ItemId], minutes_back: u32) -> Result<Checked, JiraError>;
 }
 struct Checked { started: Instant, sprints: Option<Sprints>, order: Vec<ItemId>, items: Vec<Item> }
 
@@ -47,8 +47,8 @@ enum Connection { Connecting, Live { checked: Instant }, Slowed { until: Instant
 struct Cursor { item: Option<ItemId>, position: usize }
 ```
 
-- `minutes` goes back to the start of the last check that was used, or of loading, plus one. After ten minutes without a connection, it is therefore eleven or more. It counts back from now, because Jira searches in the time zone of my account and only to the minute.
-- `mine` are the items with a change that is saved or unclear. The app reads those directly, and asks Jira to bring its search up to date for them.
+- `minutes_back` goes back to the start of the last check that was used, or of loading, plus one. After ten minutes without a connection, it is therefore eleven or more. It counts back from now, because Jira searches in the time zone of my account and only to the minute.
+- `changed_by_me` are the items with a change that is saved or unclear. The app reads those directly, and asks Jira to bring its search up to date for them.
 - `known` includes the items that are still loading, so a check doesn't ask for them again.
 - An item only replaces a saved one if its `updated` isn't older.
 - The bottom line shows `Jira, 4s ago`, `Jira asked us to wait 20s` or `no connection, trying again`.

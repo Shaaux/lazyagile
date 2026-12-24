@@ -1,5 +1,3 @@
-//! Tests against a small web server that answers like Jira.
-
 mod boards;
 mod items;
 mod moves;
@@ -9,17 +7,16 @@ use httpmock::Method::{GET, POST, PUT};
 use httpmock::{Mock, MockServer};
 use serde_json::{Value, json};
 
-use super::{Address, Jira, LIMIT, Site, client};
+use super::{Address, Jira, REQUEST_TIMEOUT, Site, client};
 use crate::account::Token;
 
 fn site(server: &MockServer) -> Site {
-    Address::of_test(&server.base_url()).trusted_by_user()
+    Address::unencrypted_for_test(&server.base_url()).confirmed_by_user()
 }
 
-/// Signed in, without asking.
 fn jira(server: &MockServer) -> Jira {
     Jira {
-        client: client(LIMIT).unwrap(),
+        client: client(REQUEST_TIMEOUT).unwrap(),
         site: site(server),
         email: "me@acme.test".into(),
         token: Token::new("secret"),
@@ -35,7 +32,6 @@ async fn on_get<'a>(server: &'a MockServer, path: &str, answer: Value) -> Mock<'
         .await
 }
 
-/// Expects exactly this body.
 async fn on_post<'a>(server: &'a MockServer, path: &str, body: Value, answer: Value) -> Mock<'a> {
     server
         .mock_async(|when, then| {

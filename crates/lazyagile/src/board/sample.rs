@@ -63,7 +63,7 @@ pub fn board() -> Board {
         ],
         estimate: Estimate::Points(rules::FieldId::new("points")),
         flag: None,
-        filter: None,
+        filter_jql: None,
         sprints: Some(Sprints {
             running: vec![sprint("14", "Sprint 14")],
             planned: vec![sprint("15", "Sprint 15")],

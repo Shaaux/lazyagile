@@ -9,12 +9,10 @@ use super::*;
 use crate::account::Token;
 use crate::jira::{JiraError, SiteError};
 
-/// Signs in as me with this token.
 async fn sign_in(site: Site, token: &str) -> Result<(Jira, rules::Person), JiraError> {
     Jira::sign_in(site, "me@acme.test".into(), Token::new(token)).await
 }
 
-/// What comes back when Jira answers a request with this.
 async fn error_for(status: u16, wait: Option<&str>) -> JiraError {
     let server = MockServer::start_async().await;
     server
@@ -38,7 +36,6 @@ async fn signs_in_with_the_email_and_the_token() {
     let myself = server
         .mock_async(|when, then| {
             when.path("/rest/api/3/myself")
-                // me@acme.test:secret
                 .header("Authorization", "Basic bWVAYWNtZS50ZXN0OnNlY3JldA==");
             then.status(200)
                 .json_body(json!({ "accountId": "me", "displayName": "Sha\u{1b}aux" }));
@@ -121,12 +118,15 @@ async fn tells_errors_apart() {
 
 #[tokio::test]
 async fn no_answer_is_no_connection() {
-    let address = Address::of_test("http://127.0.0.1:1");
+    let address = Address::unencrypted_for_test("http://127.0.0.1:1");
 
-    let result = sign_in(address.clone().trusted_by_user(), "secret").await;
+    let result = sign_in(address.clone().confirmed_by_user(), "secret").await;
 
     assert_eq!(result.unwrap_err(), JiraError::NoConnection);
-    assert_eq!(address.check().await, Err(SiteError::NoAnswer));
+    assert_eq!(
+        address.check_is_jira_cloud().await,
+        Err(SiteError::NoAnswer)
+    );
 }
 
 #[tokio::test]
@@ -142,7 +142,7 @@ async fn an_answer_we_cannot_read() {
 #[tokio::test]
 async fn checks_a_site_without_signing_in() {
     let server = MockServer::start_async().await;
-    let address = Address::of_test(&server.base_url());
+    let address = Address::unencrypted_for_test(&server.base_url());
     let cloud = server
         .mock_async(|when, then| {
             when.path("/rest/api/3/serverInfo")
@@ -152,7 +152,7 @@ async fn checks_a_site_without_signing_in() {
         })
         .await;
 
-    assert_eq!(address.check().await, Ok(()));
+    assert_eq!(address.check_is_jira_cloud().await, Ok(()));
     cloud.assert_async().await;
 }
 
@@ -181,8 +181,11 @@ async fn refuses_a_site_that_is_not_jira_cloud() {
         .await;
 
     for server in [&own, &shop, &redirect] {
-        let address = Address::of_test(&server.base_url());
-        assert_eq!(address.check().await, Err(SiteError::NotJiraCloud));
+        let address = Address::unencrypted_for_test(&server.base_url());
+        assert_eq!(
+            address.check_is_jira_cloud().await,
+            Err(SiteError::NotJiraCloud)
+        );
     }
     assert_eq!(other.calls_async().await, 0);
 }
@@ -198,9 +201,13 @@ async fn a_site_that_has_trouble_may_still_be_jira_cloud() {
             })
             .await;
 
-        let address = Address::of_test(&server.base_url());
+        let address = Address::unencrypted_for_test(&server.base_url());
 
-        assert_eq!(address.check().await, Err(SiteError::NoAnswer), "{status}");
+        assert_eq!(
+            address.check_is_jira_cloud().await,
+            Err(SiteError::NoAnswer),
+            "{status}"
+        );
     }
 }
 
@@ -228,7 +235,8 @@ async fn gives_up_on_an_answer_that_takes_too_long() {
 #[tokio::test]
 async fn a_connection_that_drops_halfway_says_nothing_about_the_site() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let address = Address::of_test(&format!("http://{}", listener.local_addr().unwrap()));
+    let address =
+        Address::unencrypted_for_test(&format!("http://{}", listener.local_addr().unwrap()));
     let server = thread::spawn(move || {
         let (mut stream, _) = listener.accept().unwrap();
         let mut request = [0; 1024];
@@ -237,6 +245,9 @@ async fn a_connection_that_drops_halfway_says_nothing_about_the_site() {
         stream.write_all(half.as_bytes()).unwrap();
     });
 
-    assert_eq!(address.check().await, Err(SiteError::NoAnswer));
+    assert_eq!(
+        address.check_is_jira_cloud().await,
+        Err(SiteError::NoAnswer)
+    );
     server.join().unwrap();
 }
