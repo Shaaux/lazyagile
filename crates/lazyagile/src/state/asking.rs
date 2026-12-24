@@ -212,7 +212,7 @@ pub fn handle_failure(state: &mut State, question: Question, error: &JiraError) 
         | JiraError::Refused(_)
         | JiraError::NotFound
         | JiraError::Unexpected => {
-            if let Question::Board(_) = question {
+            if matches!(question, Question::Board(_)) && *error != JiraError::Unexpected {
                 state.next_board = None;
                 state.message = Some(format!(
                     "This board can't be opened. {} Pick another one",

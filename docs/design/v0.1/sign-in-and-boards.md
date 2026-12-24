@@ -57,8 +57,8 @@ enum SiteError { NotAnAddress, NoAnswer, NotJiraCloud }     // the last one also
 - The expiry date must be in the future.
 
 ## When it goes wrong
-- **Jira says "not signed in" later:** it sends the same error when I'm not allowed to change something. The app asks Jira who I am. If that works, it was a right I don't have. Otherwise the sign-in window opens with everything but the token filled in, and the board stays readable behind it. `esc` at the first question closes the window, and `S` opens it again. Any other trouble keeps the token, shows a message and tries again. With the same site and account, waiting changes are sent afterwards. With another, the app says which changes are lost and starts again.
-- **The app stops halfway:** the settings file is written last, so the next start asks again.
+- **Jira says "not signed in" later:** it sends the same error when I'm not allowed to change something. The app asks Jira who I am. If that works, it was a right I don't have. Otherwise the sign-in window opens with everything but the token filled in, and the board stays readable behind it. `esc` at the first question closes the window, and `S` opens it again. Any other trouble keeps the token, shows a message and tries again. Before the first board is there, `S` opens the window too, for when the site or account no longer exists. With the same site and account, waiting changes are sent afterwards. With another, the app says which changes are lost and starts again.
+- **The app stops halfway:** the next start asks for what is missing.
 - **Saving fails while I quit:** a line in the terminal says so.
 - **The remembered board is gone:** the list opens with a message.
 - **Changes are still being saved when I pick another board:** the app saves them first, as when quitting.

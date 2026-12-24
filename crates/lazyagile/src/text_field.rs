@@ -68,6 +68,16 @@ impl fmt::Debug for TextField {
     }
 }
 
+#[derive(Clone)]
+pub struct PastedText(pub String);
+
+/// People paste their token.
+impl fmt::Debug for PastedText {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("PastedText(hidden)")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -129,5 +139,7 @@ mod tests {
     #[test]
     fn printing_it_shows_no_text() {
         assert_eq!(format!("{:?}", TextField::new("a")), "TextField(hidden)");
+        let pasted = PastedText("a".into());
+        assert_eq!(format!("{pasted:?}"), "PastedText(hidden)");
     }
 }

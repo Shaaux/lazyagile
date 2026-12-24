@@ -14,6 +14,7 @@ use crate::app::App;
 use crate::computer::Computer;
 use crate::screen;
 use crate::state::{Message, Now, State};
+use crate::text_field::PastedText;
 
 const TICK: Duration = Duration::from_secs(1);
 
@@ -55,7 +56,7 @@ fn read_keys(sender: UnboundedSender<Message>) {
         while let Ok(event) = event::read() {
             let message = match event {
                 Event::Key(key) => Message::Key(key),
-                Event::Paste(text) => Message::Paste(text),
+                Event::Paste(text) => Message::Paste(PastedText(text)),
                 Event::Resize(width, height) => Message::Resize(Size::new(width, height)),
                 Event::FocusGained | Event::FocusLost | Event::Mouse(_) => continue,
             };

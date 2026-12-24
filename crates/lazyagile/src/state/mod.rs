@@ -19,6 +19,7 @@ use crate::board::OpenBoard;
 use crate::computer::Remembered;
 use crate::jira::{Address, Jira, JiraError, Site, SiteError};
 use crate::keys::Place;
+use crate::text_field::PastedText;
 
 pub use asking::{Answer, Asking, Question};
 pub use board_list::BoardList;
@@ -87,7 +88,7 @@ pub enum Window {
 #[derive(Clone, Debug)]
 pub enum Message {
     Key(KeyEvent),
-    Paste(String),
+    Paste(PastedText),
     Resize(Size),
     Tick,
     NoTerminal,
@@ -186,18 +187,21 @@ impl State {
         self.jira = None;
         self.sign_in_attempt = None;
         self.asking.start_over();
-        self.ask_for_new_token();
+        let problem = "Jira doesn't accept your token any more. Make a new one.";
+        self.open_sign_in_window(&Token::new(""), Some(problem));
     }
 
-    fn ask_for_new_token(&mut self) {
-        let problem = "Jira doesn't accept your token any more. Make a new one.";
+    fn change_sign_in(&mut self) {
+        let attempt = self.sign_in_attempt.take();
+        let token = attempt.map_or_else(|| Token::new(""), |attempt| attempt.token);
+        self.connection = Connection::SignedOut;
+        self.asking.start_over();
+        self.open_sign_in_window(&token, None);
+    }
+
+    fn open_sign_in_window(&mut self, token: &Token, problem: Option<&str>) {
         if let Some(account) = &self.account {
-            let sign_in = SignIn::for_account(
-                account,
-                &Token::new(""),
-                self.now.time.date(),
-                Some(problem),
-            );
+            let sign_in = SignIn::for_account(account, token, self.now.time.date(), problem);
             self.windows.push(Window::SignIn(Box::new(sign_in)));
         }
     }
@@ -283,8 +287,7 @@ fn start_with_remembered(state: &mut State, remembered: Option<Remembered>, toke
     }
     state.connection = Connection::SignedOut;
     let token = token.unwrap_or_else(|| Token::new(""));
-    let sign_in = SignIn::for_account(&account, &token, state.now.time.date(), None);
-    state.windows.push(Window::SignIn(Box::new(sign_in)));
+    state.open_sign_in_window(&token, None);
 }
 
 fn signed_in(state: &mut State, result: Result<Box<(Jira, Person)>, JiraError>) -> Vec<Task> {

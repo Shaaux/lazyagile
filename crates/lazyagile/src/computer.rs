@@ -93,6 +93,10 @@ impl Computer {
         })
     }
 
+    pub fn has_token_in_file(&self, account: &Account) -> bool {
+        self.load_token_from_file(account).is_some()
+    }
+
     fn load_token_from_file(&self, account: &Account) -> Option<Token> {
         let text = fs::read(self.file(TOKEN_FILE)?).ok()?;
         let kept: TokenFile = serde_json::from_slice(&text).ok()?;

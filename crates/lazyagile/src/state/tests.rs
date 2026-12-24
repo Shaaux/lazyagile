@@ -8,6 +8,7 @@ use crate::board::Checked;
 use crate::board::sample::{self as board, item, me, open, person, subtask};
 use crate::jira::{Address, BoardName};
 use crate::screen;
+use crate::text_field::PastedText;
 
 fn state() -> State {
     let mut state = sample::state(80, 24);
@@ -580,7 +581,7 @@ fn typed() -> State {
     press(&mut state, KeyCode::Backspace);
     type_keys(&mut state, "t");
     press(&mut state, KeyCode::Enter);
-    get(&mut state, Message::Paste("secret\n".into()));
+    get(&mut state, Message::Paste(PastedText("secret\n".into())));
     press(&mut state, KeyCode::Enter);
     type_keys(&mut state, "2027-03-01");
     let tasks = press(&mut state, KeyCode::Enter);
@@ -689,7 +690,7 @@ fn another_site_gets_no_token_before_i_trust_it() {
         Message::SiteChecked(address.clone(), Ok(())),
     ));
     tasks.extend(type_keys(&mut state, "me@acme.test"));
-    tasks.extend(get(&mut state, Message::Paste(all.into())));
+    tasks.extend(get(&mut state, Message::Paste(PastedText(all.into()))));
     tasks.extend(wait(&mut state, 60));
     assert_eq!(tasks, [Task::CheckSite(address)]);
     assert_eq!(state.sign_in_window().unwrap().step, Step::Trust);
@@ -712,17 +713,19 @@ fn a_remembered_site_that_is_not_from_atlassian_is_asked_about_again() {
         assert_eq!(state.sign_in_window().unwrap().step, Step::Trust);
         assert!(state.sign_in_attempt.is_none());
 
-        type_keys(&mut state, "y");
-        press(&mut state, KeyCode::Enter);
+        let mut tasks = type_keys(&mut state, "y");
         if token.is_none() {
+            assert_eq!(tasks, []);
+            press(&mut state, KeyCode::Enter);
             type_keys(&mut state, "secret");
+            press(&mut state, KeyCode::Enter);
+            tasks = press(&mut state, KeyCode::Enter);
         }
-        press(&mut state, KeyCode::Enter);
-        let tasks = press(&mut state, KeyCode::Enter);
         assert_eq!(tasks, [Task::Ask(Question::SignIn)]);
         let attempt = state.sign_in_attempt.unwrap();
         assert_eq!(attempt.site.address().host(), "jira.acme.com");
         assert_eq!(attempt.token, Token::new("secret"));
+        assert_eq!(attempt.save_when_accepted, token.is_none());
     }
 }
 
@@ -855,7 +858,7 @@ fn says_what_went_wrong_outside() {
     let mut state = state();
     get(&mut state, Message::NotSaved("The disk is full".into()));
     assert!(message(&state).contains("The disk is full"));
-    get(&mut state, Message::Paste("text".into()));
+    get(&mut state, Message::Paste(PastedText("text".into())));
     assert_eq!(message(&state), "There is nothing to paste into here");
     assert_eq!(get(&mut state, Message::NoTerminal)[0], Task::Quit);
 }
@@ -988,4 +991,57 @@ fn a_missing_keychain_of_another_account_no_longer_matters() {
     get(&mut state, Message::NoKeychain(Token::new("old"), old));
 
     assert_eq!(state.windows, Vec::new());
+}
+
+#[test]
+fn another_account_can_sign_in_while_jira_does_not_answer() {
+    for error in [JiraError::NotFound, JiraError::NoConnection] {
+        let mut state = started(Some("7"));
+        sign_in(&mut state, Err(error));
+
+        assert_eq!(type_keys(&mut state, "S"), []);
+
+        let sign_in = state.sign_in_window().unwrap();
+        assert_eq!(sign_in.step, Step::Token);
+        assert_eq!(sign_in.token.text(), "secret");
+        assert_eq!(state.sign_in_attempt, None);
+        assert_eq!(wait(&mut state, 600), []);
+    }
+}
+
+#[test]
+fn trouble_while_opening_a_board_tries_the_same_board_again() {
+    let mut state = started(Some("7"));
+    sign_in(&mut state, Ok(()));
+
+    assert_eq!(answer(&mut state, seven(), Err(JiraError::Unexpected)), []);
+
+    assert_eq!(state.windows, Vec::new());
+    assert_eq!(message(&state), JiraError::Unexpected.explain());
+    assert_eq!(wait(&mut state, 60), [Task::Ask(seven())]);
+}
+
+#[test]
+fn keeps_the_open_board_when_another_one_cannot_load() {
+    let with_list = || {
+        let mut state = state();
+        type_keys(&mut state, "S");
+        let list = Answer::Boards(names(&["7", "8"]));
+        answer(&mut state, Question::Boards, Ok(list));
+        type_keys(&mut state, "j");
+        state
+    };
+    let mut signed_out = with_list();
+    signed_out.jira = None;
+    let mut lost = with_list();
+    lost.connection = Connection::Lost {
+        until: lost.now.instant + Duration::from_secs(10),
+    };
+
+    for mut state in [signed_out, lost] {
+        press(&mut state, KeyCode::Enter);
+
+        assert!(state.board.is_some());
+        assert!(message(&state).contains("when Jira answers"));
+    }
 }

@@ -21,6 +21,7 @@ pub struct SignIn {
     pub address: TextField,
     pub email: TextField,
     pub token: TextField,
+    pub token_was_kept: bool,
     pub expires: TextField,
     pub address_in_question: Option<Address>,
     pub site: Option<Site>,
@@ -51,7 +52,8 @@ impl SignIn {
             },
             address: TextField::new(account.address.host()),
             email: TextField::new(&*account.email),
-            token: TextField::new(token.secret()),
+            token: still_valid.map_or_else(TextField::default, |_| TextField::new(token.secret())),
+            token_was_kept: still_valid.is_some() && !token.secret().is_empty(),
             expires: still_valid
                 .map_or_else(TextField::default, |date| TextField::new(date.to_string())),
             address_in_question: Some(account.address.clone()),
@@ -85,24 +87,31 @@ impl SignIn {
         self.problem = None;
         match self.step {
             Step::Address => return self.enter_address(),
-            Step::Trust => self.trust_site(),
+            Step::Trust => return self.trust_site(today),
             Step::Email if self.email.text().trim().contains('@') => self.step = Step::Token,
             Step::Email => self.show_problem("Type the email of your Atlassian account."),
             Step::Token if self.token.text().trim().is_empty() => {
                 self.show_problem("Paste a token.");
             }
-            Step::Token => self.step = Step::Expires,
+            Step::Token => {
+                self.token_was_kept = false;
+                self.step = Step::Expires;
+            }
             Step::Expires => return self.enter_date(today),
         }
         None
     }
 
-    fn trust_site(&mut self) {
+    fn trust_site(&mut self, today: Date) -> Option<Request> {
         self.site = self
             .address_in_question
             .clone()
             .map(Address::confirmed_by_user);
         self.step = Step::Email;
+        if self.token_was_kept {
+            return self.enter_date(today);
+        }
+        None
     }
 
     fn enter_address(&mut self) -> Option<Request> {
@@ -111,7 +120,7 @@ impl SignIn {
             return None;
         };
         if self.address_in_question.as_ref() != Some(&address) {
-            self.token = TextField::default();
+            self.forget_token();
         }
         self.site = None;
         self.address_in_question = Some(address.clone());
@@ -141,7 +150,7 @@ impl SignIn {
             site,
             account,
             token: Token::new(&self.token.text()),
-            save_when_accepted: true,
+            save_when_accepted: !self.token_was_kept,
         }))
     }
 
@@ -191,10 +200,16 @@ impl SignIn {
         self.waiting = false;
         if *error == JiraError::SignedOut {
             self.step = Step::Email;
+            self.forget_token();
             self.show_problem("Jira refused this. The email or the token is wrong.");
             return;
         }
         self.show_problem(&format!("{} enter tries again.", error.explain()));
+    }
+
+    fn forget_token(&mut self) {
+        self.token = TextField::default();
+        self.token_was_kept = false;
     }
 
     fn show_problem(&mut self, problem: &str) {
@@ -443,6 +458,30 @@ mod tests {
 
         assert_eq!(filled_in(TODAY), "");
         assert_eq!(filled_in(Date::constant(2026, 12, 25)), "2026-12-25");
+    }
+
+    #[test]
+    fn a_refused_token_makes_room_for_another() {
+        let mut sign_in = at(Step::Expires);
+        sign_in.enter(TODAY);
+
+        sign_in.jira_refused(&JiraError::SignedOut);
+
+        assert_eq!(sign_in.token.text(), "");
+    }
+
+    #[test]
+    fn a_kept_token_whose_date_passed_is_not_filled_in_again() {
+        let account = Account {
+            address: address("jira.acme.com"),
+            email: "me@acme.test".into(),
+            expires: TODAY,
+        };
+        let mut sign_in = SignIn::for_account(&account, &Token::new("old"), TODAY, None);
+
+        assert_eq!(sign_in.token.text(), "");
+        assert_eq!(sign_in.enter(TODAY), None);
+        assert_eq!((sign_in.step, sign_in.problem), (Step::Email, None));
     }
 
     #[test]

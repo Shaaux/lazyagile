@@ -1,6 +1,6 @@
 use std::sync::mpsc;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use rules::Board;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
@@ -8,7 +8,7 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use crate::account::Token;
 use crate::computer::{Computer, Remembered};
 use crate::jira::{Jira, JiraError};
-use crate::state::{Answer, Message, Now, Question, State, Task, update};
+use crate::state::{Answer, Message, Now, Question, State, Task, Window, update};
 
 const MAX_TIME_TO_SAVE: Duration = Duration::from_secs(3);
 
@@ -29,23 +29,27 @@ pub struct App {
     sender: UnboundedSender<Message>,
     messages: UnboundedReceiver<Message>,
     jobs: mpsc::Sender<Job>,
-    finished: mpsc::Receiver<()>,
+    unfinished_saves: usize,
+    save_finished: mpsc::Receiver<()>,
 }
 
 impl App {
     pub fn new(state: State, computer: impl FnOnce() -> Computer + Send + 'static) -> Self {
         let (sender, messages) = unbounded_channel();
         let (jobs, to_do) = mpsc::channel();
-        let (finishing, finished) = mpsc::channel();
+        let (report_saved, save_finished) = mpsc::channel();
         let answers = sender.clone();
         thread::spawn(move || {
             let computer = computer();
             for job in to_do {
+                let is_save = !matches!(job, Job::Read);
                 if let Some(message) = do_job(&computer, job) {
                     answers.send(message).ok();
                 }
+                if is_save {
+                    report_saved.send(()).ok();
+                }
             }
-            finishing.send(()).ok();
         });
         jobs.send(Job::Read).ok();
         Self {
@@ -53,7 +57,8 @@ impl App {
             sender,
             messages,
             jobs,
-            finished,
+            unfinished_saves: 0,
+            save_finished,
         }
     }
 
@@ -76,19 +81,28 @@ impl App {
     }
 
     pub fn finish_saving(mut self) -> Result<(), String> {
-        drop(self.jobs);
-        if self.finished.recv_timeout(MAX_TIME_TO_SAVE).is_err() {
-            return Err("Saving took too long.".into());
+        let deadline = Instant::now() + MAX_TIME_TO_SAVE;
+        for _ in 0..self.unfinished_saves {
+            let time_left = deadline.saturating_duration_since(Instant::now());
+            if self.save_finished.recv_timeout(time_left).is_err() {
+                return Err("Saving took too long.".into());
+            }
         }
+        let is_undecided = |window: &Window| matches!(window, Window::KeepInFile(_));
+        let mut token_is_lost = self.state.windows.iter().any(is_undecided);
         while let Ok(message) = self.messages.try_recv() {
             if let Message::NotSaved(reason) = message {
                 return Err(reason);
             }
+            token_is_lost |= matches!(message, Message::NoKeychain(..));
+        }
+        if token_is_lost {
+            return Err("Lazyagile asks for your token next time.".into());
         }
         Ok(())
     }
 
-    fn start_task(&self, task: Task) {
+    fn start_task(&mut self, task: Task) {
         match task {
             Task::Quit => {}
             Task::CheckSite(address) => {
@@ -107,7 +121,8 @@ impl App {
         }
     }
 
-    fn save(&self, job: Job) {
+    fn save(&mut self, job: Job) {
+        self.unfinished_saves += 1;
         self.jobs.send(job).ok();
     }
 
@@ -178,10 +193,18 @@ fn do_job(computer: &Computer, job: Job) -> Option<Message> {
             return Some(Message::RememberedLoaded(remembered, token));
         }
         Job::Keep(token, remembered) => {
-            if !computer.keep_token_in_keychain(&remembered.account, &token) {
+            let account = &remembered.account;
+            if computer.keep_token_in_keychain(account, &token) {
+                computer.remember(&remembered)
+            } else if computer.has_token_in_file(account) {
+                computer
+                    .keep_token_in_file(account, &token)
+                    .and_then(|()| computer.remember(&remembered))
+            } else if let Err(error) = computer.remember(&remembered) {
+                Err(error)
+            } else {
                 return Some(Message::NoKeychain(token, remembered.account));
             }
-            computer.remember(&remembered)
         }
         Job::KeepInFile(token, remembered) => computer
             .keep_token_in_file(&remembered.account, &token)

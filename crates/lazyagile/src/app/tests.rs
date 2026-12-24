@@ -148,6 +148,7 @@ async fn keeps_the_token_in_a_file_after_asking() {
         account: account(&server),
         board: None,
     };
+    app.state.windows.clear();
     app.start_task(Task::KeepInFile(Token::new("secret"), remembered));
     app.finish_saving().unwrap();
 
@@ -305,4 +306,56 @@ async fn says_after_quitting_that_saving_failed() {
 
     fs::remove_file(&folder.0).unwrap();
     assert!(result.is_err());
+}
+
+#[tokio::test]
+async fn says_after_quitting_that_the_token_was_not_kept() {
+    let (server, folder) = (MockServer::start_async().await, TestFolder::new());
+    let remembered = Remembered {
+        account: account(&server),
+        board: None,
+    };
+    let mut unasked = app(&folder, false);
+    until(&mut unasked, |state| !state.windows.is_empty()).await;
+    unasked.start_task(Task::Keep(Token::new("secret"), remembered));
+
+    let result = unasked.finish_saving();
+
+    assert!(result.unwrap_err().contains("asks for your token"));
+    assert_eq!(settings(&folder)["email"], json!("me@acme.test"));
+
+    let mut unanswered = app(&folder, false);
+    let question = Window::KeepInFile(Token::new("secret"));
+    unanswered.state.windows = vec![question];
+    assert!(unanswered.finish_saving().is_err());
+}
+
+#[tokio::test]
+async fn a_newer_token_replaces_the_one_in_the_file_without_asking() {
+    let (server, folder) = (MockServer::start_async().await, TestFolder::new());
+    let (account, computer) = (account(&server), folder.computer(false));
+    computer
+        .keep_token_in_file(&account, &Token::new("old"))
+        .unwrap();
+    let remembered = Remembered {
+        account: account.clone(),
+        board: None,
+    };
+
+    let answer = do_job(&computer, Job::Keep(Token::new("new"), remembered));
+
+    assert!(answer.is_none(), "{answer:?}");
+    assert_eq!(computer.load_token(&account), Some(Token::new("new")));
+}
+
+#[test]
+fn a_keychain_that_keeps_waiting_does_not_hold_up_quitting() {
+    let (unlock, unlocked) = mpsc::channel::<()>();
+    let app = App::new(sample::state(80, 24), move || {
+        unlocked.recv().ok();
+        Computer::with_folder_and_keychain(None, None)
+    });
+
+    assert_eq!(app.finish_saving(), Ok(()));
+    drop(unlock);
 }

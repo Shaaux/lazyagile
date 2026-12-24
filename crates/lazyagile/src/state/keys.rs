@@ -5,6 +5,7 @@ use super::{BoardList, Connection, State, Task, Window, on_board};
 use crate::board::OpenBoard;
 use crate::keys::{self, Action, Found, Place, Tab};
 use crate::screen;
+use crate::text_field::PastedText;
 
 pub fn press(state: &mut State, event: &KeyEvent) -> Vec<Task> {
     let Some(key) = keys::name(event) else {
@@ -39,13 +40,13 @@ pub fn press(state: &mut State, event: &KeyEvent) -> Vec<Task> {
     }
 }
 
-pub fn paste(state: &mut State, text: &str) {
+pub fn paste(state: &mut State, pasted: &PastedText) {
     if state.place() != Place::Text {
         state.message = Some("There is nothing to paste into here".into());
     } else if let Some(sign_in) = state.sign_in_window()
         && let Some(field) = sign_in.active_field()
     {
-        field.insert(text);
+        field.insert(&pasted.0);
     }
 }
 
@@ -87,8 +88,8 @@ fn do_action(state: &mut State, action: Action) -> Vec<Task> {
 }
 
 fn show_boards(state: &mut State) {
-    if state.connection == Connection::SignedOut {
-        state.ask_for_new_token();
+    if state.jira.is_none() {
+        state.change_sign_in();
         return;
     }
     state
@@ -168,7 +169,13 @@ fn open_selected_board(state: &mut State) {
         return;
     };
     let open = state.board.as_ref().map(|open| &open.board.id);
-    if open != Some(&id) {
+    let is_another = open != Some(&id);
+    let can_load = state.jira.is_some() && !matches!(state.connection, Connection::Lost { .. });
+    if is_another && !can_load {
+        state.message = Some("Another board can only open when Jira answers".into());
+        return;
+    }
+    if is_another {
         state.asking.start_over();
         state.board = None;
         state.next_board = Some(id);

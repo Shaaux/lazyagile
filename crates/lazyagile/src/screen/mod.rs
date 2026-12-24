@@ -35,9 +35,13 @@ pub fn draw(state: &State, frame: &mut Frame) {
     }
     let [top, middle, bottom] = top_middle_bottom(area);
     top::draw(state, top, buffer);
-    match &state.board {
-        Some(board) => board::draw(state, board, middle, buffer),
-        None => put(buffer, middle, 2, 1, text_without_board(state)),
+    if let Some(board) = &state.board {
+        board::draw(state, board, middle, buffer);
+    } else {
+        put(buffer, middle, 2, 1, text_without_board(state));
+        if state.jira.is_none() && state.windows.is_empty() {
+            put(buffer, middle, 2, 2, quiet("S signs in again"));
+        }
     }
     for window in &state.windows {
         match window {
