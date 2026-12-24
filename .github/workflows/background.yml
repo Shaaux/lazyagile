@@ -1,0 +1,57 @@
+name: Background checks
+
+# No merge waits for these. A release needs the macOS tests, see docs/releasing.md.
+
+on:
+  push:
+    branches: [main]
+    # The same text files that tools/changes.sh leaves out.
+    paths-ignore: ["docs/**", "tools/*.py", "tools/*.txt", LICENSE, .gitignore, .github/dependabot.yml, "*.md"]
+  schedule:
+    - cron: "23 2 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.sha }}
+
+jobs:
+  # After a merge, because GitHub has too few Macs to wait for one.
+  macos:
+    name: Rust on macOS
+    if: github.event_name == 'push'
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install # the version in rust-toolchain.toml
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+
+  # Every night, because vulnerabilities are often found after we publish.
+  last-release:
+    name: Dependencies of the last release
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - name: Find the last release
+        id: last
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --limit 1 --json tagName --jq '.[].tagName')
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Last release: ${tag:-none yet}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.last.outputs.tag != ''
+        with:
+          ref: ${{ steps.last.outputs.tag }}
+          persist-credentials: false
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        if: steps.last.outputs.tag != ''
+        with:
+          command: check advisories
