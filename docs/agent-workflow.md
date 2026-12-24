@@ -9,6 +9,8 @@ tags: [process, agents]
 
 How agents design and build Lazyagile. The code should be maintainable, secure and up to industry standard. The skills are part of stage 2 of the [[development-plan]].
 
+[CLAUDE.md](../CLAUDE.md) tells every agent which skill to open before each step. The rules themselves are only in the skills.
+
 Claude added anything marked *(suggested)*, and it is not decided.
 
 ## Steps for a feature
@@ -34,12 +36,13 @@ Commits and pull requests are in Shaaux's name. Shaaux reviews every change and 
 
 | Skill | What it does | Status |
 |---|---|---|
-| Diagramming | UML diagrams | To build, replaces Shaaux's earlier skill |
-| Design patterns | Finds the pattern that fits a problem, if any | To build |
-| Design check | Tests a design against SOLID, DRY and clean code | To build |
-| Dependencies | Applies the rules below | To build |
-| ADRs | Writes and maintains ADRs by the rules in [[ADR/xREADME\|the ADR README]] | To build |
-| Testing | Writes durable tests, keeps the testing procedure up to date | To build |
+| `uml` | Draws UML diagrams | Ready |
+| `design-feature` | Designs a story and tests the design against SOLID, DRY and clean code | Ready |
+| `add-dependency` | Applies the rules below | Ready |
+| `write-adr` | Writes ADRs by the rules in [[ADR/xREADME\|the ADR README]] | Ready |
+| `write-tests` | Builds an approved design, tests first, as clean code | Ready |
+| `review` | Has a fresh Claude check the finished code | Ready |
+| `release` | Takes a version out | Ready |
 | User stories | Writes stories and acceptance criteria in one format | *(suggested)* |
 | Jira check | Confirms a feature works with Jira before it is built | *(suggested)* |
 | Security check | Looks for vulnerabilities before a merge | *(suggested)* |
