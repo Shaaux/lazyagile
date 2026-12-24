@@ -1,0 +1,36 @@
+filters:
+  and:
+    - file.inFolder("dependencies")
+    - file.hasTag("dependency")
+properties:
+  note.name:
+    displayName: Name
+  note.kind:
+    displayName: Kind
+  note.does:
+    displayName: What it does
+  note.why:
+    displayName: Why we have it
+  note.license:
+    displayName: License
+  note.packages:
+    displayName: Packages
+  note.instead_of:
+    displayName: Instead of
+  note.approved:
+    displayName: Approved
+views:
+  - type: table
+    name: Dependencies
+    order:
+      - note.name
+      - note.kind
+      - note.does
+      - note.why
+      - note.license
+      - note.packages
+      - note.instead_of
+      - note.approved
+    sort:
+      - property: note.name
+        direction: ASC

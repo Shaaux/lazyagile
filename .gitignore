@@ -8,3 +8,8 @@ docs/.trash/
 !.env.example
 *.pem
 *.key
+
+# Builds
+/target/
+mutants.out*/
+__pycache__/

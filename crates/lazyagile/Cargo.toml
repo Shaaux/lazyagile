@@ -1,0 +1,11 @@
+[package]
+name = "lazyagile"
+description = "Manage your team's sprints, epics and stories from the terminal"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
