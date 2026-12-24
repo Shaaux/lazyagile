@@ -9,6 +9,10 @@ const BACKLOG: &str = "/rest/software/1.0/board/7/backlog";
 
 /// Everything about board 7 that is the same for every kind of board.
 async fn set_up(server: &MockServer, estimation: Value, jql: &str) {
+    set_up_with_filter(server, estimation, jql, Value::Null).await;
+}
+
+async fn set_up_with_filter(server: &MockServer, estimation: Value, jql: &str, sub_query: Value) {
     let configuration = json!({
         "id": 7,
         "name": "LA board",
@@ -19,7 +23,7 @@ async fn set_up(server: &MockServer, estimation: Value, jql: &str) {
             { "name": "Done", "statuses": [{ "id": "4" }] }
         ]},
         "estimation": estimation,
-        "subQuery": { "query": " status != Closed " }
+        "subQuery": sub_query
     });
     on_get(
         server,
@@ -139,7 +143,7 @@ async fn reads_a_board_with_sprints() {
         board.estimate,
         Estimate::Points(FieldId::new("customfield_36"))
     );
-    assert_eq!(board.filter.as_deref(), Some("status != Closed"));
+    assert_eq!(board.filter, None);
     assert_eq!(board.flag, Some(FieldId::new("customfield_21")));
     assert!(board.backlog && board.ranked);
     let sprints = board.sprints.unwrap();
@@ -244,4 +248,23 @@ async fn reads_my_rights() {
         order: false,
     };
     assert_eq!(rights, Ok(expected));
+}
+
+#[tokio::test]
+async fn reads_which_old_items_a_board_hides() {
+    for (query, expected) in [
+        (" status != Closed ", Some("status != Closed")),
+        (" ", None),
+    ] {
+        let server = MockServer::start_async().await;
+        let sub_query = json!({ "query": query });
+        set_up_with_filter(&server, Value::Null, "", sub_query).await;
+        for path in [FEATURES, SPRINTS, BACKLOG] {
+            refuse(&server, path, 400).await;
+        }
+
+        let board = jira(&server).board(&BoardId::new("7")).await.unwrap();
+
+        assert_eq!(board.filter.as_deref(), expected);
+    }
 }
