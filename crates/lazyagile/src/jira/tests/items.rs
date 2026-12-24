@@ -198,7 +198,7 @@ async fn reads_everything_on_a_card() {
     let asked = on_items(&server, &[full]).await;
     let mut board = Board {
         estimate: Estimate::Points(FieldId::new("customfield_36")),
-        flag: Some(FieldId::new("customfield_21")),
+        flag_field: Some(FieldId::new("customfield_21")),
         ..sample::board()
     };
     let jira = jira(&server);
@@ -256,7 +256,7 @@ async fn asks_for_the_fields_of_this_site() {
         .await;
     let board = Board {
         estimate: Estimate::Points(FieldId::new("customfield_36")),
-        flag: Some(FieldId::new("customfield_21")),
+        flag_field: Some(FieldId::new("customfield_21")),
         sprint_field: Some(FieldId::new("customfield_20")),
         ..sample::board()
     };
@@ -308,7 +308,7 @@ async fn an_item_can_have_empty_fields() {
     };
     on_items(&server, &[empty, level("2", 1), level("3", -1)]).await;
     let board = Board {
-        flag: Some(FieldId::new("customfield_21")),
+        flag_field: Some(FieldId::new("customfield_21")),
         sprint_field: Some(FieldId::new("customfield_20")),
         ..sample::board()
     };

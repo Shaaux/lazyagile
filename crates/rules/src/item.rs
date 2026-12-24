@@ -3,11 +3,9 @@ use jiff::civil::Date;
 
 use crate::{ItemId, KindId, PersonId, ProjectId, SprintId, StatusId, Text};
 
-/// A story, task, bug or subtask, with what a card on the board shows.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Item {
     pub id: ItemId,
-    /// What people call it, such as `LA-142`.
     pub number: Text,
     pub title: Text,
     pub kind: Kind,
@@ -15,12 +13,10 @@ pub struct Item {
     pub status: StatusId,
     pub person: Option<Person>,
     pub parent: Option<Parent>,
-    /// The running or planned sprint it is in.
     pub sprint: Option<SprintId>,
     pub subtasks: Vec<ItemId>,
     pub priority: Option<Priority>,
     pub due: Option<Date>,
-    /// Points or hours, whichever the board counts.
     pub estimate: Option<f64>,
     pub labels: Vec<Text>,
     pub blocked: bool,
@@ -34,7 +30,6 @@ impl Item {
     }
 }
 
-/// The type of an item. Every site can make its own.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Kind {
     pub id: KindId,
@@ -44,7 +39,6 @@ pub struct Kind {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Level {
-    /// An epic, or something a site put above it.
     Epic,
     Item,
     Subtask,
@@ -56,7 +50,6 @@ pub struct Person {
     pub name: Text,
 }
 
-/// The epic of an item, or the item of a subtask.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Parent {
     pub id: ItemId,

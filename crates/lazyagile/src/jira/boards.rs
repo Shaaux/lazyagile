@@ -203,12 +203,12 @@ impl Jira {
             name: Text::clean(&configuration.name),
             columns: columns(&configuration.column_config, &statuses?),
             estimate: estimate(configuration.estimation),
-            flag,
+            flag_field: flag,
             sprint_field,
             filter_jql: filter.filter(|filter: &String| !filter.is_empty()),
             sprints: sprints?,
             backlog: backlog?,
-            ranked: ranked?,
+            order_can_change: ranked?,
         })
     }
 

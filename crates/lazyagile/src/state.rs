@@ -140,12 +140,12 @@ fn act(state: &mut State, action: Action) -> Vec<Task> {
         Action::Up if state.place() == Place::Keys => scroll_keys(state, -1),
         Action::First if state.place() == Place::Keys => scroll_keys(state, isize::MIN),
         Action::Last if state.place() == Place::Keys => scroll_keys(state, isize::MAX),
-        Action::Down => on_board(state, |board| board.step(1)),
-        Action::Up => on_board(state, |board| board.step(-1)),
-        Action::Left => on_board(state, |board| board.step_aside(-1)),
-        Action::Right => on_board(state, |board| board.step_aside(1)),
-        Action::First => on_board(state, OpenBoard::go_to_first),
-        Action::Last => on_board(state, OpenBoard::go_to_last),
+        Action::Down => on_board(state, |board| board.move_cursor_down(1)),
+        Action::Up => on_board(state, |board| board.move_cursor_down(-1)),
+        Action::Left => on_board(state, |board| board.move_cursor_right(-1)),
+        Action::Right => on_board(state, |board| board.move_cursor_right(1)),
+        Action::First => on_board(state, OpenBoard::move_cursor_to_first),
+        Action::Last => on_board(state, OpenBoard::move_cursor_to_last),
         Action::FoldSubtasks => {
             on_board(state, |board| board.show_subtasks(!board.shows_subtasks()));
         }

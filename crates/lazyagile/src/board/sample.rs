@@ -1,5 +1,3 @@
-//! A small board for tests: To do, Doing (with two statuses) and Done.
-
 use std::time::Instant;
 
 use jiff::Timestamp;
@@ -62,7 +60,7 @@ pub fn board() -> Board {
             column("Done", vec![status("done", "Done", Group::Done)]),
         ],
         estimate: Estimate::Points(rules::FieldId::new("points")),
-        flag: None,
+        flag_field: None,
         sprint_field: Some(rules::FieldId::new("sprint")),
         filter_jql: None,
         sprints: Some(Sprints {
@@ -70,7 +68,7 @@ pub fn board() -> Board {
             planned: vec![sprint("15", "Sprint 15")],
         }),
         backlog: true,
-        ranked: true,
+        order_can_change: true,
     }
 }
 
@@ -116,16 +114,14 @@ pub fn subtask(id: &str, parent: &str, status: &str) -> Item {
     }
 }
 
-/// The board with these items loaded, in this order.
 pub fn open(items: Vec<Item>) -> OpenBoard {
     open_at(Instant::now(), items)
 }
 
-/// The same, loaded at this moment.
 pub fn open_at(now: Instant, items: Vec<Item>) -> OpenBoard {
     let mut open = OpenBoard::new(board(), me(), now);
     let order: Vec<_> = items.iter().map(|item| item.id.clone()).collect();
-    open.numbers_loaded(order.clone());
+    open.order_loaded(order.clone());
     open.items_loaded(&order, items);
     open
 }

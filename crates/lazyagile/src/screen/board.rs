@@ -63,12 +63,12 @@ fn head(board: &OpenBoard, now: &ZonedDateTime, area: Rect, buffer: &mut Buffer)
     put(buffer, area, 2, 1, line);
     let text = match board.loading() {
         Loading::Done => String::new(),
-        Loading::Numbers => "Loading the board".into(),
+        Loading::Order => "Loading the board".into(),
         Loading::Items(1) => "Loading the board, 1 item to go".into(),
         Loading::Items(many) => format!("Loading the board, {many} items to go"),
     };
     put(buffer, area, 2, 2, quiet(text));
-    let blocked = board.blocked();
+    let blocked = board.count_blocked();
     if blocked > 0 {
         let text = format!("{} {blocked} blocked", icon::BLOCKED);
         let text = Span::styled(text, Role::Blocked.style());
@@ -213,7 +213,7 @@ impl ColumnPicture<'_> {
     }
 
     fn total(&self, short: bool) -> String {
-        let total = self.board.total(self.index);
+        let total = self.board.column_total(self.index);
         let items = total.items;
         match (total.estimate, &self.board.board.estimate) {
             _ if short => items.to_string(),

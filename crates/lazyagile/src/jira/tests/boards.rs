@@ -146,9 +146,9 @@ async fn reads_a_board_with_sprints() {
         Estimate::Points(FieldId::new("customfield_36"))
     );
     assert_eq!(board.filter_jql, None);
-    assert_eq!(board.flag, Some(FieldId::new("customfield_21")));
+    assert_eq!(board.flag_field, Some(FieldId::new("customfield_21")));
     assert_eq!(board.sprint_field, Some(FieldId::new("customfield_20")));
-    assert!(board.backlog && board.ranked);
+    assert!(board.backlog && board.order_can_change);
     let sprints = board.sprints.unwrap();
     let running = sprints.running.first().unwrap();
     assert_eq!((running.id.as_str(), running.goal.as_str()), ("14", "Ship"));
@@ -170,7 +170,7 @@ async fn reads_a_board_without_sprints_or_backlog() {
 
     assert_eq!(board.estimate, Estimate::Hours);
     assert_eq!(board.sprints, None);
-    assert!(!board.backlog && !board.ranked);
+    assert!(!board.backlog && !board.order_can_change);
 }
 
 #[tokio::test]
@@ -205,7 +205,10 @@ async fn a_hidden_filter_does_not_stop_the_board() {
 
         let board = jira(&server).board(&BoardId::new("7")).await;
 
-        assert_eq!(board.map(|board| board.ranked).is_ok_and(|r| r), opens);
+        assert_eq!(
+            board.map(|board| board.order_can_change).is_ok_and(|r| r),
+            opens
+        );
     }
 }
 

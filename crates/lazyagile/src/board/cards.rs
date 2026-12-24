@@ -1,5 +1,3 @@
-//! Which cards are in which column.
-
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
@@ -10,24 +8,19 @@ use super::OpenBoard;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Card {
     pub item: ItemId,
-    /// The item of a subtask, if that is in the same column.
-    pub under: Option<ItemId>,
+    pub parent_card: Option<ItemId>,
 }
 
-/// What a column adds up to. Subtasks aren't counted.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Total {
     pub items: usize,
-    /// Points or hours. Empty if the board has no estimates.
     pub estimate: Option<f64>,
 }
 
 impl OpenBoard {
-    /// One list of cards per column, in order. A subtask follows its item if
-    /// both are in the same column. Otherwise it stands below the other cards.
     pub fn cards(&self) -> Vec<Vec<Card>> {
         let items = self.items_on_board();
-        let subtasks = if self.subtasks {
+        let subtasks = if self.subtasks_visible {
             self.subtasks_on_board(&items)
         } else {
             Vec::new()
@@ -45,7 +38,7 @@ impl OpenBoard {
             let beside = parent.filter(|parent| places.get(parent) == Some(&column));
             let card = Card {
                 item: subtask.id.clone(),
-                under: beside.cloned(),
+                parent_card: beside.cloned(),
             };
             match beside {
                 Some(parent) => below.entry(parent).or_default().push(card),
@@ -61,7 +54,7 @@ impl OpenBoard {
             let column = self.column_of(item);
             let card = Card {
                 item: item.id.clone(),
-                under: None,
+                parent_card: None,
             };
             add(column, card);
             for card in below.remove(&item.id).unwrap_or_default() {
@@ -74,7 +67,7 @@ impl OpenBoard {
         columns
     }
 
-    pub fn total(&self, column: usize) -> Total {
+    pub fn column_total(&self, column: usize) -> Total {
         let items = self.items_on_board();
         let here = items
             .iter()
@@ -86,9 +79,7 @@ impl OpenBoard {
         }
     }
 
-    /// How many cards are blocked and not done. Hiding the subtasks doesn't
-    /// change that.
-    pub fn blocked(&self) -> usize {
+    pub fn count_blocked(&self) -> usize {
         let items = self.items_on_board();
         let subtasks = self.subtasks_on_board(&items);
         let stuck = |item: &&Cow<'_, Item>| {
@@ -97,12 +88,11 @@ impl OpenBoard {
         items.iter().chain(&subtasks).filter(stuck).count()
     }
 
-    /// How many subtasks of an item are done, and how many it has.
-    pub fn subtasks_done(&self, item: &Item) -> (usize, usize) {
+    pub fn count_done_subtasks(&self, item: &Item) -> (usize, usize) {
         let done = item
             .subtasks
             .iter()
-            .filter_map(|id| self.item(id))
+            .filter_map(|id| self.shown_item(id))
             .filter(|subtask| self.is_done(subtask))
             .count();
         (done, item.subtasks.len())
@@ -117,13 +107,11 @@ impl OpenBoard {
     fn items_on_board(&self) -> Vec<Cow<'_, Item>> {
         self.shown_order()
             .iter()
-            .filter_map(|id| self.item(id))
+            .filter_map(|id| self.shown_item(id))
             .filter(|item| !item.is_subtask())
             .collect()
     }
 
-    /// First those an item lists, in its own order. Then those whose item
-    /// isn't on the board.
     fn subtasks_on_board(&self, items: &[Cow<'_, Item>]) -> Vec<Cow<'_, Item>> {
         let order = self.shown_order();
         let mut seen = HashSet::new();
@@ -131,7 +119,7 @@ impl OpenBoard {
         listed
             .chain(&order)
             .filter(|id| seen.insert(*id))
-            .filter_map(|id| self.item(id))
+            .filter_map(|id| self.shown_item(id))
             .filter(|item| item.is_subtask())
             .collect()
     }
@@ -146,10 +134,9 @@ mod tests {
     use super::super::sample::{item, open, subtask};
     use super::*;
 
-    /// The numbers in each column. A subtask below its own item has a `+`.
     fn columns(open: &OpenBoard) -> Vec<String> {
         let name = |card: &Card| {
-            let mark = if card.under.is_some() { "+" } else { "" };
+            let mark = if card.parent_card.is_some() { "+" } else { "" };
             format!("{mark}{}", card.item.as_str())
         };
         open.cards()
@@ -229,10 +216,10 @@ mod tests {
             items: 3,
             estimate: Some(3.5),
         };
-        assert_eq!(open.total(1), total);
+        assert_eq!(open.column_total(1), total);
 
         open.board.estimate = Estimate::None;
-        assert_eq!(open.total(1).estimate, None);
+        assert_eq!(open.column_total(1).estimate, None);
     }
 
     #[test]
@@ -248,11 +235,11 @@ mod tests {
             blocked(item("4", "done")),
             blocked(item("5", "hidden")),
         ]);
-        assert_eq!(open.blocked(), 2);
+        assert_eq!(open.count_blocked(), 2);
 
         open.show_subtasks(false);
 
-        assert_eq!(open.blocked(), 2);
+        assert_eq!(open.count_blocked(), 2);
     }
 
     #[test]
@@ -265,6 +252,6 @@ mod tests {
         ]);
         let item = open.shown(&ItemId::new("1")).unwrap();
 
-        assert_eq!(open.subtasks_done(&item), (2, 4));
+        assert_eq!(open.count_done_subtasks(&item), (2, 4));
     }
 }

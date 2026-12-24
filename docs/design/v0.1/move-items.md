@@ -29,7 +29,7 @@ tags: [design, design-note]
 - **`J K`** change the place in the column. Jira has one order for the whole board, so the app places the item directly before or after its new neighbor. Subtasks follow their item, and a message says so.
 - **`m`** opens a menu with every status, the planned sprints and the backlog. It opens immediately, and Jira's answer then marks what isn't allowed. A subtask only gets statuses, because it stays in its item's sprint.
 - **Required fields**: the app asks for those that have no value yet. Jira sometimes only names a field when it refuses, and that field may not belong to the move. The app then reads which fields the item has, saves the answer on the item and tries the move again. If Jira names no field, or one we can't ask for, its message shows and says to fill it in in Jira.
-- **Queue**: changes to one item are sent one after another, and so are all changes of place on the board, because each one depends on the order before it. If one is refused, the later ones for that item are taken back too.
+- **Queue**: changes to one item are sent one after another, and so are all changes of place on the board, because each one depends on the order before it. If one is refused, the later ones for that item are taken back too. Assigning the item to me stays, because it belongs to a move that Jira already has.
 - **Assigning**: when an item goes from Jira's group To do to In progress and nobody has it, the app adds a second change that makes it mine, also if the answer to the move got lost and a check shows that it arrived. Before sending that, it reads the item again, in case someone else took it.
 - **Lost answers**: a change keeps the value from before, such as the old status or sprint, as it was when the change was sent. The next check then shows whether the change arrived. If everything is still as before, the app sends it again, which does no harm: it reads the item first. If something else happened, for example because the item is gone, the change is taken back.
 - **Several saved changes** of the same kind to one item: once a check shows the last one, the earlier ones have arrived too. The same goes for all changes of place.
@@ -45,7 +45,7 @@ enum Change {
 enum Target { Column(usize), Status(StatusId), Sprint(SprintId), Backlog }
 enum Side { Before, After }
 enum Progress { Waiting, Sending, Asking(Text, Vec<Field>), Saved { at: Instant }, Unclear { since: Instant } }
-enum Before { Status(StatusId), Place { after: Option<ItemId> }, Person(Option<Person>), Sprint(Option<SprintId>), OnBoard }
+enum Before { Status(StatusId), Order(Vec<ItemId>), Person(Option<Person>), Sprint(Option<SprintId>), Unknown }
 
 impl Jira {
     async fn moves(&self, item: &ItemId) -> Result<Moves, JiraError>;
@@ -54,7 +54,7 @@ impl Jira {
 }
 struct Move { id: MoveId, to: StatusId, fields: Vec<Field> }
 struct Moves { status: StatusId, moves: Vec<Move> }              // where the item is now, and where it can go
-struct Field { id: FieldId, name: Text, kind: FieldKind, on_move: bool }     // otherwise saved on the item first
+struct Field { id: FieldId, name: Text, kind: FieldKind, sent_with_move: bool }     // otherwise saved on the item first
 struct Answer { field: Field, value: Value }
 enum FieldKind { Line, Paragraph, Number, Date, OneOf(Vec<Choice>), SeveralOf(Vec<Choice>), Person, Unsupported }
 enum ChangeError { NeedsFields(Text, Vec<Field>), Jira(JiraError) }          // NoConnection and Unexpected make it unclear
@@ -62,7 +62,7 @@ enum ChangeError { NeedsFields(Text, Vec<Field>), Jira(JiraError) }          // 
 // crate rules
 struct Workflow { moves: Vec<(Option<StatusId>, StatusId)> }     // None: from every status
 /// The status that has to come first, on the shortest way. `None` if there is no way.
-fn first_stop(workflow: &Workflow, from: StatusId, to: StatusId) -> Option<StatusId>;
+fn first_status_on_the_way(workflow: &Workflow, from: StatusId, to: StatusId) -> Option<StatusId>;
 ```
 
 - A menu key is the first free letter of the status name. Never given out are `j k q`, `n` and the digits for sprints, `b` for the backlog and `a` for the other running sprint in v0.3. A status without a free letter is reached with `j k` and enter.
@@ -85,7 +85,7 @@ Ask Jira first and move the card after its answer. Then every move waits for the
 | Saved to Jira | Each kind of change sends the right request | integration |
 | Refused | Card goes back, reason shows, a colleague's change stays | integration |
 | Menu marks what isn't allowed | With and without the right to see the workflow | unit, integration |
-| `first_stop` | Direct, two steps, no way, a circle | unit |
+| `first_status_on_the_way` | Direct, two steps, no way, a circle | unit |
 | Several statuses in a column | First allowed one, none allowed | unit |
 | Required fields | Known in advance. Named only when refusing, on the move and on the item. Not named. Left. Unsupported | integration |
 | Assigned to me | Nobody has it, someone took it just before, assigning refused, connection lost in between | integration |

@@ -348,7 +348,7 @@ fn fields(board: &Board) -> Vec<&str> {
     if let Estimate::Points(field) = &board.estimate {
         fields.push(field.as_str());
     }
-    let own = [&board.flag, &board.sprint_field];
+    let own = [&board.flag_field, &board.sprint_field];
     fields.extend(own.into_iter().flatten().map(FieldId::as_str));
     fields
 }
@@ -367,7 +367,7 @@ fn to_item(raw: RawItem, board: &Board) -> Item {
     };
     // The flag is a list of boxes, and Jira has only one: "Impediment".
     let blocked = board
-        .flag
+        .flag_field
         .as_ref()
         .and_then(|flag| fields.other.get(flag.as_str())?.as_array())
         .is_some_and(|boxes| !boxes.is_empty());

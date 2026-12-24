@@ -1,5 +1,7 @@
 use reqwest::StatusCode;
-use rules::{FieldId, ItemId, Kind, KindId, Level, ProjectId, StatusId, Text, first_stop};
+use rules::{
+    FieldId, ItemId, Kind, KindId, Level, ProjectId, StatusId, Text, first_status_on_the_way,
+};
 
 use super::*;
 use crate::board::sample;
@@ -61,7 +63,7 @@ fn field(id: &str, name: &str, kind: FieldKind, on_move: bool) -> Field {
         id: FieldId::new(id),
         name: Text::clean(name),
         kind,
-        on_move,
+        sent_with_move: on_move,
     }
 }
 
@@ -499,7 +501,7 @@ async fn reads_the_workflow() {
             (Some(status("doing")), status("done")),
         ]
     );
-    let first = first_stop(&workflow, &status("open"), &status("done"));
+    let first = first_status_on_the_way(&workflow, &status("open"), &status("done"));
     assert_eq!(first, Some(status("doing")));
 }
 
