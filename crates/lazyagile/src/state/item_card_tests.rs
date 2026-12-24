@@ -221,8 +221,10 @@ fn j_and_k_scroll_past_the_subtasks_and_return_to_them() {
         (selected(&state), card(&state).top),
         (Some("9"), last_top - 1)
     );
-    while selected(&state) == Some("9") {
-        type_keys(&mut state, "k");
+    for _ in 0..last_top {
+        if selected(&state) == Some("9") {
+            type_keys(&mut state, "k");
+        }
     }
     let row_of_third = layout(&state).selected_row.unwrap() + 1;
     assert_eq!(selected(&state), Some("3"));
@@ -362,6 +364,15 @@ fn the_bottom_line_goes_by_the_rights_for_the_item_on_the_card() {
     type_keys(&mut state, "j");
     press(&mut state, KeyCode::Enter);
     assert!(!may_move(&state));
+
+    let only_order = Rights {
+        move_items: false,
+        assign: false,
+        order: true,
+    };
+    let open = state.board.as_mut().unwrap();
+    open.rights.insert(ProjectId::new("OPS"), only_order);
+    assert!(may_move(&state));
 }
 
 #[test]

@@ -390,6 +390,20 @@ mod tests {
     }
 
     #[test]
+    fn what_follows_a_panel_has_no_bar() {
+        let panel = list("panel", &json!([paragraph("a")]));
+
+        assert_eq!(shown(&json!([panel, paragraph("b")])), ["│ a", "", "b"]);
+    }
+
+    #[test]
+    fn an_empty_list_item_shows_nothing() {
+        let items = json!([list_item(&json!([])), list_item(&json!([paragraph("a")]))]);
+
+        assert_eq!(shown(&json!([list("bulletList", &items)])), ["• a"]);
+    }
+
+    #[test]
     fn a_caption_stays_on_one_line() {
         let caption = json!({ "type": "caption", "content": [
             { "type": "text", "text": "see " },

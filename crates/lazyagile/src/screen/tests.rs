@@ -264,6 +264,35 @@ fn a_card_shows_what_the_board_knows_while_the_rest_loads() {
 }
 
 #[test]
+fn a_long_subtask_keeps_its_status_in_view() {
+    let long = titled(subtask("160", "150", "doing"), &"x".repeat(200));
+    let parent = Item {
+        subtasks: vec![long.id.clone()],
+        ..item("150", "open")
+    };
+    let (mut state, card) = state_with_card(parent.clone(), 24);
+    state.board = Some(open(vec![parent, long]));
+    let (_, state) = screen_with(state, card);
+
+    assert!(screen(&state).contains("x…  In progress  │"));
+}
+
+#[test]
+fn only_several_comments_have_a_newest_one() {
+    let heading = |comments| {
+        let item = item("150", "open");
+        let (state, mut card) = state_with_card(item.clone(), 45);
+        let mut details = everything_about(item);
+        details.item.comments = comments;
+        card.details = Some(details);
+        screen_with(state, card).0
+    };
+
+    assert!(heading(1).contains("│  Comment  Mira, 23 Dec"));
+    assert!(heading(2).contains("│  Newest of 2 comments  Mira, 23 Dec"));
+}
+
+#[test]
 fn a_card_also_shows_the_usual_priority() {
     let usual = Item {
         priority: Some(Priority {

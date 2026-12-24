@@ -189,10 +189,8 @@ fn facts(
         let day = Span::styled(day_name(due, today), role.style());
         facts.push(("Due", day));
     }
-    let estimate = card::estimate(open, item);
-    if estimate.width() > 0 {
-        facts.push(("Estimate", estimate.to_string().into()));
-    }
+    let estimate = card::estimate(open, item).to_string();
+    facts.push(("Estimate", estimate.into()));
     let spent = details.and_then(|details| details.spent);
     facts.extend(spent.map(|spent| ("Time spent", hours_and_minutes(spent).into())));
     if let Some(parent) = &item.parent {
