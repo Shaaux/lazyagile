@@ -463,6 +463,48 @@ async fn a_card_opens_while_jira_is_slow() {
     assert_eq!(other[0].1, reason);
 }
 
+fn says(state: &State, text: &str) -> bool {
+    let message = state.message.as_deref();
+    message.is_some_and(|message| message.contains(text))
+}
+
+#[tokio::test]
+async fn a_refused_card_goes_back_and_jira_says_why() {
+    let folder = TestFolder::new();
+    let (server, mut app) = open_board_with_two_columns(&folder).await;
+    server
+        .mock_async(|when, then| {
+            when.method(POST).path("/rest/api/3/issue/1/transitions");
+            then.status(400)
+                .json_body(json!({ "errorMessages": ["Ask Mira first."], "errors": {} }));
+        })
+        .await;
+
+    press(&app, 'L');
+    until(&mut app, |state| state.count_unsaved() == 1).await;
+    until(&mut app, |state| says(state, "Ask Mira first.")).await;
+
+    let item = app.state.board.as_ref().unwrap().shown(&ItemId::new("1"));
+    assert_eq!(item.unwrap().status, StatusId::new("1"));
+    assert_eq!(app.state.count_unsaved(), 0);
+}
+
+#[tokio::test]
+async fn a_card_closes_when_jira_does_not_have_the_item_any_more() {
+    let folder = TestFolder::new();
+    let server = jira().await;
+    let mut app = app(&folder, true);
+    sign_in(&mut app, &server).await;
+    until(&mut app, is_loaded).await;
+
+    let enter = KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE);
+    app.sender.send(Message::Key(enter)).unwrap();
+    until(&mut app, |state| !state.windows.is_empty()).await;
+    until(&mut app, |state| says(state, "is gone from Jira")).await;
+
+    assert_eq!(app.state.windows, []);
+}
+
 #[tokio::test]
 async fn the_menu_shows_what_jira_and_its_workflow_allow() {
     let folder = TestFolder::new();
