@@ -264,6 +264,20 @@ fn a_card_shows_what_the_board_knows_while_the_rest_loads() {
 }
 
 #[test]
+fn a_card_also_shows_the_usual_priority() {
+    let usual = Item {
+        priority: Some(Priority {
+            name: Text::clean("Medium"),
+        }),
+        ..item("150", "open")
+    };
+    let (state, card) = state_with_card(usual, 24);
+    let (_, state) = screen_with(state, card);
+
+    assert!(screen(&state).contains("Priority     Medium"));
+}
+
+#[test]
 fn a_late_card_is_red_until_it_is_done() {
     for (status, color) in [("doing", Color::Red), ("done", Color::DarkGray)] {
         let late = Item {

@@ -394,13 +394,26 @@ fn asks_again_after_the_connection_was_lost() {
 }
 
 #[test]
+fn j_scrolls_when_the_subtasks_are_above_the_window() {
+    let mut state = with_subtasks();
+    press(&mut state, KeyCode::Enter);
+    let first = state.item_on(card(&state));
+    load(&mut state, details(first, 100));
+
+    type_keys(&mut state, "Gkkj");
+
+    assert_eq!(card(&state).top, layout(&state).last_top - 1);
+    assert_eq!(selected(&state), None);
+}
+
+#[test]
 fn an_item_that_left_the_board_stays_readable_and_cannot_move() {
-    let mut state = signed_in(vec![item("1", "open")]);
+    let mut state = with_subtasks();
     press(&mut state, KeyCode::Enter);
     let renamed = Item {
         title: Text::clean("New title"),
         updated: Timestamp::from_second(60).unwrap(),
-        ..item("1", "open")
+        ..state.item_on(card(&state))
     };
     let open = state.board.as_mut().unwrap();
     open.items_loaded(&[], vec![renamed.clone()]);
@@ -420,4 +433,8 @@ fn an_item_that_left_the_board_stays_readable_and_cannot_move() {
 
     assert_eq!(state.item_on(card(&state)), renamed);
     assert!(message(&state).contains("isn't on the board any more"));
+    wait(&mut state, 1);
+    type_keys(&mut state, "j");
+    press(&mut state, KeyCode::Enter);
+    assert_eq!(card(&state).item, subtask("2", "1", "open"));
 }

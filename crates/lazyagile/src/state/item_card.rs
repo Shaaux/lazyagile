@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use jiff::Timestamp;
 use rules::{Item, ItemId};
 
@@ -9,6 +11,7 @@ use crate::screen;
 pub struct ItemCard {
     pub item: Item,
     pub details: Option<Details>,
+    pub subtasks: HashMap<ItemId, Item>,
     pub selected_subtask: Option<ItemId>,
     pub top: usize,
     version_read: Option<Timestamp>,
@@ -19,10 +22,16 @@ impl ItemCard {
         Self {
             item,
             details: None,
+            subtasks: HashMap::new(),
             selected_subtask: None,
             top: 0,
             version_read: None,
         }
+    }
+
+    pub fn position_of_selected(&self, subtasks: &[ItemId]) -> Option<usize> {
+        let selected = self.selected_subtask.as_ref()?;
+        subtasks.iter().position(|id| id == selected)
     }
 
     pub fn scroll(&mut self, lines: isize) {
@@ -45,6 +54,12 @@ impl State {
         shown.unwrap_or_else(|| card.item.clone())
     }
 
+    pub fn subtask_on(&self, card: &ItemCard, id: &ItemId) -> Option<Item> {
+        let open = self.board.as_ref();
+        let shown = open.and_then(|open| open.shown(id));
+        shown.or_else(|| card.subtasks.get(id).cloned())
+    }
+
     pub fn needs_details(&self, card: &ItemCard) -> bool {
         card.version_read
             .is_none_or(|read| read < self.version_from_jira(&card.item))
@@ -59,11 +74,14 @@ impl State {
 
 pub fn open_item_under_cursor(state: &mut State) {
     match state.item_in_front() {
-        Some(item) => state
-            .windows
-            .push(Window::Card(Box::new(ItemCard::new(item)))),
+        Some(item) => open_card(state, item),
         None => state.message = Some("There is no card here".into()),
     }
+}
+
+fn open_card(state: &mut State, item: Item) {
+    let card = Box::new(ItemCard::new(item));
+    state.windows.push(Window::Card(card));
 }
 
 pub fn open_selected_subtask(state: &mut State) {
@@ -71,13 +89,8 @@ pub fn open_selected_subtask(state: &mut State) {
         return;
     };
     let subtask = card.selected_subtask.as_ref();
-    let open = state.board.as_ref();
-    let problem = match subtask.map(|id| open.and_then(|open| open.shown(id))) {
-        Some(Some(item)) => {
-            let card = ItemCard::new(item);
-            state.windows.push(Window::Card(Box::new(card)));
-            return;
-        }
+    let problem = match subtask.map(|id| state.subtask_on(card, id)) {
+        Some(Some(item)) => return open_card(state, item),
         Some(None) => "This subtask is still loading",
         None => "Select a subtask first, with j",
     };
@@ -88,15 +101,13 @@ pub fn select_next_subtask_or_scroll(state: &mut State, rows: isize) {
     let Some(Window::Card(card)) = state.windows.last() else {
         return;
     };
-    let selected_row = screen::layout_of_card(state, card).selected_row;
-    let is_above_the_window = selected_row.is_some_and(|row| row < card.top);
     let subtasks = state.item_on(card).subtasks;
-    let selected = card.selected_subtask.as_ref();
-    let selected = selected.and_then(|id| subtasks.iter().position(|other| other == id));
+    let selected = card.position_of_selected(&subtasks);
+    let row = screen::layout_of_card(state, card).first_subtask + selected.unwrap_or(0);
     let next = match selected {
+        _ if row < card.top => None,
         None if rows > 0 => Some(0),
         None => None,
-        Some(_) if is_above_the_window => None,
         Some(selected) => selected.checked_add_signed(rows),
     };
     let next = next.and_then(|index| subtasks.get(index)).cloned();
@@ -128,8 +139,12 @@ pub fn refresh_cards(state: &mut State) {
         };
         let item = state.item_on(card);
         let last_top = screen::layout_of_card(state, card).last_top;
+        let subtasks = item.subtasks.iter();
+        let subtasks = subtasks.filter_map(|id| Some((id.clone(), state.subtask_on(card, id)?)));
+        let subtasks = subtasks.collect();
         if let Some(Window::Card(card)) = state.windows.get_mut(index) {
             card.item = item;
+            card.subtasks = subtasks;
             card.top = card.top.min(last_top);
         }
     }

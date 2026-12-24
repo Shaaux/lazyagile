@@ -25,7 +25,7 @@ pub fn draw(state: &State, area: Rect, buffer: &mut Buffer) {
         " NORMAL "
     };
     let mut line = Line::from(vec![Span::styled(mode, Role::Focus.label()), "  ".into()]);
-    if let Some(number) = under_cursor(state) {
+    if let Some(number) = number_in_front(state) {
         line.push_span(bold(number));
     }
     if let Some(first) = &state.first_of_two_keys {
@@ -86,9 +86,8 @@ fn what_we_wait_for(state: &State) -> Option<String> {
     })
 }
 
-fn under_cursor(state: &State) -> Option<String> {
-    let board = state.board.as_ref()?;
-    let item = board.shown(board.cursor().item.as_ref()?)?;
+fn number_in_front(state: &State) -> Option<String> {
+    let item = state.item_in_front()?;
     Some(item.number.as_str().to_owned())
 }
 

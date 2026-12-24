@@ -49,7 +49,7 @@ Buffer {
         "╰╰────────────────────────────────────────────────────────────────────────────╯╯",
         "  j/k subtask   enter open   m move   q back   ? all keys                       ",
         "                                                                                ",
-        " NORMAL   LA-147                                                 ● Jira, 4s ago ",
+        " NORMAL   LA-142                                                 ● Jira, 4s ago ",
     ],
     styles: [
         x: 0, y: 0, fg: Magenta, bg: Reset, underline: Reset, modifier: NONE,

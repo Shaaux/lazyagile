@@ -112,14 +112,16 @@ impl Jira {
     pub async fn details(&self, id: &ItemId, board: &Board) -> Result<Details, JiraError> {
         let path = format!("/rest/api/3/issue/{}", id.as_str());
         let comments = format!("{path}/comment");
-        let (raw, comments) = tokio::join!(
-            self.get::<RawDetails>(
+        let raw: RawDetails = self
+            .get(
                 &path,
-                &[("fields", "*all,-comment"), ("expand", "editmeta")]
-            ),
-            self.get::<CommentPage>(&comments, &[("orderBy", "-created"), ("maxResults", "1")]),
-        );
-        let (raw, comments) = (raw?, comments?);
+                &[("fields", "*all,-comment"), ("expand", "editmeta")],
+            )
+            .await?;
+        // Later than the item, so that a comment in between gives the item a newer time.
+        let comments: CommentPage = self
+            .get(&comments, &[("orderBy", "-created"), ("maxResults", "1")])
+            .await?;
         let fields = raw.item.other_fields();
         let description = read_document(&fields["description"]);
         let links = fields["issuelinks"]
@@ -184,7 +186,7 @@ fn other_fields(
         FIELDS_NOT_LISTED.contains(&id) || of_board.any(|field| field == id)
     };
     let mut other = Vec::new();
-    if let Some(reason) = written(&fields["resolution"]) {
+    if let Some(reason) = text_of(&fields["resolution"]) {
         other.push((
             Text::clean("Closed as"),
             FieldValue::Text(Text::clean(&reason)),
@@ -203,7 +205,7 @@ fn other_fields(
 }
 
 fn field_value(value: &Value, kind: &str) -> Option<FieldValue> {
-    let text = written(value)?;
+    let text = text_of(value)?;
     let known = match kind {
         "date" => text.parse().ok().map(FieldValue::Day),
         "datetime" => read_time(&text).ok().map(FieldValue::Moment),
@@ -212,13 +214,13 @@ fn field_value(value: &Value, kind: &str) -> Option<FieldValue> {
     known.or_else(|| Some(FieldValue::Text(Text::clean(&text))))
 }
 
-fn written(value: &Value) -> Option<String> {
+fn text_of(value: &Value) -> Option<String> {
     let text = match value {
         Value::Null | Value::Bool(_) => return None,
         Value::Number(number) => number.to_string(),
         Value::String(text) => text.clone(),
         Value::Array(values) => {
-            let values: Vec<_> = values.iter().filter_map(written).collect();
+            let values: Vec<_> = values.iter().filter_map(text_of).collect();
             values.join(", ")
         }
         Value::Object(object) if object.contains_key("content") => plain_text(value),

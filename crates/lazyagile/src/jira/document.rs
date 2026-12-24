@@ -87,6 +87,7 @@ impl Reader {
             }
             _ if is_inline(node) => self.push_inline(std::slice::from_ref(node)),
             _ if children(node).is_empty() => self.push(vec![Piece::new(NOT_SHOWN, Look::Quiet)]),
+            _ if children(node).iter().all(is_inline) => self.push_inline(children(node)),
             _ => self.read_blocks(children(node)),
         }
     }
@@ -386,6 +387,18 @@ mod tests {
         ] {
             assert_eq!(shown(&json!([node])), expected, "{node}");
         }
+    }
+
+    #[test]
+    fn a_caption_stays_on_one_line() {
+        let caption = json!({ "type": "caption", "content": [
+            { "type": "text", "text": "see " },
+            { "type": "text", "text": "this", "marks": [{ "type": "strong" }] }
+        ]});
+        let picture = json!({ "type": "media", "attrs": {} });
+        let node = list("mediaSingle", &json!([picture, caption]));
+
+        assert_eq!(shown(&json!([node])), ["[picture or file]", "see this"]);
     }
 
     #[test]

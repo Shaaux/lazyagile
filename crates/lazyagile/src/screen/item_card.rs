@@ -1,4 +1,5 @@
-use jiff::tz::TimeZone;
+use jiff::Timestamp;
+use jiff::civil::DateTime;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
@@ -18,6 +19,7 @@ const FRAME_AND_MARGINS: u16 = 8;
 
 #[derive(Debug)]
 pub struct CardLayout {
+    pub first_subtask: usize,
     pub selected_row: Option<usize>,
     pub room: usize,
     pub last_top: usize,
@@ -26,6 +28,7 @@ pub struct CardLayout {
 #[derive(Debug)]
 struct Rows {
     lines: Vec<Line<'static>>,
+    first_subtask: usize,
     selected: Option<usize>,
 }
 
@@ -33,6 +36,7 @@ pub fn layout_of_card(state: &State, card: &ItemCard) -> CardLayout {
     let room = usize::from(middle_of_screen(state.size).height.saturating_sub(2));
     let rows = rows(state, card);
     CardLayout {
+        first_subtask: rows.first_subtask,
         selected_row: rows.selected,
         room,
         last_top: rows.lines.len().saturating_sub(room),
@@ -65,17 +69,16 @@ fn rows(state: &State, card: &ItemCard) -> Rows {
         lines.push(Line::default());
         lines.extend(facts(state, open, &item, card.details.as_ref(), cells));
     }
-    let mut selected = None;
+    let first_subtask = lines.len() + 2;
     if !item.subtasks.is_empty() {
         lines.extend([Line::default(), bold("Subtasks").into()]);
-        selected = position_of_selected(card, &item).map(|index| lines.len() + index);
         let subtasks = item.subtasks.iter();
         lines.extend(subtasks.map(|id| {
-            let subtask = state.board.as_ref().and_then(|open| {
-                let subtask = open.shown(id)?;
-                Some(subtask_line(open, &subtask, cells))
-            });
-            subtask.unwrap_or_else(|| quiet("…").into())
+            let subtask = state.board.as_ref().zip(state.subtask_on(card, id));
+            subtask.map_or_else(
+                || quiet("…").into(),
+                |(open, subtask)| subtask_line(open, &subtask, cells),
+            )
         }));
     }
     match &card.details {
@@ -85,12 +88,12 @@ fn rows(state: &State, card: &ItemCard) -> Rows {
             quiet(why_details_are_missing(state, card)).into(),
         ]),
     }
-    Rows { lines, selected }
-}
-
-fn position_of_selected(card: &ItemCard, item: &Item) -> Option<usize> {
-    let selected = card.selected_subtask.as_ref()?;
-    item.subtasks.iter().position(|id| id == selected)
+    let selected = card.position_of_selected(&item.subtasks);
+    Rows {
+        lines,
+        first_subtask,
+        selected: selected.map(|index| first_subtask + index),
+    }
 }
 
 fn why_details_are_missing(state: &State, card: &ItemCard) -> &'static str {
@@ -172,7 +175,11 @@ fn facts(
     let today = state.now.time.date();
     let person = card::who_has_it(open, item).to_owned();
     let mut facts: Vec<(&str, Span)> = vec![("Person", person.into())];
-    facts.extend(card::priority(item).map(|priority| ("Priority", priority)));
+    if let Some(priority) = &item.priority {
+        let name = priority.name.as_str();
+        let shown = card::priority(item).unwrap_or_else(|| name.to_owned().into());
+        facts.push(("Priority", shown));
+    }
     if let Some(due) = item.due {
         let role = if open.is_done(item) {
             Role::Quiet
@@ -226,7 +233,7 @@ fn lines_of_details(state: &State, details: &Details, cells: usize) -> Vec<Line<
     if !details.other.is_empty() {
         let other = details.other.iter();
         let other =
-            other.flat_map(|(name, value)| fact(name.as_str(), written(value, state), cells));
+            other.flat_map(|(name, value)| fact(name.as_str(), shown_value(value, state), cells));
         sections.push((bold("Other fields").into(), other.collect()));
     }
     if let Some(comment) = &details.newest_comment {
@@ -246,13 +253,13 @@ fn line_about(link: &Link) -> DocumentLine {
     }
 }
 
-fn written(value: &FieldValue, state: &State) -> String {
+fn shown_value(value: &FieldValue, state: &State) -> String {
     let today = state.now.time.date();
     match value {
         FieldValue::Text(text) => text.to_string(),
         FieldValue::Day(day) => day_name(*day, today),
         FieldValue::Moment(moment) => {
-            let moment = state.now.time.time_zone().to_datetime(*moment);
+            let moment = local_time(*moment, state);
             format!(
                 "{}, {}",
                 day_name(moment.date(), today),
@@ -262,9 +269,12 @@ fn written(value: &FieldValue, state: &State) -> String {
     }
 }
 
+fn local_time(moment: Timestamp, state: &State) -> DateTime {
+    state.now.time.time_zone().to_datetime(moment)
+}
+
 fn comment_heading(state: &State, comment: &Comment, count: u32) -> Line<'static> {
-    let zone: TimeZone = state.now.time.time_zone().clone();
-    let day = day_name(zone.to_datetime(comment.at).date(), state.now.time.date());
+    let day = day_name(local_time(comment.at, state).date(), state.now.time.date());
     let person = comment.person.as_ref();
     let person = person.map_or("someone", |person| person.name.as_str());
     let which = if count > 1 {
@@ -327,7 +337,7 @@ fn wrap_document_line(line: &DocumentLine, cells: usize) -> Vec<Line<'static>> {
 fn style_of(look: Look) -> Style {
     match look {
         Look::Plain => Style::new(),
-        Look::Bold => bold("").style,
+        Look::Bold => Role::Text.bold(),
         Look::Link => Role::InProgress.style(),
         Look::Quiet => Role::Quiet.style(),
     }
