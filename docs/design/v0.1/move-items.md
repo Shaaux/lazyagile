@@ -71,7 +71,7 @@ fn first_stop(workflow: &Workflow, from: StatusId, to: StatusId) -> Option<Statu
 - **Someone else moved the item first:** the app reads the item together with the allowed moves. If it is already where I wanted it, that counts as saved.
 - **The item moved but couldn't be assigned:** it stays moved, and a message says that nobody has it.
 - **The app stops after saving a field and before the move:** the field keeps its value, and moving again doesn't ask for it.
-- **Jira refuses a new place:** it answers with success and puts the refusal inside. The app reads it, puts the card back and shows the reason.
+- **Jira refuses a new place:** the app puts the card back and shows the reason. Jira can also answer with success and put the refusal inside, so the app reads that answer too.
 - **The board isn't sorted by rank in Jira:** `J K` say so and do nothing, because Jira wouldn't show the new order.
 - **I leave a question:** the card goes back. My answers are kept until I quit, and fill the question in if I move the item again.
 
@@ -99,4 +99,4 @@ Ask Jira first and move the card after its answer. Then every move waits for the
 ## Questions and assumptions
 1. **When does an item become mine?** The story says "In progress", but a Jira board can have several such columns. Recommended: whenever it leaves Jira's group To do for In progress, whatever the column is called.
 2. **Order after `H L`:** the prototype puts the card on top of the new column. In Jira, that would also change its rank, for everyone. Recommended: keep the rank.
-3. **Try on the test site:** when Jira refuses a move, whether its answer names the field by id. Without that, only the message shows.
+3. **Tried on the test site:** Jira names the missing field by id if the request asks for it (`preferFieldAssociatedErrors`). Atlassian may change which errors do that, so without a field only the message shows.

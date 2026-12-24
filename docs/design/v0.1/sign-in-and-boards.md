@@ -75,5 +75,5 @@ Ask everything at once and check it at the end. Jira answers a wrong address and
 | People and rights come from Jira | The `,` window | unit |
 
 ## Questions and assumptions
-1. **Try on the test site:** Jira tells whether a team-managed board uses sprints in its list of features.
+1. **Tried on the test site:** the board's list of features tells whether a team-managed board uses sprints. A company-managed board has no such list. There, Jira refuses the request for its sprints if it has none.
 2. **Tokens with limited scopes** need another address at Atlassian. v0.1 asks for an ordinary token and says so. *(suggested)*

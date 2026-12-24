@@ -28,9 +28,9 @@ tags: [design, design-note]
 
 ## Design
 - **Loading**: the app first asks for the bare numbers of everything on the board, and then for the items themselves. A backlog of thousands of items therefore costs one or two short requests. The backlog itself follows in v0.3, with its tab.
-- **Without sprints**, Jira's list includes the backlog and maybe epics. The app leaves both out, and also what the board's own filter for old items hides.
+- **Without sprints**, Jira's list includes the backlog, and on a team-managed board epics too. The app leaves both out, and also what the board's own filter for old items hides.
 - **Checking**: starts when the numbers are there, and reads them in the same way. They show what was added, deleted, moved away or put in another order. The changed items show the rest.
-- **Subtasks**: if Jira leaves them out of the numbers, the app asks for those that an item lists. A subtask only disappears when its item no longer lists it.
+- **Subtasks**: Jira leaves them out of the numbers of a sprint on a team-managed board. The app then asks for those that an item lists. A subtask only disappears when its item no longer lists it.
 - **Cursor**: remembers an item instead of a position. If that item disappears, the cursor goes to the item that took its place, or else to the last one.
 - **Connection**: a request without an answer means there is no connection. The app tries again after 10 seconds, then waits longer each time, up to a minute. Then it loads what is missing, or checks if everything was loaded.
 
@@ -78,5 +78,6 @@ Load the whole board again every 10 seconds. For a board of 1,000 items that is 
 | An old answer can't undo a new one | Answers in the wrong order | unit |
 
 ## Questions and assumptions
-1. **Try on the test site:** one answer can hold up to 5,000 bare numbers, and a changed rank shows in their order. The numbers may also include epics or items in a status without a column. The app leaves those out, as Jira's own board does.
+1. **Tried on the test site:** one answer holds up to 5,000 bare numbers, in the order of the board. A new rank shows after 0 to 2.3 seconds, and at once if the app asks Jira to bring its search up to date for that item.
 2. **With several running sprints**, v0.1 shows the one that started first. Switching comes in v0.3 (E02-8).
+3. **Not tried:** whether the numbers include items in a status without a column. If they do, the app leaves those out, as Jira's own board does.
