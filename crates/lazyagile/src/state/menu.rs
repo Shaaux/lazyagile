@@ -93,11 +93,8 @@ impl Menu {
         }
         let stop = workflow
             .and_then(|workflow| first_status_on_the_way(workflow, &self.item.status, status));
-        match stop {
-            // Jira has a condition here that I don't meet.
-            Some(stop) if stop != *status => CanMove::FirstTo(stop),
-            _ => CanMove::No,
-        }
+        stop.filter(|stop| stop != status)
+            .map_or(CanMove::No, CanMove::FirstTo)
     }
 }
 

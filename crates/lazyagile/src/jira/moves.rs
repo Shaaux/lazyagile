@@ -574,6 +574,7 @@ fn field_kind(raw: &RawField) -> FieldKind {
         ("string", _) => FieldKind::Line,
         ("number", _) => FieldKind::Number,
         ("date", _) => FieldKind::Date,
+        ("user", _) if raw.schema.system == "assignee" => FieldKind::Assignee,
         ("user", _) => FieldKind::Person,
         ("array", false) => FieldKind::SeveralOf(choices()),
         ("option" | "resolution" | "priority" | "version" | "component", false) => {
@@ -616,7 +617,7 @@ fn value(answer: &FieldAnswer) -> Json {
         (Value::Text(text), _) => json!(text),
         (Value::Number(number), _) => json!(number),
         (Value::Chosen(chosen), FieldKind::SeveralOf(_)) => json!(ids(chosen, "id")),
-        (Value::Chosen(chosen), FieldKind::Person) => {
+        (Value::Chosen(chosen), FieldKind::Person | FieldKind::Assignee) => {
             json!(ids(chosen, "accountId").first())
         }
         (Value::Chosen(chosen), _) => json!(ids(chosen, "id").first()),

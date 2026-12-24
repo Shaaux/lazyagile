@@ -21,6 +21,7 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Clear, Widget};
 
+use crate::keys::{Entry, KEYS, Place};
 use crate::state::{Connection, State, Window};
 use crate::text_field::TextField;
 use crate::theme::{self, Role};
@@ -53,7 +54,13 @@ pub fn draw(state: &State, frame: &mut Frame) {
     for window in &state.windows {
         match window {
             Window::Keys { top } => {
-                reading::draw("All keys", reading::lines_of_keys(), *top, middle, buffer);
+                reading::draw(
+                    "All keys",
+                    reading::lines_of_keys(state),
+                    *top,
+                    middle,
+                    buffer,
+                );
             }
             Window::Account { top } => {
                 let lines = reading::lines_of_account(state);
@@ -184,6 +191,11 @@ fn too_small(area: Rect, buffer: &mut Buffer) {
     for (row, line) in (0..).zip(text) {
         put(buffer, area, 0, row, line);
     }
+}
+
+fn entries_of(state: &State, place: Place) -> impl Iterator<Item = &'static Entry> {
+    let of_place = KEYS.iter().filter(move |entry| entry.place == place);
+    of_place.filter(|entry| state.may_use(entry))
 }
 
 fn put(buffer: &mut Buffer, area: Rect, x: u16, y: u16, line: impl Into<Line<'static>>) {

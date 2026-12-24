@@ -1,4 +1,5 @@
 use std::collections::{HashMap, HashSet};
+use std::time::Duration;
 
 use rules::{BoardId, Item, ItemId, Person, Rights, StatusId, Text};
 
@@ -8,6 +9,9 @@ use super::{Connection, State, Task, Window, asking, on_board};
 use crate::board::{ChangeId, Checked, OpenBoard, Progress};
 use crate::change::{Change, Field, Side, Target};
 use crate::jira::{ChangeError, JiraError};
+
+const MAX_FAILURES: u32 = 3;
+const TIME_TO_NOTICE: Duration = Duration::from_secs(3);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AfterSaving {
@@ -62,19 +66,23 @@ pub fn leave_when_saved(state: &mut State) -> Vec<Task> {
     Vec::new()
 }
 
+fn why_nothing_can_change(connection: Connection) -> Option<&'static str> {
+    match connection {
+        Connection::Lost { .. } => Some("There is no connection, so nothing can change"),
+        Connection::SignedOut => Some("You are signed out, so nothing can change"),
+        Connection::Connecting | Connection::Live { .. } | Connection::Slowed { .. } => None,
+    }
+}
+
 fn item_to_change(state: &mut State, needed: fn(&Rights) -> bool) -> Option<Item> {
     let open = state.board.as_ref()?;
-    let item = match state.windows.last() {
-        Some(Window::Card(card)) => Some(state.item_on(card)),
-        _ => open.cursor().item.as_ref().and_then(|id| open.shown(id)),
-    };
+    let item = state.item_in_front();
     let may = |item: &Item| open.rights.get(&item.project).is_none_or(needed);
-    let problem = match (&item, state.connection) {
+    let problem = match (&item, why_nothing_can_change(state.connection)) {
         (None, _) => "There is no card here",
-        (Some(_), Connection::Lost { .. }) => "There is no connection, so nothing can change",
-        (Some(_), Connection::SignedOut) => "You are signed out, so nothing can change",
-        (Some(item), _) if !may(item) => "You don't have the right to do this in Jira",
-        (Some(_), _) => return item,
+        (Some(_), Some(reason)) => reason,
+        (Some(item), None) if !may(item) => "You don't have the right to do this in Jira",
+        (Some(_), None) => return item,
     };
     state.message = Some(problem.into());
     None
@@ -154,6 +162,10 @@ pub fn show_menu(state: &mut State) {
 }
 
 pub fn move_to_selected_destination(state: &mut State) {
+    if let Some(reason) = why_nothing_can_change(state.connection) {
+        state.message = Some(reason.into());
+        return;
+    }
     let Some(Window::Move(menu)) = state.windows.last() else {
         return;
     };
@@ -217,7 +229,7 @@ pub fn change_answered(
                 asking::handle_no_connection(state);
             }
         }
-        JiraError::Unexpected => on_board(state, |open| open.mark_unclear(id, now)),
+        JiraError::Unexpected => check_or_give_up(state, id),
         JiraError::SlowDown(time) => {
             on_board(state, |open| open.send_again_later(id));
             if is_current {
@@ -234,6 +246,23 @@ pub fn change_answered(
             take_back(state, id, &error.explain());
         }
     }
+}
+
+fn check_or_give_up(state: &mut State, id: ChangeId) {
+    let now = state.now.instant;
+    let Some(open) = &mut state.board else {
+        return;
+    };
+    if open.count_failure(id) >= MAX_FAILURES {
+        take_back(
+            state,
+            id,
+            "Jira failed at it several times. Try it in Jira itself.",
+        );
+        return;
+    }
+    open.mark_unclear(id, now);
+    state.message = Some("Jira's answer was unclear. The next check shows if it arrived.".into());
 }
 
 fn take_back(state: &mut State, id: ChangeId, reason: &str) {
@@ -277,6 +306,7 @@ fn explain_taken_back(
         format!("{number} {what}. ")
     });
     state.message = Some(sentences.collect::<String>() + reason);
+    state.message_stays_until = Some(state.now.instant + TIME_TO_NOTICE);
 }
 
 fn open_form(state: &mut State, id: ChangeId, message: Text, fields: Vec<Field>) {
@@ -305,15 +335,7 @@ fn open_form(state: &mut State, id: ChangeId, message: Text, fields: Vec<Field>)
         current: 0,
         problem: None,
     };
-    // Typing must not suddenly end up in another window.
-    let being_typed_in = state.windows.iter().position(|window| {
-        matches!(
-            window,
-            Window::Form(_) | Window::SignIn(_) | Window::KeepInFile(_)
-        )
-    });
-    let position = being_typed_in.unwrap_or(state.windows.len());
-    state.windows.insert(position, Window::Form(form));
+    state.open_below_what_i_answer(Window::Form(form));
 }
 
 fn me_and_others(open: &OpenBoard) -> Vec<Person> {

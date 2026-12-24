@@ -54,7 +54,7 @@ impl FieldQuestion {
             | FieldKind::Unsupported => Input::Text(TextField::default()),
             FieldKind::OneOf(choices) => pick(choices.clone(), None),
             FieldKind::SeveralOf(choices) => pick(choices.clone(), Some(BTreeSet::new())),
-            FieldKind::Person => {
+            FieldKind::Person | FieldKind::Assignee => {
                 let people = people.iter().map(|person| Choice {
                     id: person.id.as_str().to_owned(),
                     name: person.name.clone(),
@@ -104,12 +104,14 @@ impl Pick {
         }
     }
 
-    pub fn toggle(&mut self) {
-        if let Some(marked) = &mut self.marked
-            && !marked.remove(&self.selected)
-        {
+    pub fn toggle(&mut self) -> bool {
+        let Some(marked) = &mut self.marked else {
+            return false;
+        };
+        if !marked.remove(&self.selected) {
             marked.insert(self.selected);
         }
+        true
     }
 
     fn picked(&self) -> Vec<String> {
@@ -158,24 +160,34 @@ impl Form {
     }
 }
 
+fn could_be_thousands(number: &str) -> bool {
+    number
+        .rsplit_once(',')
+        .is_some_and(|(_, decimals)| decimals.len() == 3)
+}
+
 fn parse_answer(text: &str, kind: &FieldKind) -> Result<Value, &'static str> {
     if text.is_empty() {
         return Err("Jira needs an answer here.");
     }
     match kind {
+        FieldKind::Number if could_be_thousands(text) => {
+            Err("Type it without a comma, such as 1000 or 0.5.")
+        }
         FieldKind::Number => match text.replace(',', ".").parse::<f64>() {
             Ok(number) if number.is_finite() => Ok(Value::Number(number)),
             _ => Err("Type a number, such as 3 or 0.5."),
         },
-        FieldKind::Date if text.parse::<Date>().is_err() => {
-            Err("Type it as year, month and day, such as 2027-03-01.")
-        }
-        FieldKind::Date
-        | FieldKind::Line
+        FieldKind::Date => match text.parse::<Date>() {
+            Ok(date) => Ok(Value::Text(date.to_string())),
+            Err(_) => Err("Type it as year, month and day, such as 2027-03-01."),
+        },
+        FieldKind::Line
         | FieldKind::Paragraph
         | FieldKind::OneOf(_)
         | FieldKind::SeveralOf(_)
         | FieldKind::Person
+        | FieldKind::Assignee
         | FieldKind::Unsupported => Ok(Value::Text(text.to_owned())),
     }
 }
@@ -203,6 +215,20 @@ mod tests {
             name: Text::clean(name),
         };
         names.iter().map(choice).collect()
+    }
+
+    #[test]
+    fn reads_numbers_and_dates_carefully() {
+        let read = |text, kind| parse_answer(text, &kind).ok();
+        let number = |text| read(text, FieldKind::Number);
+
+        assert_eq!(number("1,5"), Some(Value::Number(1.5)));
+        assert_eq!(number("1,0005"), Some(Value::Number(1.0005)));
+        assert_eq!(number("1.125"), Some(Value::Number(1.125)));
+        assert_eq!([number("1,000"), number("inf")], [None, None]);
+        let day = Value::Text("2027-03-01".into());
+        assert_eq!(read("2027-03-01", FieldKind::Date), Some(day.clone()));
+        assert_eq!(read("20270301", FieldKind::Date), Some(day));
     }
 
     fn form(kinds: Vec<FieldKind>) -> Form {

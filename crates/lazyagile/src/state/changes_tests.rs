@@ -313,6 +313,82 @@ fn another_account_does_not_send_my_changes() {
 }
 
 #[test]
+fn gives_up_when_jira_keeps_failing() {
+    let mut state = state();
+    let (id, _) = only_save(type_keys(&mut state, "L"));
+    for _ in 0..2 {
+        refuse(&mut state, id, JiraError::Unexpected);
+        assert!(message(&state).contains("unclear"));
+        wait(&mut state, 11);
+        let tasks = a_check_that_finds(&mut state, &["1", "2", "3"], vec![item("1", "open")]);
+        assert_eq!(only_save(tasks).0, id);
+    }
+
+    refuse(&mut state, id, JiraError::Unexpected);
+
+    assert!(message(&state).contains("LA-1 wasn't moved. Jira failed"));
+    assert_eq!(
+        (shown_status(&state, "1"), state.count_unsaved()),
+        ("open".into(), 0)
+    );
+}
+
+#[test]
+fn a_refusal_stays_readable_while_i_type_on() {
+    let mut state = state();
+    let (id, _) = only_save(type_keys(&mut state, "L"));
+    refuse(&mut state, id, JiraError::NotFound);
+
+    type_keys(&mut state, "jk");
+    assert!(message(&state).contains("LA-1 wasn't moved"));
+    wait(&mut state, 3);
+    type_keys(&mut state, "j");
+
+    assert_eq!(state.message, None);
+}
+
+#[test]
+fn picking_a_place_needs_a_connection() {
+    let until = state().now.instant;
+    let lost = Connection::Lost { until };
+    for connection in [lost, Connection::SignedOut] {
+        let mut state = state();
+        type_keys(&mut state, "m");
+        state.connection = connection;
+
+        type_keys(&mut state, "t");
+
+        assert_eq!(state.count_unsaved(), 0);
+        assert!(message(&state).contains("nothing can change"));
+        assert_eq!(state.place(), Place::Menu);
+    }
+}
+
+#[test]
+fn windows_that_open_by_themselves_wait_below_what_i_answer() {
+    let line = || needs(vec![field("Reason", FieldKind::Line)]);
+
+    let (mut typing, _) = asked_for(vec![field("Reason", FieldKind::Line)]);
+    typing.account = Some(account());
+    let question = Question::Rights(rules::ProjectId::new("LA"));
+    wait(&mut typing, 1);
+    answer(&mut typing, question, Err(JiraError::SignedOut));
+    assert_eq!((on_top(&typing), typing.windows.len()), ("form", 2));
+
+    let (mut typing, _) = asked_for(vec![field("Reason", FieldKind::Line)]);
+    typing.account = Some(account());
+    let no_keychain = Message::NoKeychain(Token::new("secret"), account());
+    get(&mut typing, no_keychain);
+    assert_eq!((on_top(&typing), typing.windows.len()), ("form", 2));
+
+    let mut choosing = state();
+    let (id, _) = only_save(type_keys(&mut choosing, "L"));
+    type_keys(&mut choosing, "m");
+    reply(&mut choosing, id, line());
+    assert_eq!((choosing.place(), choosing.windows.len()), (Place::Menu, 2));
+}
+
+#[test]
 fn a_lost_answer_leaves_the_card_where_i_put_it() {
     for (error, is_lost) in [
         (JiraError::NoConnection, true),
@@ -379,9 +455,16 @@ fn says_so_when_a_check_shows_that_something_else_happened() {
 #[test]
 fn an_answer_about_an_earlier_board_changes_nothing() {
     let mut state = state();
+    state.me = Some(board::me());
     let (id, _) = only_save(type_keys(&mut state, "L"));
     let earlier = sent(&state, id);
-    state.asking.board_session += 1;
+    state.board = None;
+    state.next_board = Some(BoardId::new("8"));
+    wait(&mut state, 1);
+    let another = Answer::Board(Box::new(board::board()));
+    answer(&mut state, Question::Board(BoardId::new("8")), Ok(another));
+    let open = state.board.as_mut().unwrap();
+    assert_eq!(open.add_change(move_to_column("1", 1)), id);
 
     let gone = Err(ChangeError::Jira(JiraError::NotFound));
     get(&mut state, Message::ChangeAnswered(earlier, gone));
@@ -541,6 +624,7 @@ fn asks_for_what_jira_needs_and_sends_the_move_again() {
     assert_eq!(press(&mut state, KeyCode::Enter), []);
     assert_eq!(state.place(), Place::Choices);
     type_keys(&mut state, " j j ");
+    assert_eq!(state.message, None);
     let (again, change) = only_save(press(&mut state, KeyCode::Enter));
 
     let answers = vec![
@@ -559,6 +643,15 @@ fn asks_for_what_jira_needs_and_sends_the_move_again() {
         answers,
     };
     assert_eq!((again, change, on_top(&state)), (id, expected, "board"));
+}
+
+#[test]
+fn space_says_that_there_is_one_answer() {
+    let (mut state, _) = asked_for(vec![field("Who", FieldKind::Person)]);
+
+    type_keys(&mut state, " ");
+
+    assert_eq!(message(&state), "There is one answer here. enter picks it");
 }
 
 #[test]

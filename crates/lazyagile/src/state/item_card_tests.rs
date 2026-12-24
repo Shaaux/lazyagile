@@ -261,6 +261,37 @@ fn m_moves_the_item_on_the_card() {
 }
 
 #[test]
+fn the_bottom_line_goes_by_the_rights_for_the_item_on_the_card() {
+    let elsewhere = Item {
+        project: ProjectId::new("OPS"),
+        ..item("2", "open")
+    };
+    let parent = Item {
+        subtasks: vec![elsewhere.id.clone()],
+        ..item("1", "open")
+    };
+    let mut state = signed_in(vec![parent, elsewhere]);
+    let none = Rights {
+        move_items: false,
+        assign: false,
+        order: false,
+    };
+    let open = state.board.as_mut().unwrap();
+    open.rights.insert(ProjectId::new("OPS"), none);
+    let may_move = |state: &State| {
+        let mut entries = crate::keys::KEYS.iter();
+        let entry = entries.find(|entry| entry.place == Place::Card && entry.needs.is_some());
+        state.may_use(entry.unwrap())
+    };
+
+    press(&mut state, KeyCode::Enter);
+    assert!(may_move(&state));
+    type_keys(&mut state, "j");
+    press(&mut state, KeyCode::Enter);
+    assert!(!may_move(&state));
+}
+
+#[test]
 fn a_card_closes_when_its_item_is_gone() {
     let mut state = with_subtasks();
     press(&mut state, KeyCode::Enter);

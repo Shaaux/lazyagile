@@ -1,4 +1,5 @@
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
+use rules::Rights;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
@@ -115,6 +116,7 @@ pub struct Entry {
     pub keys: &'static [(&'static str, Action)],
     pub help: &'static str,
     pub short: Option<&'static str>,
+    pub needs: Option<fn(&Rights) -> bool>,
 }
 
 const fn entry(
@@ -128,6 +130,7 @@ const fn entry(
         keys,
         help,
         short,
+        needs: None,
     }
 }
 
@@ -156,24 +159,33 @@ pub const KEYS: &[Entry] = &[
         "first card, last card",
         None,
     ),
-    entry(
-        Place::Board,
-        &[("H", Action::MoveCardLeft), ("L", Action::MoveCardRight)],
-        "move the card to the next column",
-        Some("move"),
-    ),
-    entry(
-        Place::Board,
-        &[("J", Action::MoveCardDown), ("K", Action::MoveCardUp)],
-        "move the card down or up",
-        Some("order"),
-    ),
-    entry(
-        Place::Board,
-        &[("m", Action::ShowMoveMenu)],
-        "move it to a status, sprint or backlog",
-        Some("menu"),
-    ),
+    Entry {
+        needs: Some(|rights| rights.move_items),
+        ..entry(
+            Place::Board,
+            &[("H", Action::MoveCardLeft), ("L", Action::MoveCardRight)],
+            "move the card to the next column",
+            Some("move"),
+        )
+    },
+    Entry {
+        needs: Some(|rights| rights.order),
+        ..entry(
+            Place::Board,
+            &[("J", Action::MoveCardDown), ("K", Action::MoveCardUp)],
+            "move the card down or up",
+            Some("order"),
+        )
+    },
+    Entry {
+        needs: Some(|rights| rights.move_items || rights.order),
+        ..entry(
+            Place::Board,
+            &[("m", Action::ShowMoveMenu)],
+            "move it to a status, sprint or backlog",
+            Some("menu"),
+        )
+    },
     entry(
         Place::Board,
         &[("z", Action::FoldSubtasks)],
@@ -198,12 +210,15 @@ pub const KEYS: &[Entry] = &[
         "open the subtask",
         Some("open"),
     ),
-    entry(
-        Place::Card,
-        &[("m", Action::ShowMoveMenu)],
-        "move it to a status, sprint or backlog",
-        Some("move"),
-    ),
+    Entry {
+        needs: Some(|rights| rights.move_items || rights.order),
+        ..entry(
+            Place::Card,
+            &[("m", Action::ShowMoveMenu)],
+            "move it to a status, sprint or backlog",
+            Some("move"),
+        )
+    },
     entry(Place::Card, &[("q", Action::Back)], "back", Some("back")),
     entry(
         Place::Menu,

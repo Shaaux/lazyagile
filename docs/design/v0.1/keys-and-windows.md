@@ -32,7 +32,7 @@ tags: [design, design-note]
 
 ### Interfaces
 ```rust
-struct Key { keys: &'static str, action: Action, place: Place, help: &'static str, main: bool, needs: Option<Right> }
+struct Key { keys: &'static str, action: Action, place: Place, help: &'static str, main: bool, needs: Option<fn(&Rights) -> bool> }
 const KEYS: &[Key];
 enum Place { Everywhere, Lists, Board, Card, Menu, Text }
 

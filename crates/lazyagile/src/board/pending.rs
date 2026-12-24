@@ -4,7 +4,7 @@ use std::time::Instant;
 use rules::{Group, ItemId, Person, SprintId, StatusId, Text};
 
 use super::OpenBoard;
-use crate::change::{Change, Field, FieldAnswer, Target};
+use crate::change::{Change, Field, FieldAnswer, FieldKind, Target};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ChangeId(u64);
@@ -15,6 +15,7 @@ pub struct Pending {
     pub change: Change,
     pub before: Before,
     pub progress: Progress,
+    pub failures: u32,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -79,6 +80,7 @@ impl OpenBoard {
             change,
             before,
             progress: Progress::Waiting,
+            failures: 0,
         });
         self.keep_cursor_on_item();
         id
@@ -141,6 +143,13 @@ impl OpenBoard {
         self.set(id, Progress::Unclear { since: now });
     }
 
+    pub fn count_failure(&mut self, id: ChangeId) -> u32 {
+        self.find(id).map_or(0, |pending| {
+            pending.failures += 1;
+            pending.failures
+        })
+    }
+
     pub fn send_again_later(&mut self, id: ChangeId) {
         self.set(id, Progress::Waiting);
     }
@@ -171,7 +180,7 @@ impl OpenBoard {
         };
         if answers
             .iter()
-            .any(|answer| answer.field.id.as_str() == "assignee")
+            .any(|answer| answer.field.kind == FieldKind::Assignee)
         {
             return;
         }
@@ -482,7 +491,7 @@ mod tests {
             field: Field {
                 id: FieldId::new("assignee"),
                 name: Text::clean("Assignee"),
-                kind: FieldKind::Person,
+                kind: FieldKind::Assignee,
                 sent_with_move: true,
             },
             value: Value::Chosen(vec!["mira".into()]),

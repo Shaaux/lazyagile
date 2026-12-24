@@ -274,7 +274,8 @@ async fn knows_what_kind_of_answer_a_field_needs() {
         "e": required("e", &json!({ "type": "user" })),
         "f": size,
         "g": parts,
-        "h": required("h", &json!({ "type": "option" }))
+        "h": required("h", &json!({ "type": "option" })),
+        "i": required("i", &json!({ "type": "user", "system": "assignee" }))
     });
     on_item(&server, json!([step("5", "done", &fields)])).await;
     let choice = |id: &str, name| crate::change::Choice {
@@ -303,6 +304,7 @@ async fn knows_what_kind_of_answer_a_field_needs() {
             FieldKind::OneOf(vec![choice("1", "Small"), choice("3", "Big")]),
             FieldKind::SeveralOf(vec![choice("2", "Web")]),
             FieldKind::Unsupported,
+            FieldKind::Assignee,
         ]
     );
 }

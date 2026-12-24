@@ -32,6 +32,14 @@ impl ItemCard {
 }
 
 impl State {
+    pub fn item_in_front(&self) -> Option<Item> {
+        if let Some(Window::Card(card)) = self.windows.last() {
+            return Some(self.item_on(card));
+        }
+        let open = self.board.as_ref()?;
+        open.shown(open.cursor().item.as_ref()?)
+    }
+
     pub fn item_on(&self, card: &ItemCard) -> Item {
         let open = self.board.as_ref();
         let shown = open.and_then(|open| open.shown(&card.item.id));
@@ -50,9 +58,7 @@ impl State {
 }
 
 pub fn open_item_under_cursor(state: &mut State) {
-    let open = state.board.as_ref();
-    let item = open.and_then(|open| open.shown(open.cursor().item.as_ref()?));
-    match item {
+    match state.item_in_front() {
         Some(item) => state
             .windows
             .push(Window::Card(Box::new(ItemCard::new(item)))),

@@ -21,14 +21,16 @@ use std::time::{Duration, Instant};
 use jiff::ZonedDateTime;
 use ratatui::crossterm::event::KeyEvent;
 use ratatui::layout::Size;
-use rules::{BoardId, FieldId, Item, ItemId, KindId, Person, ProjectId, StatusId, Workflow};
+use rules::{
+    BoardId, FieldId, Item, ItemId, KindId, Person, ProjectId, Rights, StatusId, Workflow,
+};
 
 use crate::account::{Account, Token};
 use crate::board::{ChangeId, OpenBoard};
 use crate::change::{Change, Target};
 use crate::computer::Remembered;
 use crate::jira::{Address, ChangeError, Jira, JiraError, Site, SiteError};
-use crate::keys::Place;
+use crate::keys::{Entry, Place};
 use crate::text_field::PastedText;
 
 pub use asking::{Answer, Asking, Question};
@@ -76,6 +78,7 @@ pub struct State {
     pub windows: Vec<Window>,
     pub first_of_two_keys: Option<String>,
     pub message: Option<String>,
+    pub message_stays_until: Option<Instant>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -163,6 +166,7 @@ impl State {
             windows: Vec::new(),
             first_of_two_keys: None,
             message: None,
+            message_stays_until: None,
         }
     }
 
@@ -189,7 +193,7 @@ impl State {
     }
 
     fn sign_in_window(&mut self) -> Option<&mut SignIn> {
-        self.windows.iter_mut().find_map(|window| {
+        self.find_window(|window| {
             if let Window::SignIn(sign_in) = window {
                 Some(&mut **sign_in)
             } else {
@@ -199,7 +203,7 @@ impl State {
     }
 
     fn board_list(&mut self) -> Option<&mut BoardList> {
-        self.windows.iter_mut().find_map(|window| {
+        self.find_window(|window| {
             if let Window::Boards(list) = window {
                 Some(list)
             } else {
@@ -209,13 +213,30 @@ impl State {
     }
 
     fn menu(&mut self) -> Option<&mut Menu> {
-        self.windows.iter_mut().find_map(|window| {
+        self.find_window(|window| {
             if let Window::Move(menu) = window {
                 Some(&mut **menu)
             } else {
                 None
             }
         })
+    }
+
+    fn find_window<T>(&mut self, pick: fn(&mut Window) -> Option<&mut T>) -> Option<&mut T> {
+        self.windows.iter_mut().find_map(pick)
+    }
+
+    /// For a window that opens by itself: what I type must not end up in it.
+    fn open_below_what_i_answer(&mut self, window: Window) {
+        let is_answered = |window: &Window| {
+            matches!(
+                window,
+                Window::Move(_) | Window::Form(_) | Window::SignIn(_) | Window::KeepInFile(_)
+            )
+        };
+        let position = self.windows.iter().position(is_answered);
+        let position = position.unwrap_or(self.windows.len());
+        self.windows.insert(position, window);
     }
 
     pub fn count_unsaved(&self) -> usize {
@@ -259,7 +280,9 @@ impl State {
         self.sign_in_attempt = None;
         self.asking.start_over();
         let problem = "Jira doesn't accept your token any more. Make a new one.";
-        self.open_sign_in_window(&Token::new(""), Some(problem));
+        if let Some(window) = self.new_sign_in_window(&Token::new(""), Some(problem)) {
+            self.open_below_what_i_answer(window);
+        }
     }
 
     fn change_sign_in(&mut self) {
@@ -267,14 +290,25 @@ impl State {
         let token = attempt.map_or_else(|| Token::new(""), |attempt| attempt.token);
         self.connection = Connection::SignedOut;
         self.asking.start_over();
-        self.open_sign_in_window(&token, None);
+        self.windows.extend(self.new_sign_in_window(&token, None));
     }
 
-    fn open_sign_in_window(&mut self, token: &Token, problem: Option<&str>) {
-        if let Some(account) = &self.account {
-            let sign_in = SignIn::for_account(account, token, self.now.time.date(), problem);
-            self.windows.push(Window::SignIn(Box::new(sign_in)));
-        }
+    fn new_sign_in_window(&self, token: &Token, problem: Option<&str>) -> Option<Window> {
+        let account = self.account.as_ref()?;
+        let sign_in = SignIn::for_account(account, token, self.now.time.date(), problem);
+        Some(Window::SignIn(Box::new(sign_in)))
+    }
+
+    fn rights_here(&self) -> Option<&Rights> {
+        let open = self.board.as_ref()?;
+        open.rights.get(&self.item_in_front()?.project)
+    }
+
+    pub fn may_use(&self, entry: &Entry) -> bool {
+        let Some((needed, rights)) = entry.needs.zip(self.rights_here()) else {
+            return true;
+        };
+        needed(rights)
     }
 }
 
@@ -348,7 +382,7 @@ fn handle_message(state: &mut State, message: Message) -> Vec<Task> {
 
 fn ask_to_keep_in_file(state: &mut State, token: Token, account: &Account) {
     if state.account.as_ref() == Some(account) {
-        state.windows.push(Window::KeepInFile(token));
+        state.open_below_what_i_answer(Window::KeepInFile(token));
     }
 }
 
@@ -373,7 +407,7 @@ fn start_with_remembered(state: &mut State, remembered: Option<Remembered>, toke
     }
     state.connection = Connection::SignedOut;
     let token = token.unwrap_or_else(|| Token::new(""));
-    state.open_sign_in_window(&token, None);
+    state.windows.extend(state.new_sign_in_window(&token, None));
 }
 
 fn signed_in(state: &mut State, result: Result<Box<(Jira, Person)>, JiraError>) -> Vec<Task> {

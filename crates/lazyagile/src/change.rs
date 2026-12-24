@@ -56,6 +56,7 @@ pub enum FieldKind {
     OneOf(Vec<Choice>),
     SeveralOf(Vec<Choice>),
     Person,
+    Assignee,
     Unsupported,
 }
 
