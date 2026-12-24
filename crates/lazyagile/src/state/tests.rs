@@ -509,6 +509,17 @@ fn one_board_opens_without_asking() {
 }
 
 #[test]
+fn the_list_of_boards_closes_when_a_board_is_open() {
+    let mut state = state();
+
+    type_keys(&mut state, "S");
+    assert_eq!(state.place(), Place::Boards);
+    type_keys(&mut state, "q");
+
+    assert_eq!((state.place(), state.message), (Place::Board, None));
+}
+
+#[test]
 fn picks_a_board_from_the_list() {
     let mut state = started(None);
     sign_in(&mut state, Ok(()));
