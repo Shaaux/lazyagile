@@ -43,19 +43,19 @@ enum Change {
 }
 enum Target { Column(usize), Status(StatusId), Sprint(SprintId), Backlog }
 enum Side { Before, After }
-enum Progress { Waiting, Sending, Asking(Text, Vec<Field>), Saved { at: Instant }, Unclear }
+enum Progress { Waiting, Sending, Asking(Text, Vec<Field>), Saved { at: Instant }, Unclear { since: Instant } }
 enum Before { Status(StatusId), Place { after: Option<ItemId> }, Person(Option<Person>), OnBoard }
 
 impl Jira {
-    async fn moves(&self, item: &ItemId) -> Result<Vec<Move>, JiraError>;
-    async fn workflow(&self, project: ProjectId, kind: &Kind) -> Result<Workflow, JiraError>;
-    async fn send(&self, change: &Change) -> Result<Sent, ChangeError>;
+    async fn moves(&self, item: &ItemId) -> Result<Moves, JiraError>;
+    async fn workflow(&self, project: &ProjectId, kind: &Kind) -> Result<Workflow, JiraError>;
+    async fn save(&self, change: &Change, board: &Board, me: &Person) -> Result<Option<StatusId>, ChangeError>;    // the status a move ended in
 }
 struct Move { id: MoveId, to: StatusId, fields: Vec<Field> }
-struct Sent { status: Option<StatusId> }                          // the status a move ended in
+struct Moves { status: StatusId, moves: Vec<Move> }              // where the item is now, and where it can go
 struct Field { id: FieldId, name: Text, kind: FieldKind, on_move: bool }     // otherwise saved on the item first
-struct Answer { field: FieldId, value: Value }
-enum FieldKind { Line, Number, Date, OneOf(Vec<Choice>), SeveralOf(Vec<Choice>), Person, Unsupported }
+struct Answer { field: Field, value: Value }
+enum FieldKind { Line, Paragraph, Number, Date, OneOf(Vec<Choice>), SeveralOf(Vec<Choice>), Person, Unsupported }
 enum ChangeError { NeedsFields(Text, Vec<Field>), Jira(JiraError) }          // NoConnection and Unexpected make it unclear
 
 // crate rules

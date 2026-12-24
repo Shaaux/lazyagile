@@ -1,10 +1,10 @@
 //! The address of a Jira site. Which type it has says what may be sent there:
 //! an `Address` can be asked what it is, and only a `Site` gets a token.
 
-use reqwest::Url;
+use reqwest::{StatusCode, Url};
 use serde::Deserialize;
 
-use super::error;
+use super::{JiraError, error};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SiteError {
@@ -58,16 +58,21 @@ impl Address {
 
     /// Asks what is there. This sends no email and no token.
     pub async fn check(&self) -> Result<(), SiteError> {
-        let client = super::client().map_err(|_| SiteError::NoAnswer)?;
+        let client = super::client(super::LIMIT).map_err(|_| SiteError::NoAnswer)?;
         let request = client.get(self.join("/rest/api/3/serverInfo"));
         let response = error::send_raw(request)
             .await
             .map_err(|_| SiteError::NoAnswer)?;
-        if !response.status().is_success() {
+        let status = response.status();
+        if status.is_server_error() || status == StatusCode::TOO_MANY_REQUESTS {
+            return Err(SiteError::NoAnswer);
+        }
+        if !status.is_success() {
             return Err(SiteError::NotJiraCloud);
         }
         match error::read::<ServerInfo>(response).await {
             Ok(info) if info.deployment_type == "Cloud" => Ok(()),
+            Err(JiraError::NoConnection) => Err(SiteError::NoAnswer),
             _ => Err(SiteError::NotJiraCloud),
         }
     }

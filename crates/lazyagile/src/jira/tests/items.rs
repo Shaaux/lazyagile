@@ -10,6 +10,7 @@ const SPRINT: &str = "/rest/software/1.0/sprint/14/issue";
 const BOARD: &str = "/rest/software/1.0/board/7/issue";
 const BACKLOG: &str = "/rest/software/1.0/board/7/backlog";
 const ITEMS: &str = "/rest/api/3/issue/bulkfetch";
+const SEARCH: &str = "/rest/api/3/search/jql";
 
 fn without_sprints() -> Board {
     Board {
@@ -82,6 +83,18 @@ async fn on_sprint(server: &MockServer, all: &[&str], changed: &[&str]) {
     server
         .mock_async(|when, then| {
             when.path(SPRINT).query_param("jql", "updated >= -3m");
+            then.status(200).json_body(numbers(changed));
+        })
+        .await;
+    on_subtasks(server, &[]).await;
+}
+
+/// The subtasks that changed lately, on the whole site.
+async fn on_subtasks(server: &MockServer, changed: &[&str]) {
+    server
+        .mock_async(|when, then| {
+            when.path(SEARCH)
+                .query_param("jql", "hierarchyLevel = -1 AND updated >= -3m");
             then.status(200).json_body(numbers(changed));
         })
         .await;
@@ -372,17 +385,21 @@ async fn asks_to_bring_at_most_fifty_items_up_to_date() {
     fifty.assert_async().await;
 }
 
+/// Item 2 came from the old sprint and changed since.
 #[tokio::test]
 async fn a_check_follows_to_the_next_sprint() {
     let server = MockServer::start_async().await;
     on_sprints(&server, 15).await;
+    let next = "/rest/software/1.0/sprint/15/issue";
+    server
+        .mock_async(|when, then| {
+            when.path(next).query_param("jql", "updated >= -3m");
+            then.status(200).json_body(numbers(&["2"]));
+        })
+        .await;
+    on_get(&server, next, numbers(&["2"])).await;
     on_sprint(&server, &["1"], &[]).await;
-    on_get(
-        &server,
-        "/rest/software/1.0/sprint/15/issue",
-        numbers(&["2"]),
-    )
-    .await;
+    on_items(&server, &[raw("2")]).await;
     let known: HashSet<_> = ids(&["1", "2"]).into_iter().collect();
 
     let checked = jira(&server)
@@ -391,6 +408,50 @@ async fn a_check_follows_to_the_next_sprint() {
         .unwrap();
 
     assert_eq!(found(&checked.order), ["2"]);
+    assert_eq!(numbers_of(&checked.items), ["2"]);
+}
+
+fn numbers_of(items: &[rules::Item]) -> Vec<&str> {
+    items.iter().map(|item| item.id.as_str()).collect()
+}
+
+/// Jira leaves subtasks out of a sprint's list on a team-managed board.
+#[tokio::test]
+async fn a_check_finds_a_changed_subtask() {
+    let server = MockServer::start_async().await;
+    on_sprints(&server, 14).await;
+    on_subtasks(&server, &["11", "99"]).await;
+    on_sprint(&server, &["1"], &[]).await;
+    on_items(&server, &[raw("11")]).await;
+    let known: HashSet<_> = ids(&["1", "11"]).into_iter().collect();
+
+    let checked = jira(&server)
+        .check(&sample::board(), &known, &[], 3)
+        .await
+        .unwrap();
+
+    assert_eq!(numbers_of(&checked.items), ["11"]);
+}
+
+#[tokio::test]
+async fn follows_the_filter_of_a_board_without_sprints() {
+    let server = MockServer::start_async().await;
+    let jql = "hierarchyLevel < 1 AND (fixVersion is EMPTY OR status != done)";
+    server
+        .mock_async(|when, then| {
+            when.path(BOARD).query_param("jql", jql);
+            then.status(200).json_body(numbers(&["1"]));
+        })
+        .await;
+    let board = Board {
+        backlog: false,
+        filter: Some("fixVersion is EMPTY OR status != done".into()),
+        ..without_sprints()
+    };
+
+    let order = jira(&server).numbers(&board).await.unwrap();
+
+    assert_eq!(found(&order), ["1"]);
 }
 
 #[tokio::test]

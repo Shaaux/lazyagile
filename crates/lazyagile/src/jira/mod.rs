@@ -43,7 +43,7 @@ impl Jira {
         token: Token,
     ) -> Result<(Self, Person), JiraError> {
         let jira = Self {
-            client: client()?,
+            client: client(LIMIT)?,
             site,
             email,
             token,
@@ -103,9 +103,9 @@ impl Jira {
 
 /// A client that sends nothing without encryption, and nothing to a site
 /// that Jira points to.
-fn client() -> Result<Client, JiraError> {
+fn client(limit: Duration) -> Result<Client, JiraError> {
     Client::builder()
-        .timeout(LIMIT)
+        .timeout(limit)
         .redirect(redirect::Policy::none())
         // Only our own tests talk to a pretend Jira without encryption.
         .https_only(!cfg!(test))

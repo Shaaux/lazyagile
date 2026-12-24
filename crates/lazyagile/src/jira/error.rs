@@ -13,6 +13,8 @@ use crate::change::Field;
 
 /// How long to wait if Jira doesn't say it.
 const PAUSE: Duration = Duration::from_secs(10);
+/// The longest we wait before asking again, whatever Jira says.
+const LONGEST_PAUSE: Duration = Duration::from_hours(1);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum JiraError {
@@ -57,18 +59,19 @@ pub(super) struct Refusal {
 
 impl Refusal {
     pub fn text(&self) -> Text {
-        let all: Vec<_> = self
-            .messages
-            .iter()
-            .chain(self.errors.values())
-            .chain(&self.detail)
-            .map(|message| message.trim())
-            .collect();
-        if all.is_empty() {
-            Text::clean("Jira gave no reason")
-        } else {
-            Text::clean(&all.join(" "))
-        }
+        let messages = self.messages.iter().chain(self.errors.values());
+        reason(messages.chain(&self.detail))
+    }
+}
+
+/// Puts Jira's messages together.
+pub(super) fn reason<'a>(messages: impl Iterator<Item = &'a String>) -> Text {
+    let messages: Vec<_> = messages.map(|message| message.trim()).collect();
+    let text = Text::clean(messages.join(" ").trim());
+    if text.as_str().is_empty() {
+        Text::clean("Jira gave no reason")
+    } else {
+        text
     }
 }
 
@@ -107,7 +110,8 @@ pub(super) async fn refusal(response: Response) -> (JiraError, Refusal) {
 
 fn wait(response: &Response) -> Option<Duration> {
     let seconds = response.headers().get(RETRY_AFTER)?.to_str().ok()?;
-    seconds.trim().parse().ok().map(Duration::from_secs)
+    let wait = Duration::from_secs(seconds.trim().parse().ok()?);
+    Some(wait.min(LONGEST_PAUSE))
 }
 
 /// Reads an answer. If it stops halfway, the connection was lost.
@@ -135,5 +139,8 @@ mod tests {
             serde_json::from_str(r#"{"title": "Bad Request", "detail": "No such id"}"#).unwrap();
         assert_eq!(refusal.text().as_str(), "No such id");
         assert_eq!(Refusal::default().text().as_str(), "Jira gave no reason");
+        let refusal: Refusal =
+            serde_json::from_str(r#"{"errorMessages": [" ", "\u001b"]}"#).unwrap();
+        assert_eq!(refusal.text().as_str(), "Jira gave no reason");
     }
 }

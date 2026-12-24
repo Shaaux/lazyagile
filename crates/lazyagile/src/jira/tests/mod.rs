@@ -9,7 +9,7 @@ use httpmock::Method::{GET, POST, PUT};
 use httpmock::{Mock, MockServer};
 use serde_json::{Value, json};
 
-use super::{Address, Jira, Site, client};
+use super::{Address, Jira, LIMIT, Site, client};
 use crate::account::Token;
 
 fn site(server: &MockServer) -> Site {
@@ -19,7 +19,7 @@ fn site(server: &MockServer) -> Site {
 /// Signed in, without asking.
 fn jira(server: &MockServer) -> Jira {
     Jira {
-        client: client().unwrap(),
+        client: client(LIMIT).unwrap(),
         site: site(server),
         email: "me@acme.test".into(),
         token: Token::new("secret"),

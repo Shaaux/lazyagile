@@ -1,3 +1,6 @@
+use std::io::{Read, Write};
+use std::net::TcpListener;
+use std::thread;
 use std::time::Duration;
 
 use rules::ProjectId;
@@ -108,6 +111,10 @@ async fn tells_errors_apart() {
         error_for(503, Some("7")).await,
         JiraError::SlowDown(seconds(7))
     );
+    assert_eq!(
+        error_for(429, Some("18446744073709551615")).await,
+        JiraError::SlowDown(seconds(3600))
+    );
     assert_eq!(error_for(503, None).await, JiraError::Unexpected);
     assert_eq!(error_for(302, None).await, JiraError::Unexpected);
 }
@@ -167,7 +174,9 @@ async fn refuses_a_site_that_is_not_jira_cloud() {
     redirect
         .mock_async(|when, then| {
             when.path(path);
-            then.status(302).header("Location", elsewhere.url(path));
+            then.status(302)
+                .header("Location", elsewhere.url(path))
+                .json_body(json!({ "deploymentType": "Cloud" }));
         })
         .await;
 
@@ -176,4 +185,58 @@ async fn refuses_a_site_that_is_not_jira_cloud() {
         assert_eq!(address.check().await, Err(SiteError::NotJiraCloud));
     }
     assert_eq!(other.calls_async().await, 0);
+}
+
+#[tokio::test]
+async fn a_site_that_has_trouble_may_still_be_jira_cloud() {
+    for status in [429, 500, 503] {
+        let server = MockServer::start_async().await;
+        server
+            .mock_async(|when, then| {
+                when.any_request();
+                then.status(status);
+            })
+            .await;
+
+        let address = Address::of_test(&server.base_url());
+
+        assert_eq!(address.check().await, Err(SiteError::NoAnswer), "{status}");
+    }
+}
+
+#[tokio::test]
+async fn gives_up_on_an_answer_that_takes_too_long() {
+    let server = MockServer::start_async().await;
+    server
+        .mock_async(|when, then| {
+            when.any_request();
+            then.status(200)
+                .json_body(json!({ "permissions": {} }))
+                .delay(Duration::from_secs(2));
+        })
+        .await;
+    let impatient = Jira {
+        client: client(Duration::from_millis(50)).unwrap(),
+        ..jira(&server)
+    };
+
+    let error = impatient.rights(&ProjectId::new("1")).await.unwrap_err();
+
+    assert_eq!(error, JiraError::NoConnection);
+}
+
+#[tokio::test]
+async fn a_connection_that_drops_halfway_says_nothing_about_the_site() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = Address::of_test(&format!("http://{}", listener.local_addr().unwrap()));
+    let server = thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut request = [0; 1024];
+        assert!(stream.read(&mut request).unwrap() > 0);
+        let half = "HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n{\"deploymentType\":";
+        stream.write_all(half.as_bytes()).unwrap();
+    });
+
+    assert_eq!(address.check().await, Err(SiteError::NoAnswer));
+    server.join().unwrap();
 }

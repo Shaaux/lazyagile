@@ -230,11 +230,17 @@ async fn asks_for_a_field_that_jira_only_names_when_it_refuses() {
 async fn shows_the_reason_if_there_is_nothing_to_ask() {
     let unknown = json!({ "errors": { "secret": "Secret is required" } });
     let hard = json!({ "errors": { "sprint": "Sprint is required" } });
-    let vague = json!({ "errorMessages": ["Not now"] });
+    let vague = json!({ "errorMessages": ["Not now!"] });
     for (answer, reason) in [
-        (unknown, "Secret is required"),
-        (hard, "Sprint is required Fill in Sprint in Jira first"),
-        (vague, "Not now"),
+        (
+            unknown,
+            "Secret is required. If something has to be filled in first, do that in Jira",
+        ),
+        (hard, "Sprint is required. Fill in Sprint in Jira first"),
+        (
+            vague,
+            "Not now! If something has to be filled in first, do that in Jira",
+        ),
     ] {
         let server = MockServer::start_async().await;
         on_item(&server, json!([step("5", "done", &json!({}))])).await;
@@ -254,7 +260,8 @@ async fn knows_what_kind_of_answer_a_field_needs() {
     let server = MockServer::start_async().await;
     let text = |custom: &str| json!({ "type": "string", "custom": custom });
     let mut size = required("Size", &json!({ "type": "option" }));
-    size["allowedValues"] = json!([{ "id": "1", "value": "Small" }]);
+    size["allowedValues"] =
+        json!([{ "id": "1", "value": "Small" }, { "id": "3", "name": "Big", "value": "L" }]);
     let mut parts = required("Parts", &json!({ "type": "array", "items": "component" }));
     parts["allowedValues"] = json!([{ "id": "2", "name": "Web" }]);
     let fields = json!({
@@ -291,7 +298,7 @@ async fn knows_what_kind_of_answer_a_field_needs() {
             FieldKind::Paragraph,
             FieldKind::Number,
             FieldKind::Person,
-            FieldKind::OneOf(vec![choice("1", "Small")]),
+            FieldKind::OneOf(vec![choice("1", "Small"), choice("3", "Big")]),
             FieldKind::SeveralOf(vec![choice("2", "Web")]),
             FieldKind::Unsupported,
         ]
@@ -391,12 +398,13 @@ fn rank(side: Side) -> Change {
 async fn finds_a_refusal_inside_a_good_answer() {
     for (status, errors, expected) in [
         (400, json!(["No rank here"]), Err(refused("No rank here"))),
+        (400, json!([]), Err(refused("Jira gave no reason"))),
         (200, json!([]), Ok(None)),
     ] {
         let server = MockServer::start_async().await;
         server
             .mock_async(|when, then| {
-                when.method(PUT).path("/rest/agile/1.0/issue/rank");
+                when.path_includes("/rest/agile/1.0/");
                 then.status(StatusCode::MULTI_STATUS.as_u16())
                     .json_body(json!({ "entries": [
                         { "issueId": 1, "status": status, "errors": errors }
@@ -405,6 +413,8 @@ async fn finds_a_refusal_inside_a_good_answer() {
             .await;
 
         assert_eq!(save(&server, rank(Side::After)).await, expected);
+        let backlog = move_to(Target::Backlog, vec![]);
+        assert_eq!(save(&server, backlog).await, expected);
     }
 }
 
@@ -464,7 +474,8 @@ async fn reads_the_workflow() {
               "links": [{ "fromStatusReference": "a", "fromPort": 1 }] },
             { "type": "DIRECTED", "toStatusReference": "c",
               "links": [{ "fromStatusReference": "b" }, { "fromStatusReference": "gone" }] },
-            { "type": "GLOBAL", "toStatusReference": "gone" }
+            { "type": "GLOBAL", "toStatusReference": "gone" },
+            { "type": "GLOBAL" }
         ]}]
     });
     on_post(&server, "/rest/api/3/workflows", question, answer).await;
@@ -490,4 +501,95 @@ async fn reads_the_workflow() {
     );
     let first = first_stop(&workflow, &status("open"), &status("done"));
     assert_eq!(first, Some(status("doing")));
+}
+
+/// Sends an answer that belongs to the item first, then moves it.
+fn move_with_date() -> Change {
+    let answer = Answer {
+        field: date(false),
+        value: Answered::Text("2026-12-31".into()),
+    };
+    move_to(Target::Column(2), vec![answer])
+}
+
+#[tokio::test]
+async fn does_not_move_an_item_that_refused_my_answer() {
+    let server = MockServer::start_async().await;
+    on_item(&server, json!([step("5", "done", &json!({}))])).await;
+    let named = json!({ "errors": { "duedate": "Too late" } });
+    refuse(&server, PUT, ITEM, named).await;
+    let due = required("Due date", &json!({ "type": "date" }));
+    let meta = json!({ "fields": { "duedate": due } });
+    on_get(&server, "/rest/api/3/issue/1/editmeta", meta).await;
+    let moved = on_post(&server, MOVES, json!({}), json!({})).await;
+
+    let error = save(&server, move_with_date()).await;
+
+    let again = ChangeError::NeedsFields(Text::clean("Too late"), vec![date(false)]);
+    assert_eq!(error, Err(again));
+    assert_eq!(moved.calls_async().await, 0);
+}
+
+/// Without knowing the fields, a refusal would look final.
+#[tokio::test]
+async fn waits_when_jira_asks_for_it_between_a_refusal_and_its_fields() {
+    let server = MockServer::start_async().await;
+    on_item(&server, json!([step("5", "done", &json!({}))])).await;
+    let named = json!({ "errors": { "duedate": "Fill it in" } });
+    refuse(&server, POST, MOVES, named).await;
+    server
+        .mock_async(|when, then| {
+            when.path("/rest/api/3/issue/1/editmeta");
+            then.status(429).header("Retry-After", "20");
+        })
+        .await;
+
+    let error = save(&server, move_to(Target::Column(2), vec![])).await;
+
+    let wait = JiraError::SlowDown(std::time::Duration::from_secs(20));
+    assert_eq!(error, Err(ChangeError::Jira(wait)));
+}
+
+/// Then the app doesn't know whether the change arrived, and must find out.
+#[tokio::test]
+async fn a_broken_answer_is_never_a_refusal() {
+    let assign = Change::AssignToMe {
+        item: ItemId::new("1"),
+    };
+    for (change, method, path) in [
+        (move_with_date(), GET, ITEM),
+        (move_with_date(), GET, MOVES),
+        (move_with_date(), PUT, ITEM),
+        (move_with_date(), POST, MOVES),
+        (rank(Side::After), PUT, "/rest/agile/1.0/issue/rank"),
+        (
+            move_to(Target::Backlog, vec![]),
+            POST,
+            "/rest/agile/1.0/backlog/issue",
+        ),
+        (assign.clone(), GET, ITEM),
+        (assign, PUT, "/rest/api/3/issue/1/assignee"),
+    ] {
+        let server = MockServer::start_async().await;
+        let name = format!("{method} {path}");
+        server
+            .mock_async(|when, then| {
+                when.method(method).path(path);
+                then.status(500);
+            })
+            .await;
+        on_item(&server, json!([step("5", "done", &json!({}))])).await;
+        on_values(&server, "assignee", json!({ "assignee": null })).await;
+        server
+            .mock_async(|when, then| {
+                when.any_request();
+                then.status(204);
+            })
+            .await;
+
+        let error = save(&server, change).await;
+
+        let broken = ChangeError::Jira(JiraError::Unexpected);
+        assert_eq!(error, Err(broken), "{name}");
+    }
 }

@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use reqwest::{Method, RequestBuilder, StatusCode};
+use reqwest::{Method, RequestBuilder, Response, StatusCode};
 use rules::{Board, FieldId, ItemId, Kind, Person, ProjectId, StatusId, Text, Workflow};
 use serde::Deserialize;
 use serde_json::{Map, Value as Json, json};
@@ -86,9 +86,9 @@ struct Schema {
 struct AllowedValue {
     #[serde(default)]
     id: String,
-    /// Jira calls it a name for its own fields, and a value for others.
-    #[serde(default, alias = "value")]
-    name: String,
+    /// Jira's own fields have a name, and others a value.
+    name: Option<String>,
+    value: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -117,13 +117,13 @@ struct PersonField {
 }
 
 #[derive(Default, Deserialize)]
-struct Ranked {
+struct Results {
     #[serde(default)]
-    entries: Vec<RankedItem>,
+    entries: Vec<ItemResult>,
 }
 
 #[derive(Deserialize)]
-struct RankedItem {
+struct ItemResult {
     status: u16,
     #[serde(default)]
     errors: Vec<String>,
@@ -155,7 +155,7 @@ struct RawWorkflow {
 struct WorkflowTransition {
     #[serde(rename = "type")]
     kind: String,
-    to_status_reference: String,
+    to_status_reference: Option<String>,
     #[serde(default)]
     links: Vec<Link>,
 }
@@ -344,14 +344,17 @@ impl Jira {
     ) -> Result<(), ChangeError> {
         let request = request.query(&[("preferFieldAssociatedErrors", "true")]);
         let response = error::send_raw(request).await?;
+        if response.status() == StatusCode::MULTI_STATUS {
+            return refused_inside(response).await;
+        }
         if response.status().is_success() {
             return Ok(());
         }
         let (error, refusal) = error::refusal(response).await;
         match (error, step) {
             (JiraError::SignedOut, _) => Err(self.signed_out_or_not_allowed().await.into()),
-            (JiraError::Refused(reason), Some(step)) if !refusal.errors.is_empty() => {
-                Err(self.named_fields(reason, &refusal, item, step).await)
+            (JiraError::Refused(reason), Some(step)) => {
+                Err(self.named_fields(&reason, &refusal, item, step).await)
             }
             (error, _) => Err(error.into()),
         }
@@ -360,14 +363,20 @@ impl Jira {
     /// Turns the fields that Jira named into questions.
     async fn named_fields(
         &self,
-        reason: Text,
+        reason: &Text,
         refusal: &Refusal,
         item: &ItemId,
         step: &Move,
     ) -> ChangeError {
+        if refusal.errors.is_empty() {
+            return nothing_to_ask(reason);
+        }
         let path = format!("/rest/api/3/issue/{}/editmeta", item.as_str());
         let on_item = match self.get::<EditFields>(&path, &[]).await {
             Ok(raw) => raw.fields,
+            Err(
+                error @ (JiraError::NoConnection | JiraError::SignedOut | JiraError::SlowDown(_)),
+            ) => return error.into(),
             Err(_) => BTreeMap::new(),
         };
         let mut fields = Vec::new();
@@ -381,10 +390,10 @@ impl Jira {
                 .or_else(|| Some(field(id, on_item.get(id)?, false)));
             match field {
                 Some(field) => fields.push(field),
-                None => return JiraError::Refused(reason).into(),
+                None => return nothing_to_ask(reason),
             }
         }
-        askable(reason, fields)
+        askable(reason.clone(), fields)
     }
 
     async fn put_somewhere(
@@ -412,19 +421,8 @@ impl Jira {
         let request = self
             .request(Method::PUT, "/rest/agile/1.0/issue/rank")
             .json(&body);
-        let response = self.send(request).await?;
-        if response.status() != StatusCode::MULTI_STATUS {
-            return Ok(None);
-        }
-        // Jira says yes to the request, and puts its refusal inside.
-        let ranked: Ranked = error::read(response).await?;
-        match ranked.entries.iter().find(|entry| entry.status >= 400) {
-            None => Ok(None),
-            Some(entry) => {
-                let reason = Text::clean(&entry.errors.join(" "));
-                Err(JiraError::Refused(reason).into())
-            }
-        }
+        self.write(request, item, None).await?;
+        Ok(None)
     }
 
     async fn save_assign(
@@ -488,7 +486,7 @@ impl From<Workflows> for Workflow {
         let mut moves = Vec::new();
         let transitions = raw.workflows.iter().flat_map(|flow| &flow.transitions);
         for transition in transitions {
-            let Some(to) = status(&transition.to_status_reference) else {
+            let Some(to) = transition.to_status_reference.as_ref().and_then(status) else {
                 continue;
             };
             match transition.kind.as_str() {
@@ -505,6 +503,35 @@ impl From<Workflows> for Workflow {
     }
 }
 
+/// Jira can say yes to a request, and put its refusal inside.
+async fn refused_inside(response: Response) -> Result<(), ChangeError> {
+    let results: Results = error::read(response).await?;
+    match results.entries.iter().find(|entry| entry.status >= 400) {
+        None => Ok(()),
+        Some(entry) => {
+            let reason = error::reason(entry.errors.iter());
+            Err(JiraError::Refused(reason).into())
+        }
+    }
+}
+
+/// Jira refused a move without a field that we could ask for.
+fn nothing_to_ask(reason: &Text) -> ChangeError {
+    let hint = "If something has to be filled in first, do that in Jira";
+    refused_with(reason, hint)
+}
+
+/// Jira's reason as a sentence, and what to do about it.
+fn refused_with(reason: &Text, hint: &str) -> ChangeError {
+    let reason = reason.as_str();
+    let text = match reason.chars().last() {
+        None => hint.to_owned(),
+        Some('.' | '!' | '?') => format!("{reason} {hint}"),
+        Some(_) => format!("{reason}. {hint}"),
+    };
+    JiraError::Refused(Text::clean(&text)).into()
+}
+
 /// Questions for these fields, unless one of them can't be asked.
 fn askable(reason: Text, fields: Vec<Field>) -> ChangeError {
     let hard = fields
@@ -513,8 +540,8 @@ fn askable(reason: Text, fields: Vec<Field>) -> ChangeError {
     match hard {
         None => ChangeError::NeedsFields(reason, fields),
         Some(field) => {
-            let text = format!("{reason} Fill in {} in Jira first", field.name);
-            JiraError::Refused(Text::clean(text.trim())).into()
+            let hint = format!("Fill in {} in Jira first", field.name);
+            refused_with(&reason, &hint)
         }
     }
 }
@@ -534,7 +561,13 @@ fn field_kind(raw: &RawField) -> FieldKind {
             .iter()
             .map(|value| Choice {
                 id: value.id.clone(),
-                name: Text::clean(&value.name),
+                name: Text::clean(
+                    value
+                        .name
+                        .as_ref()
+                        .or(value.value.as_ref())
+                        .map_or("", |n| n),
+                ),
             })
             .collect()
     };

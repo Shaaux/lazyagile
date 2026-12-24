@@ -35,7 +35,12 @@ tags: [design, design-note]
 struct ItemId(String);        // Jira's own id. It stays the same if the number changes
 struct Text(String);          // text from others, without control characters
 
-struct Board { id: BoardId, name: Text, columns: Vec<Column>, estimate: Estimate, sprints: Option<Sprints>, backlog: bool }
+struct Board {
+    id: BoardId, name: Text, columns: Vec<Column>, estimate: Estimate,
+    flag: Option<FieldId>,        // the field that marks an item as blocked
+    filter: Option<String>,       // what a board without sprints shows, as a search in Jira's words
+    sprints: Option<Sprints>, backlog: bool, ranked: bool,
+}
 struct Column { name: Text, statuses: Vec<Status> }
 struct Status { id: StatusId, name: Text, group: Group }
 enum Group { ToDo, InProgress, Done }          // Jira gives every status one of these
