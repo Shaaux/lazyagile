@@ -43,16 +43,13 @@ pub fn draw(sign_in: &SignIn, area: Rect, buffer: &mut Buffer) {
     } else {
         help(sign_in)
     };
-    let mut y = 6;
-    for line in wrap(&help, usize::from(inside.width) - 4) {
-        put(buffer, inside, 2, y, line);
-        y += 1;
-    }
+    let room = usize::from(inside.width) - 4;
     let problem = sign_in.problem.as_deref().unwrap_or_default();
-    for line in wrap(problem, usize::from(inside.width) - 4) {
-        let line = Span::styled(line, Role::Blocked.style());
-        put(buffer, inside, 2, y + 1, line);
-        y += 1;
+    let problem = wrap(problem, room).into_iter();
+    let problem = problem.map(|line| Span::styled(line, Role::Blocked.style()));
+    let help = wrap(&help, room).into_iter().map(Span::raw);
+    for (y, line) in (6..).zip(help.chain([Span::raw("")]).chain(problem)) {
+        put(buffer, inside, 2, y, line);
     }
 }
 
