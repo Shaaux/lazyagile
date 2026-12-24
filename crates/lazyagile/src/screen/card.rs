@@ -1,18 +1,14 @@
-//! One card, as lines.
-
 use jiff::civil::Date;
 use ratatui::text::{Line, Span};
 use rules::{Estimate, Item};
 
-use super::text::{cut, day, days, item_number, number, width, wrap};
+use super::text::{cut, day_name, days_between, shorten_item_number, trimmed_number, width, wrap};
 use super::{bold, quiet};
 use crate::board::{Card, OpenBoard};
 use crate::theme::{Role, icon, kind_icon, priority_icon};
 
-/// A card with fewer cells than this is shorter.
-const SMALL: usize = 20;
+const NARROW_CARD: usize = 20;
 
-/// What stands on the left and on the right.
 pub struct Row {
     pub left: Line<'static>,
     pub right: Line<'static>,
@@ -27,7 +23,6 @@ impl Row {
     }
 }
 
-/// A finished card is short, until the cursor is on it.
 pub fn rows(board: &OpenBoard, card: &Card, today: Date, cells: usize, selected: bool) -> Vec<Row> {
     let Some(item) = board.shown(&card.item) else {
         return Vec::new();
@@ -35,7 +30,7 @@ pub fn rows(board: &OpenBoard, card: &Card, today: Date, cells: usize, selected:
     let done = board.is_done(&item);
     let right = match &item.parent {
         Some(parent) if item.is_subtask() && card.under.is_none() => {
-            quiet(item_number(parent.number.as_str(), cells)).into()
+            quiet(shorten_item_number(parent.number.as_str(), cells)).into()
         }
         _ => estimate(board, &item),
     };
@@ -66,7 +61,6 @@ pub fn rows(board: &OpenBoard, card: &Card, today: Date, cells: usize, selected:
     rows
 }
 
-/// On a narrow card, what stands on the right may need a line of its own.
 fn beside_or_below(left: Line<'static>, right: Line<'static>, cells: usize) -> Vec<Row> {
     if right.width() == 0 || left.width() + right.width() < cells {
         vec![Row { left, right }]
@@ -80,7 +74,7 @@ fn first_line(item: &Item, done: bool, cells: usize) -> Line<'static> {
     let finished = done && !item.is_subtask();
     let icon = if finished { icon::DONE } else { kind };
     let role = if done { Role::Done } else { role };
-    let number = item_number(item.number.as_str(), cells - 2);
+    let number = shorten_item_number(item.number.as_str(), cells - 2);
     Line::from(vec![
         Span::styled(format!("{icon} "), role.style()),
         quiet(number),
@@ -93,15 +87,14 @@ fn estimate(board: &OpenBoard, item: &Item) -> Line<'static> {
     };
     match board.board.estimate {
         Estimate::None => Line::default(),
-        Estimate::Points(_) => bold(number(value)).into(),
-        Estimate::Hours => bold(format!("{}h", number(value))).into(),
+        Estimate::Points(_) => bold(trimmed_number(value)).into(),
+        Estimate::Hours => bold(format!("{}h", trimmed_number(value))).into(),
     }
 }
 
-/// A long title is cut on a narrow card, until the cursor is on it.
 fn title(item: &Item, cells: usize, selected: bool) -> Vec<Span<'static>> {
     let mut lines = wrap(item.title.as_str(), cells);
-    if cells < SMALL && !selected {
+    if cells < NARROW_CARD && !selected {
         let rest = lines.split_off(lines.len().min(1)).join(" ");
         if !rest.is_empty() {
             lines.push(cut(&rest, cells));
@@ -123,21 +116,24 @@ fn priority(item: &Item) -> Option<Span<'static>> {
     Some(Span::styled(format!("{icon} {name}"), role.style()))
 }
 
-/// Red if the day has passed, and yellow in the last three days.
 fn due(item: &Item, today: Date, done: bool) -> Option<Span<'static>> {
     let due = item.due.filter(|_| !done)?;
-    let role = match days(today, due) {
+    let role = match days_between(today, due) {
         ..0 => Role::Blocked,
         0..=3 => Role::Review,
         _ => Role::Quiet,
     };
-    let text = format!("{} due {}", icon::DUE, day(due, today));
+    let text = format!("{} due {}", icon::DUE, day_name(due, today));
     Some(Span::styled(text, role.style()))
 }
 
 fn subtasks(board: &OpenBoard, item: &Item, cells: usize) -> Option<Line<'static>> {
     let (done, all) = board.subtasks_done(item);
-    let what = if cells < SMALL { "done" } else { "subtasks" };
+    let what = if cells < NARROW_CARD {
+        "done"
+    } else {
+        "subtasks"
+    };
     (all > 0).then(|| {
         Line::from(vec![
             Span::styled(format!("{} ", icon::SUBTASKS), Role::Done.style()),
@@ -146,7 +142,6 @@ fn subtasks(board: &OpenBoard, item: &Item, cells: usize) -> Option<Line<'static
     })
 }
 
-/// Who has it, and how many comments there are.
 fn last_line(board: &OpenBoard, item: &Item, cells: usize) -> Row {
     let comments = match item.comments {
         0 => String::new(),

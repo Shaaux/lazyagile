@@ -1,5 +1,3 @@
-//! Colors and icons. Screens ask for a role, so every color is chosen here.
-
 use ratatui::buffer::Cell;
 use ratatui::style::{Color, Modifier, Style};
 use rules::{Group, Kind, Level};
@@ -26,7 +24,6 @@ impl Role {
         Self::Blocked,
     ];
 
-    /// One of the 16 colors that the terminal's theme decides about.
     pub fn color(self) -> Color {
         match self {
             Self::Text => Color::Reset,
@@ -47,7 +44,6 @@ impl Role {
         self.style().add_modifier(Modifier::BOLD)
     }
 
-    /// A label with this color behind it.
     pub fn label(self) -> Style {
         Style::new()
             .fg(Color::Black)
@@ -64,21 +60,18 @@ impl Role {
     }
 }
 
-/// Behind what the cursor is on.
-pub const UNDER_CURSOR: Color = Color::Black;
+pub const BEHIND_CURSOR: Color = Color::Black;
 
-/// Shows that the cursor is on this. The terminal's own text color can be
-/// black as well, so text without a color gets one.
+/// The terminal's own text color can be black as well, so it is replaced.
 pub fn highlight(cell: &mut Cell) {
     if cell.bg == Color::Reset {
-        cell.bg = UNDER_CURSOR;
+        cell.bg = BEHIND_CURSOR;
         if cell.fg == Color::Reset {
             cell.fg = Color::White;
         }
     }
 }
 
-/// Icons from Nerd Fonts. Each stands beside a word or a number.
 pub mod icon {
     pub const APP: &str = "\u{f070e}";
     pub const BLOCKED: &str = "\u{f073a}";
@@ -98,7 +91,6 @@ pub mod icon {
     pub(super) const OTHER_KIND: &str = "\u{f0134}";
 }
 
-/// A site can make its own types, which all get the same icon.
 pub fn kind_icon(kind: &Kind) -> (&'static str, Role) {
     match kind.level {
         Level::Subtask => (icon::SUBTASK, Role::Focus),
@@ -111,8 +103,7 @@ pub fn kind_icon(kind: &Kind) -> (&'static str, Role) {
     }
 }
 
-/// Jira's own names for priorities. Medium is the usual one, so it gets no
-/// mark. A site can also have names of its own.
+/// Medium is the usual one, so it gets no mark.
 pub fn priority_icon(name: &str) -> Option<(&'static str, Role)> {
     match name.to_lowercase().as_str() {
         "medium" | "" => None,

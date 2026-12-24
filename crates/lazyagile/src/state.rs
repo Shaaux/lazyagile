@@ -10,7 +10,6 @@ use crate::board::OpenBoard;
 use crate::keys::{self, Action, Found, Place, Tab};
 use crate::screen;
 
-/// The current moment, once for measuring and once for the calendar.
 #[derive(Clone, Debug)]
 pub struct Now {
     pub instant: Instant,
@@ -23,11 +22,8 @@ pub struct State {
     pub size: Size,
     pub connection: Connection,
     pub board: Option<OpenBoard>,
-    /// On top of each other, the last one on top.
     pub windows: Vec<Window>,
-    /// The first key of two, while I may still press the second.
-    pub begun: Option<String>,
-    /// Shown until the next key.
+    pub first_of_two_keys: Option<String>,
     pub message: Option<String>,
 }
 
@@ -42,7 +38,6 @@ pub enum Connection {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Window {
-    /// Every key, from this line on.
     Keys { top: usize },
 }
 
@@ -50,11 +45,9 @@ pub enum Window {
 pub enum Message {
     Key(KeyEvent),
     Resize(Size),
-    /// Time passed.
     Tick,
 }
 
-/// Work outside the state, such as a request.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Task {
     Quit,
@@ -68,12 +61,11 @@ impl State {
             connection: Connection::Connecting,
             board: None,
             windows: Vec::new(),
-            begun: None,
+            first_of_two_keys: None,
             message: None,
         }
     }
 
-    /// Where the next key goes.
     pub fn place(&self) -> Place {
         match self.windows.last() {
             None => Place::Board,
@@ -81,14 +73,12 @@ impl State {
         }
     }
 
-    /// How long ago something was, or how long it still takes.
-    pub fn between(&self, moment: Instant) -> Duration {
+    pub fn time_to_or_since(&self, moment: Instant) -> Duration {
         let ago = self.now.instant.saturating_duration_since(moment);
         ago.max(moment.saturating_duration_since(self.now.instant))
     }
 }
 
-/// Takes one message, and gives the tasks to start. It never waits.
 #[expect(
     clippy::needless_pass_by_value,
     reason = "messages from Jira will carry items"
@@ -112,15 +102,15 @@ pub fn update(state: &mut State, message: Message, now: Now) -> Vec<Task> {
 fn press(state: &mut State, key: &str) -> Vec<Task> {
     state.message = None;
     let place = state.place();
-    if let Some(first) = state.begun.take()
+    if let Some(first) = state.first_of_two_keys.take()
         && let Found::Action(action) = keys::find(&format!("{first}{key}"), place)
     {
         return act(state, action);
     }
     match keys::find(key, place) {
         Found::Action(action) => act(state, action),
-        Found::Begin => {
-            state.begun = Some(key.to_owned());
+        Found::FirstOfTwo => {
+            state.first_of_two_keys = Some(key.to_owned());
             Vec::new()
         }
         Found::Nothing => {
@@ -163,9 +153,8 @@ fn act(state: &mut State, action: Action) -> Vec<Task> {
     Vec::new()
 }
 
-/// Only the board is there in this release.
 fn go_to_tab(state: &mut State, tab: Tab) {
-    match tab.comes_in() {
+    match tab.coming_in_release() {
         None => state.windows.clear(),
         Some(release) => {
             state.message = Some(format!("{} comes in {release}", tab.name()));
@@ -174,7 +163,7 @@ fn go_to_tab(state: &mut State, tab: Tab) {
 }
 
 fn scroll_keys(state: &mut State, lines: isize) {
-    let last = screen::keys_below(state.size);
+    let last = screen::hidden_lines_of_keys(state.size);
     if let Some(Window::Keys { top }) = state.windows.last_mut() {
         *top = top.saturating_add_signed(lines).min(last);
     }
@@ -261,10 +250,13 @@ mod tests {
         let mut state = state();
 
         type_keys(&mut state, "g");
-        assert_eq!(state.begun.as_deref(), Some("g"));
+        assert_eq!(state.first_of_two_keys.as_deref(), Some("g"));
         type_keys(&mut state, "j");
 
-        assert_eq!((cursor(&state), state.begun.as_deref()), ("11", None));
+        assert_eq!(
+            (cursor(&state), state.first_of_two_keys.as_deref()),
+            ("11", None)
+        );
     }
 
     #[test]
@@ -278,7 +270,10 @@ mod tests {
 
         assert_eq!(message(&state), "down does nothing here. ? shows all keys");
         type_keys(&mut state, "g");
-        assert_eq!((cursor(&state), state.begun.as_deref()), ("2", Some("g")));
+        assert_eq!(
+            (cursor(&state), state.first_of_two_keys.as_deref()),
+            ("2", Some("g"))
+        );
     }
 
     #[test]
@@ -334,7 +329,7 @@ mod tests {
             update(state, Message::Resize(Size::new(60, height)), now);
         };
         resize(&mut state, 20);
-        let last = screen::keys_below(state.size);
+        let last = screen::hidden_lines_of_keys(state.size);
         assert!(last > 0);
 
         type_keys(&mut state, "?kj");
@@ -389,12 +384,12 @@ mod tests {
         let mut state = state();
         let start = state.now.instant;
         let later = start + Duration::from_secs(4);
-        assert_eq!(state.between(later).as_secs(), 4);
+        assert_eq!(state.time_to_or_since(later).as_secs(), 4);
         let mut now = state.now.clone();
         now.instant = later;
 
         update(&mut state, Message::Tick, now);
 
-        assert_eq!(state.between(start).as_secs(), 4);
+        assert_eq!(state.time_to_or_since(start).as_secs(), 4);
     }
 }

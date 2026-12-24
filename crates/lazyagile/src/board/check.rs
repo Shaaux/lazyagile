@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use rules::{Item, ItemId, Sprints, StatusId};
 
-use super::pending::{Before, ChangeId, Pending, Progress, is_saved, neighbor};
+use super::pending::{Before, ChangeId, Pending, Progress, is_saved};
 use super::{OpenBoard, place};
 use crate::change::{Change, Target};
 
@@ -81,7 +81,8 @@ impl OpenBoard {
         };
         match (progress, verdict) {
             (Progress::Saved { at }, _)
-                if verdict == Verdict::Arrived || now.duration_since(at) >= PATIENCE =>
+                if (verdict == Verdict::Arrived && started >= at)
+                    || now.duration_since(at) >= PATIENCE =>
             {
                 self.drop_with_earlier(id);
             }
@@ -132,10 +133,9 @@ impl OpenBoard {
             ) => {
                 let mut wanted = self.order.clone();
                 place(&mut wanted, item, next_to, *side);
-                let after = neighbor(&self.order, item, crate::change::Side::Before);
                 (
                     on_board && self.order.contains(next_to) && wanted == self.order,
-                    on_board && *before == Before::Place { after },
+                    on_board && self.follows_same_item(item, before),
                 )
             }
             (Change::AssignToMe { .. }, before) => {
@@ -157,7 +157,6 @@ impl OpenBoard {
         }
     }
 
-    /// Whether a move arrived, and whether everything is still as before.
     fn compare_move(&self, id: &ItemId, to: &Target, before: &Before) -> (bool, bool) {
         let Some(item) = self.saved.get(id) else {
             return (false, false);
@@ -165,16 +164,33 @@ impl OpenBoard {
         let on_board = self.is_on_board(id);
         let sprint = match to {
             Target::Column(_) | Target::Status(_) => {
-                let arrived = self.is_there(&item.status, to);
                 let as_before = *before == Before::Status(item.status.clone());
+                let arrived = self.is_there(&item.status, to);
                 return (on_board && arrived, on_board && as_before);
             }
-            Target::Backlog if self.board.sprints.is_none() => return (!on_board, on_board),
-            Target::Backlog => None,
             Target::Sprint(sprint) => Some(sprint),
+            Target::Backlog => None,
         };
+        if self.board.sprints.is_none() || self.board.sprint_field.is_none() {
+            let arrived = on_board != self.leads_away(to);
+            return (arrived, !arrived);
+        }
         let as_before = *before == Before::Sprint(item.sprint.clone());
         (item.sprint.as_ref() == sprint, as_before)
+    }
+
+    fn follows_same_item(&self, item: &ItemId, before: &Before) -> bool {
+        let Before::Order(before) = before else {
+            return false;
+        };
+        let still_here: HashSet<_> = self.order.iter().collect();
+        let previous_then = before
+            .iter()
+            .filter(|id| still_here.contains(id))
+            .take_while(|id| *id != item)
+            .last();
+        let previous_now = self.order.iter().take_while(|id| *id != item).last();
+        previous_then == previous_now
     }
 
     fn is_there(&self, status: &StatusId, to: &Target) -> bool {
@@ -660,5 +676,69 @@ mod tests {
             let again = if arrived { vec![] } else { vec![(id, change)] };
             assert_eq!(open.take_turn(), again);
         }
+    }
+
+    #[test]
+    fn a_lost_rank_is_sent_again_while_a_neighbor_leaves_the_board() {
+        let now = Instant::now();
+        let rank = Change::Rank {
+            item: ItemId::new("2"),
+            next_to: ItemId::new("3"),
+            side: Side::After,
+        };
+        for order in [vec!["1", "2", "3"], vec!["2", "3"]] {
+            let mut open = open_at(now, ["1", "2", "3"].map(|id| item(id, "doing")).into());
+            open.change(moved("1", Target::Backlog));
+            let id = open.change(rank.clone());
+            open.take_turn();
+            open.lost_answer(id, now);
+
+            assert_eq!(open.checked(found(now, &order, vec![]), now), []);
+
+            assert_eq!(open.take_turn(), [(id, rank.clone())]);
+        }
+    }
+
+    #[test]
+    fn a_check_that_started_before_a_change_was_saved_does_not_settle_it() {
+        let now = Instant::now();
+        let rank = |item, next_to| Change::Rank {
+            item: ItemId::new(item),
+            next_to: ItemId::new(next_to),
+            side: Side::After,
+        };
+        let items = ["1", "2", "3"].map(|id| item(id, "doing"));
+        let mut open = open_at(now, items.into());
+        save_all(
+            &mut open,
+            vec![rank("1", "3"), rank("3", "2")],
+            now + SECOND,
+        );
+        let mine = open.shown_order();
+
+        open.checked(found(now, &["1", "2", "3"], vec![]), now + SECOND);
+
+        assert_eq!(open.shown_order(), mine);
+        assert_eq!(open.pending().len(), 2);
+    }
+
+    /// Then nothing on an item says in which sprint it is.
+    #[test]
+    fn a_site_without_a_sprint_field_goes_by_the_list_too() {
+        let now = Instant::now();
+        let change = moved("1", Target::Backlog);
+        let unknown = Item {
+            sprint: None,
+            ..item("1", "doing")
+        };
+        let mut open = open_at(now, vec![unknown.clone(), item("2", "doing")]);
+        open.board.sprint_field = None;
+        let id = open.change(change.clone());
+        open.take_turn();
+        open.lost_answer(id, now);
+
+        open.checked(found(now, &["1", "2"], vec![unknown]), now);
+
+        assert_eq!(open.take_turn(), [(id, change)]);
     }
 }

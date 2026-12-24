@@ -7,7 +7,6 @@ const SPRINTS: &str = "/rest/agile/1.0/board/7/sprint";
 const FEATURES: &str = "/rest/agile/1.0/board/7/features";
 const BACKLOG: &str = "/rest/software/1.0/board/7/backlog";
 
-/// Everything about board 7 that is the same for every kind of board.
 async fn set_up(server: &MockServer, estimation: Value, jql: &str) {
     set_up_with_filter(server, estimation, jql, Value::Null).await;
 }
@@ -41,7 +40,9 @@ async fn set_up_with_filter(server: &MockServer, estimation: Value, jql: &str, s
     let fields = json!([
         { "id": "summary", "name": "Summary" },
         { "id": "customfield_21", "name": "Gemarkeerd", "untranslatedName": "Flagged" },
-        { "id": "customfield_20", "name": "Sprint" }
+        { "id": "customfield_19", "name": "Sprint", "schema": { "custom": "x:textfield" } },
+        { "id": "customfield_20", "name": "Iteratie",
+          "schema": { "custom": "com.pyxis.greenhopper.jira:gh-sprint" } }
     ]);
     on_get(server, "/rest/api/3/field", fields).await;
     on_get(server, "/rest/api/3/filter/31", json!({ "jql": jql })).await;
@@ -144,7 +145,7 @@ async fn reads_a_board_with_sprints() {
         board.estimate,
         Estimate::Points(FieldId::new("customfield_36"))
     );
-    assert_eq!(board.filter, None);
+    assert_eq!(board.filter_jql, None);
     assert_eq!(board.flag, Some(FieldId::new("customfield_21")));
     assert_eq!(board.sprint_field, Some(FieldId::new("customfield_20")));
     assert!(board.backlog && board.ranked);
@@ -267,6 +268,6 @@ async fn reads_which_old_items_a_board_hides() {
 
         let board = jira(&server).board(&BoardId::new("7")).await.unwrap();
 
-        assert_eq!(board.filter.as_deref(), expected);
+        assert_eq!(board.filter_jql.as_deref(), expected);
     }
 }

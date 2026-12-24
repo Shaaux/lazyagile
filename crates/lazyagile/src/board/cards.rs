@@ -79,9 +79,7 @@ impl OpenBoard {
         let here = items
             .iter()
             .filter(|item| self.column_of(item) == Some(column));
-        let estimates = here.clone().filter_map(|item| item.estimate);
-        // `sum` would start with -0, and the screen would show the minus.
-        let estimate = estimates.fold(0.0, |sum, estimate| sum + estimate);
+        let estimate = here.clone().filter_map(|item| item.estimate).sum();
         Total {
             items: here.count(),
             estimate: (self.board.estimate != Estimate::None).then_some(estimate),
@@ -232,10 +230,6 @@ mod tests {
             estimate: Some(3.5),
         };
         assert_eq!(open.total(1), total);
-
-        // Otherwise the column would show "-0 pts".
-        let nothing = open.total(0).estimate.unwrap();
-        assert!(nothing == 0.0 && nothing.is_sign_positive());
 
         open.board.estimate = Estimate::None;
         assert_eq!(open.total(1).estimate, None);

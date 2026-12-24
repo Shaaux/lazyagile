@@ -1,17 +1,14 @@
-//! The list of all keys.
-
 use ratatui::buffer::Buffer;
 use ratatui::layout::{Rect, Size};
 use ratatui::text::Line;
 use ratatui::widgets::{Block, BorderType, Clear, Widget};
 
-use super::{bold, key, parts, put, put_right, quiet};
+use super::{bold, key, put, put_right, quiet, top_middle_bottom};
 use crate::keys::{KEYS, Place};
 use crate::theme::Role;
 
-/// How many lines don't fit.
-pub fn below(screen: Size) -> usize {
-    let [_, middle, _] = parts(Rect::new(0, 0, screen.width, screen.height));
+pub fn hidden_lines(screen: Size) -> usize {
+    let [_, middle, _] = top_middle_bottom(Rect::new(0, 0, screen.width, screen.height));
     let room = usize::from(middle.height.saturating_sub(2));
     lines().len().saturating_sub(room)
 }
@@ -82,9 +79,9 @@ mod tests {
         let all = lines().len();
         let room = u16::try_from(all).unwrap() + 4 + 2;
 
-        assert_eq!(below(Size::new(60, room)), 0);
-        assert_eq!(below(Size::new(60, room - 1)), 1);
-        assert_eq!(below(Size::new(60, 1)), all);
+        assert_eq!(hidden_lines(Size::new(60, room)), 0);
+        assert_eq!(hidden_lines(Size::new(60, room - 1)), 1);
+        assert_eq!(hidden_lines(Size::new(60, 1)), all);
     }
 
     #[test]

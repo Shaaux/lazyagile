@@ -39,7 +39,7 @@ struct Board {
     id: BoardId, name: Text, columns: Vec<Column>, estimate: Estimate,
     flag: Option<FieldId>,        // the field that marks an item as blocked
     sprint_field: Option<FieldId>,    // the field that holds the sprint of an item
-    filter: Option<String>,       // what a board without sprints shows, as a search in Jira's words
+    filter_jql: Option<String>,   // what a board without sprints shows, as a search in Jira's words
     sprints: Option<Sprints>, backlog: bool, ranked: bool,
 }
 struct Column { name: Text, statuses: Vec<Status> }

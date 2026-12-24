@@ -92,30 +92,36 @@ impl OpenBoard {
         self.order_with(&self.pending)
     }
 
-    /// The order with only these changes.
     fn order_with(&self, pending: &[Pending]) -> Vec<ItemId> {
-        let mut order = self.order.clone();
-        let mut away = HashSet::new();
-        for pending in pending {
-            match &pending.change {
-                Change::Rank {
-                    item,
-                    next_to,
-                    side,
-                } => place(&mut order, item, next_to, *side),
-                Change::Move { item, to, .. } if self.leads_away(to) => {
-                    away.insert(item);
-                }
-                Change::Move { .. } | Change::AssignToMe { .. } => {}
-            }
-        }
-        // A subtask goes along with its item.
-        let with_its_item = |id: &ItemId| {
+        let away: HashSet<_> = pending
+            .iter()
+            .filter_map(|pending| match &pending.change {
+                Change::Move { item, to, .. } if self.leads_away(to) => Some(item),
+                _ => None,
+            })
+            .collect();
+        let parent_is_away = |id: &ItemId| {
             let subtask = self.saved.get(id).filter(|item| item.is_subtask());
             let parent = subtask.and_then(|item| item.parent.as_ref());
             parent.is_some_and(|parent| away.contains(&parent.id))
         };
-        order.retain(|id| !away.contains(id) && !with_its_item(id));
+        let mut order = self.ranked_order(pending);
+        order.retain(|id| !away.contains(id) && !parent_is_away(id));
+        order
+    }
+
+    fn ranked_order(&self, pending: &[Pending]) -> Vec<ItemId> {
+        let mut order = self.order.clone();
+        for pending in pending {
+            if let Change::Rank {
+                item,
+                next_to,
+                side,
+            } = &pending.change
+            {
+                place(&mut order, item, next_to, *side);
+            }
+        }
         order
     }
 
@@ -284,9 +290,10 @@ mod tests {
         let mut open = OpenBoard::new(board(), sample::me(), Instant::now());
         open.numbers_loaded(ids(&["1", "2"]));
         let mut first = item("1", "open");
-        first.subtasks = ids(&["3"]);
+        first.subtasks = ids(&["3", "4"]);
         open.items_loaded(&ids(&["1", "2"]), vec![first]);
-        open.items_loaded(&ids(&["3"]), vec![]);
+        assert_eq!(open.missing(), ids(&["3", "4"]));
+        open.items_loaded(&ids(&["3", "4"]), vec![subtask("4", "1", "open")]);
 
         assert_eq!(open.missing(), []);
         assert_eq!(open.shown_order(), ids(&["1"]));

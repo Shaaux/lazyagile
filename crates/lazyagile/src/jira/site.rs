@@ -1,6 +1,3 @@
-//! The address of a Jira site. Which type it has says what may be sent there:
-//! an `Address` can be asked what it is, and only a `Site` gets a token.
-
 use reqwest::{StatusCode, Url};
 use serde::Deserialize;
 
@@ -10,17 +7,13 @@ use super::{JiraError, error};
 pub enum SiteError {
     NotAnAddress,
     NoAnswer,
-    /// Something else answers there, or it sends us to another site.
     NotJiraCloud,
 }
 
-/// An encrypted address. It can still belong to anyone.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Address(Url);
 
 impl Address {
-    /// Reads what someone typed, such as `acme.atlassian.net` or a link to a
-    /// page there.
     pub fn read(typed: &str) -> Result<Self, SiteError> {
         let typed = typed.trim();
         let full = if typed.contains("://") {
@@ -39,16 +32,14 @@ impl Address {
         Ok(Self(start))
     }
 
-    /// The site, if it belongs to Atlassian.
     pub fn atlassian(&self) -> Option<Site> {
         self.host()
             .ends_with(".atlassian.net")
             .then(|| Site(self.clone()))
     }
 
-    /// The site, whoever it belongs to. Any site can claim to be Jira, so this
-    /// is only for one that the user said yes to.
-    pub fn trusted_by_user(self) -> Site {
+    /// Any site can claim to be Jira, so ask the user before calling this.
+    pub fn confirmed_by_user(self) -> Site {
         Site(self)
     }
 
@@ -56,11 +47,10 @@ impl Address {
         self.0.host_str().unwrap_or_default()
     }
 
-    /// Asks what is there. This sends no email and no token.
-    pub async fn check(&self) -> Result<(), SiteError> {
-        let client = super::client(super::LIMIT).map_err(|_| SiteError::NoAnswer)?;
+    pub async fn check_is_jira_cloud(&self) -> Result<(), SiteError> {
+        let client = super::client(super::REQUEST_TIMEOUT).map_err(|_| SiteError::NoAnswer)?;
         let request = client.get(self.join("/rest/api/3/serverInfo"));
-        let response = error::send_raw(request)
+        let response = error::send_accepting_any_status(request)
             .await
             .map_err(|_| SiteError::NoAnswer)?;
         let status = response.status();
@@ -83,14 +73,12 @@ impl Address {
         url
     }
 
-    /// A small web server in a test, without encryption.
     #[cfg(test)]
-    pub fn of_test(url: &str) -> Self {
+    pub fn unencrypted_for_test(url: &str) -> Self {
         Self(Url::parse(url).unwrap())
     }
 }
 
-/// A site that may get my email and token.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Site(Address);
 
@@ -156,6 +144,6 @@ mod tests {
         assert!(!is_atlassian("atlassian.net.acme.com"));
         assert!(!is_atlassian("acme-atlassian.net"));
         let other = Address::read("jira.acme.com").unwrap();
-        assert_eq!(other.clone().trusted_by_user().address(), &other);
+        assert_eq!(other.clone().confirmed_by_user().address(), &other);
     }
 }

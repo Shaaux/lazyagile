@@ -1,5 +1,3 @@
-//! The board: a line about the sprint, and the columns with their cards.
-
 use jiff::ZonedDateTime;
 use jiff::civil::Date;
 use ratatui::buffer::Buffer;
@@ -9,16 +7,14 @@ use ratatui::widgets::{Block, BorderType, Widget};
 use rules::{Column, Estimate, Sprint};
 
 use super::card::{self, Row};
-use super::text::{cut, day, days, number, width};
-use super::{WIDE, bold, highlight, key, put, put_right, quiet};
+use super::text::{cut, day_name, days_between, trimmed_number, width};
+use super::{WIDE_WINDOW, bold, highlight, key, put, put_right, quiet};
 use crate::board::{Card, Loading, OpenBoard};
 use crate::state::State;
 use crate::theme::{Role, icon};
 
-/// Room for the line about the sprint, and the names of hidden columns.
-const ABOVE: u16 = 4;
-/// A column below this width only shows how many items it has.
-const NARROW: u16 = 24;
+const HEADER_HEIGHT: u16 = 4;
+const MIN_WIDTH_FOR_POINTS: u16 = 24;
 
 pub fn draw(state: &State, board: &OpenBoard, area: Rect, buffer: &mut Buffer) {
     let today = state.now.time.date();
@@ -28,11 +24,11 @@ pub fn draw(state: &State, board: &OpenBoard, area: Rect, buffer: &mut Buffer) {
         return;
     }
     let all = &board.board.columns;
-    let shown = visible(area.width, all.len(), board.cursor().column);
+    let shown = visible_columns(area.width, all.len(), board.cursor().column);
     hidden_columns(all, &shown, area, buffer);
     let below = Rect {
-        y: area.y + ABOVE,
-        height: area.height - ABOVE,
+        y: area.y + HEADER_HEIGHT,
+        height: area.height - HEADER_HEIGHT,
         ..area
     };
     let cards = board.cards();
@@ -94,10 +90,10 @@ fn ends(sprint: &Sprint, now: &ZonedDateTime) -> String {
     // Jira keeps a moment. The day depends on where I am.
     let end = end.to_zoned_datetime(now.time_zone().clone()).date();
     let today = now.date();
-    match days(today, end) {
-        ..0 => format!("should have ended {}", day(end, today)),
-        0..=1 => format!("ends {}", day(end, today)),
-        left => format!("{left} days left, ends {}", day(end, today)),
+    match days_between(today, end) {
+        ..0 => format!("should have ended {}", day_name(end, today)),
+        0..=1 => format!("ends {}", day_name(end, today)),
+        left => format!("{left} days left, ends {}", day_name(end, today)),
     }
 }
 
@@ -106,12 +102,9 @@ fn no_sprint(area: Rect, buffer: &mut Buffer) {
     put(buffer, area, 2, 3, quiet(text));
 }
 
-/// Which columns fit, with their widths. The one with the cursor always
-/// does, and gets the cells that are left over.
-fn visible(width: u16, columns: usize, cursor: usize) -> Vec<(usize, u16)> {
-    let least = if width >= WIDE { 29 } else { 19 };
+fn visible_columns(width: u16, columns: usize, cursor: usize) -> Vec<(usize, u16)> {
+    let least = if width >= WIDE_WINDOW { 29 } else { 19 };
     let fits = usize::from((width + 1) / (least + 1)).clamp(1, columns.max(1));
-    // One more column stays visible on the right, if there is one.
     let first = (cursor + 2).min(columns).saturating_sub(fits);
     let first = first.min(cursor);
     let count = u16::try_from(fits).unwrap_or(1);
@@ -177,7 +170,7 @@ impl ColumnPicture<'_> {
             })
         };
         let height = |place| rows(place).len();
-        let (from, to) = fitting(
+        let (from, to) = cards_in_view(
             self.cards.len(),
             selected.unwrap_or(0),
             inside.height.into(),
@@ -207,7 +200,7 @@ impl ColumnPicture<'_> {
             .border_type(BorderType::Rounded)
             .border_style(border.style())
             .render(area, buffer);
-        let total = self.total(area.width < NARROW);
+        let total = self.total(area.width < MIN_WIDTH_FOR_POINTS);
         let room = usize::from(area.width).saturating_sub(width(&total) + 8);
         let name = cut(self.column.name.as_str(), room);
         let group = self.column.statuses.first().map(|status| status.group);
@@ -225,8 +218,10 @@ impl ColumnPicture<'_> {
         match (total.estimate, &self.board.board.estimate) {
             _ if short => items.to_string(),
             (None, _) | (_, Estimate::None) => items.to_string(),
-            (Some(points), Estimate::Points(_)) => format!("{items}, {} pts", number(points)),
-            (Some(hours), Estimate::Hours) => format!("{items}, {}h", number(hours)),
+            (Some(points), Estimate::Points(_)) => {
+                format!("{items}, {} pts", trimmed_number(points))
+            }
+            (Some(hours), Estimate::Hours) => format!("{items}, {}h", trimmed_number(hours)),
         }
     }
 }
@@ -234,7 +229,7 @@ impl ColumnPicture<'_> {
 /// Which cards to show, from one up to another. The selected one always
 /// fits, or at least its first lines do. Only the cards close to it are
 /// measured, because there can be thousands.
-fn fitting(
+fn cards_in_view(
     count: usize,
     selected: usize,
     room: usize,
@@ -244,7 +239,7 @@ fn fitting(
     let mut left = (room + 1).saturating_sub(height(selected) + 1);
     let mut fits = |place: &usize| {
         let rest = left.checked_sub(height(*place) + 1);
-        left = rest.unwrap_or(0);
+        left = rest.unwrap_or(left);
         rest.is_some()
     };
     let above = (0..selected).rev().take_while(&mut fits).count();
@@ -270,7 +265,7 @@ mod tests {
 
     #[test]
     fn shows_as_many_columns_as_fit() {
-        let count = |width, columns| visible(width, columns, 0).len();
+        let count = |width, columns| visible_columns(width, columns, 0).len();
 
         assert_eq!(count(60, 12), 3);
         assert_eq!(count(79, 12), 4);
@@ -284,7 +279,7 @@ mod tests {
     #[test]
     fn the_cursor_and_one_more_column_stay_in_sight() {
         let columns = |cursor| {
-            let shown = visible(60, 6, cursor);
+            let shown = visible_columns(60, 6, cursor);
             shown.iter().map(|(index, _)| *index).collect::<Vec<_>>()
         };
 
@@ -298,11 +293,11 @@ mod tests {
     fn columns_fill_the_whole_width() {
         for width in 60..200 {
             for cursor in 0..4 {
-                let shown = visible(width, 4, cursor);
+                let shown = visible_columns(width, 4, cursor);
                 let gaps = u16::try_from(shown.len()).unwrap() - 1;
                 let used: u16 = shown.iter().map(|(_, width)| width).sum();
                 assert_eq!(used + gaps, width);
-                let least = if width >= WIDE { 29 } else { 19 };
+                let least = if width >= WIDE_WINDOW { 29 } else { 19 };
                 assert!(shown.iter().all(|(_, width)| *width >= least));
             }
         }
@@ -310,13 +305,23 @@ mod tests {
 
     #[test]
     fn scrolls_only_as_far_as_needed() {
-        let fitting = |selected, room| fitting(4, selected, room, |_| 3);
+        let cards_in_view = |selected, room| cards_in_view(4, selected, room, |_| 3);
 
-        assert_eq!(fitting(0, 11), (0, 3));
-        assert_eq!(fitting(2, 11), (0, 3));
-        assert_eq!(fitting(2, 10), (1, 3));
-        assert_eq!(fitting(3, 11), (1, 4));
-        assert_eq!(fitting(1, 2), (1, 2));
-        assert_eq!(fitting(0, 100), (0, 4));
+        assert_eq!(cards_in_view(0, 11), (0, 3));
+        assert_eq!(cards_in_view(2, 11), (0, 3));
+        assert_eq!(cards_in_view(2, 10), (1, 3));
+        assert_eq!(cards_in_view(3, 11), (1, 4));
+        assert_eq!(cards_in_view(1, 2), (1, 2));
+        assert_eq!(cards_in_view(0, 100), (0, 4));
+    }
+
+    #[test]
+    fn a_tall_card_above_leaves_the_room_to_the_card_below() {
+        let heights = [5, 3, 2];
+
+        assert_eq!(
+            super::cards_in_view(3, 1, 8, |place| heights[place]),
+            (1, 3)
+        );
     }
 }

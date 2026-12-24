@@ -1,5 +1,3 @@
-//! Boards, how they are set up, and what I may do on them.
-
 use std::collections::HashMap;
 
 use jiff::Timestamp;
@@ -12,10 +10,8 @@ use serde::de::DeserializeOwned;
 
 use super::{Jira, JiraError, Site};
 
-/// The field Jira uses when a board counts hours.
 const HOURS: &str = "timeoriginalestimate";
 
-/// A board in the list to pick from.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BoardName {
     pub id: BoardId,
@@ -44,7 +40,6 @@ struct Configuration {
     column_config: RawColumns,
     estimation: Option<Estimation>,
     filter: Option<Reference>,
-    /// Only on boards without sprints.
     sub_query: Option<SubQuery>,
 }
 
@@ -118,7 +113,6 @@ struct Features {
 
 #[derive(Deserialize)]
 struct Feature {
-    /// Such as `jsw.agility.sprints`.
     #[serde(default)]
     feature: String,
     #[serde(default)]
@@ -132,6 +126,25 @@ struct SiteField {
     #[serde(default)]
     name: String,
     untranslated_name: Option<String>,
+    #[serde(default)]
+    schema: FieldSchema,
+}
+
+#[derive(Default, Deserialize)]
+struct FieldSchema {
+    #[serde(default)]
+    custom: String,
+}
+
+impl SiteField {
+    fn is_flag(&self) -> bool {
+        self.untranslated_name.as_ref().unwrap_or(&self.name) == "Flagged"
+    }
+
+    /// A site can have a field of its own that is also called "Sprint".
+    fn is_sprint(&self) -> bool {
+        self.schema.custom == "com.pyxis.greenhopper.jira:gh-sprint"
+    }
 }
 
 #[derive(Deserialize)]
@@ -156,7 +169,6 @@ impl Jira {
         &self.site
     }
 
-    /// Every board I may see, by name.
     pub async fn boards(&self) -> Result<Vec<BoardName>, JiraError> {
         let raw: Vec<RawBoard> = self.pages("/rest/agile/1.0/board", &[]).await?;
         let mut boards: Vec<_> = raw
@@ -170,17 +182,16 @@ impl Jira {
         Ok(boards)
     }
 
-    /// How a board is set up, with its running and planned sprints.
     pub async fn board(&self, id: &BoardId) -> Result<Board, JiraError> {
         let path = format!("/rest/agile/1.0/board/{}/configuration", id.as_str());
-        let (configuration, statuses, features, own_fields) = tokio::join!(
+        let (configuration, statuses, features, special_fields) = tokio::join!(
             self.get::<Configuration>(&path, &[]),
             self.get::<Vec<RawStatus>>("/rest/api/3/status", &[]),
             self.features(id),
-            self.own_fields(),
+            self.flag_and_sprint_fields(),
         );
         let (configuration, features) = (configuration?, features?);
-        let (flag, sprint_field) = own_fields?;
+        let (flag, sprint_field) = special_fields?;
         let (sprints, backlog, ranked) = tokio::join!(
             self.sprints_if_used(id, features.as_ref()),
             self.has_backlog(id, features.as_ref()),
@@ -194,14 +205,13 @@ impl Jira {
             estimate: estimate(configuration.estimation),
             flag,
             sprint_field,
-            filter: filter.filter(|filter: &String| !filter.is_empty()),
+            filter_jql: filter.filter(|filter: &String| !filter.is_empty()),
             sprints: sprints?,
             backlog: backlog?,
             ranked: ranked?,
         })
     }
 
-    /// The running and planned sprints. Empty if the board has no sprints.
     pub async fn sprints(&self, id: &BoardId) -> Result<Option<Sprints>, JiraError> {
         let path = format!("/rest/agile/1.0/board/{}/sprint", id.as_str());
         let raw = self
@@ -222,7 +232,6 @@ impl Jira {
         }))
     }
 
-    /// What I may do in a project.
     pub async fn rights(&self, project: &ProjectId) -> Result<Rights, JiraError> {
         let query = [
             ("projectId", project.as_str()),
@@ -244,20 +253,18 @@ impl Jira {
         })
     }
 
-    /// The fields that mark an item as blocked, and that hold its sprint.
-    /// Their ids differ per site.
-    async fn own_fields(&self) -> Result<(Option<FieldId>, Option<FieldId>), JiraError> {
+    async fn flag_and_sprint_fields(
+        &self,
+    ) -> Result<(Option<FieldId>, Option<FieldId>), JiraError> {
         let fields: Vec<SiteField> = self.get("/rest/api/3/field", &[]).await?;
-        let named = |name: &str| {
-            let field = fields
-                .iter()
-                .find(|field| field.untranslated_name.as_ref().unwrap_or(&field.name) == name)?;
+        let find = |is_wanted: fn(&SiteField) -> bool| {
+            let field = fields.iter().find(|field| is_wanted(field))?;
             Some(FieldId::new(&field.id))
         };
-        Ok((named("Flagged"), named("Sprint")))
+        Ok((find(SiteField::is_flag), find(SiteField::is_sprint)))
     }
 
-    /// What is turned on. Only boards that a team manages itself have this.
+    /// Jira only answers this for boards that a team manages itself.
     async fn features(&self, id: &BoardId) -> Result<Option<Features>, JiraError> {
         let path = format!("/rest/agile/1.0/board/{}/features", id.as_str());
         match self.get(&path, &[]).await {
@@ -295,8 +302,7 @@ impl Jira {
         }
     }
 
-    /// Whether the board is sorted by rank, so that people can change the
-    /// order. If I may not see the filter, Jira decides when I try.
+    /// If I may not see the filter, Jira decides when I try to change the order.
     async fn is_ranked(&self, filter: Option<&Reference>) -> Result<bool, JiraError> {
         let Some(filter) = filter else {
             return Ok(true);
@@ -309,7 +315,6 @@ impl Jira {
         }
     }
 
-    /// Asks for every page of a list.
     async fn pages<T: DeserializeOwned>(
         &self,
         path: &str,

@@ -5,7 +5,7 @@ use std::time::Instant;
 use rules::{Group, ItemId, Person, SprintId, StatusId, Text};
 
 use super::OpenBoard;
-use crate::change::{Answer, Change, Field, Side, Target};
+use crate::change::{Answer, Change, Field, Target};
 
 /// Tells one change from another when its answer arrives.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -39,10 +39,10 @@ pub enum Progress {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Before {
     Status(StatusId),
-    Place { after: Option<ItemId> },
+    Order(Vec<ItemId>),
     Person(Option<Person>),
     Sprint(Option<SprintId>),
-    OnBoard,
+    Unknown,
 }
 
 impl OpenBoard {
@@ -192,20 +192,15 @@ impl OpenBoard {
     /// What this change replaces, after the ones that came earlier.
     fn before(&self, change: &Change, earlier: &[Pending]) -> Before {
         let Some(item) = self.item_with(change.item(), earlier) else {
-            return Before::OnBoard;
+            return Before::Unknown;
         };
         match change {
             Change::Move {
                 to: Target::Column(_) | Target::Status(_),
                 ..
             } => Before::Status(item.status.clone()),
-            Change::Move { .. } if self.board.sprints.is_some() => {
-                Before::Sprint(item.sprint.clone())
-            }
-            Change::Move { .. } => Before::OnBoard,
-            Change::Rank { item, .. } => Before::Place {
-                after: neighbor(&self.order_with(earlier), item, Side::Before),
-            },
+            Change::Move { .. } => Before::Sprint(item.sprint.clone()),
+            Change::Rank { .. } => Before::Order(self.ranked_order(earlier)),
             Change::AssignToMe { .. } => Before::Person(item.person.clone()),
         }
     }
@@ -230,16 +225,6 @@ fn in_same_queue(first: &Change, second: &Change) -> bool {
 
 pub(super) fn is_saved(pending: &Pending) -> bool {
     matches!(pending.progress, Progress::Saved { .. })
-}
-
-/// The item directly before or after this one.
-pub(super) fn neighbor(order: &[ItemId], item: &ItemId, side: Side) -> Option<ItemId> {
-    let position = order.iter().position(|id| id == item)?;
-    let beside = match side {
-        Side::Before => position.checked_sub(1)?,
-        Side::After => position + 1,
-    };
-    order.get(beside).cloned()
 }
 
 #[cfg(test)]
@@ -346,20 +331,6 @@ mod tests {
         open.change(rank("2", "1"));
 
         assert_eq!(open.take_turn().len(), 2);
-    }
-
-    #[test]
-    fn finds_the_item_beside_another() {
-        let order = ["1", "2", "3"].map(ItemId::new);
-        let beside = |id: &str, side| {
-            neighbor(&order, &ItemId::new(id), side).map(|id| id.as_str().to_owned())
-        };
-
-        assert_eq!(beside("2", Side::Before).as_deref(), Some("1"));
-        assert_eq!(beside("2", Side::After).as_deref(), Some("3"));
-        assert_eq!(beside("1", Side::Before), None);
-        assert_eq!(beside("3", Side::After), None);
-        assert_eq!(beside("gone", Side::After), None);
     }
 
     #[test]
