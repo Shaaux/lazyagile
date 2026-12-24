@@ -1,9 +1,14 @@
 name: Checks
 
+# Every job always starts, because a merge waits for all three. The steps that
+# a change doesn't need are skipped. The weekly run does everything.
+
 on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: "17 4 * * 1"
 
 permissions:
   contents: read
@@ -14,87 +19,99 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  changes:
-    name: What changed
-    uses: $/.github/workflows/changes.yml
-
-  # Not a matrix, because a skipped matrix never reports the names that a merge waits for.
-  linux:
-    name: Rust on Linux
-    needs: changes
-    # A skipped job counts as passed, so it only skips on a clear "false".
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+  rust:
+    name: Rust
     runs-on: ubuntu-26.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: rustup toolchain install # the version in rust-toolchain.toml
-      - run: cargo fmt --all --check
-      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: cargo test --workspace --locked
-
-  macos:
-    name: Rust on macOS
-    needs: changes
-    # GitHub has too few Macs, so a merge doesn't wait for one. A release does.
-    if: ${{ !cancelled() && github.event_name == 'push' && needs.changes.outputs.code != 'false' }}
-    runs-on: macos-26
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: rustup toolchain install # the version in rust-toolchain.toml
-      - run: cargo fmt --all --check
-      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: cargo test --workspace --locked
-
-  dependencies:
-    name: Dependencies
-    needs: changes
-    # A skipped job counts as passed, so it only skips on a clear "false".
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
-    runs-on: ubuntu-26.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
-
-  project:
-    name: Our own rules
-    runs-on: ubuntu-26.04
-    timeout-minutes: 10
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Dependency log and documents
-        run: python3 tools/check_project.py
-      - name: Commits
-        if: github.event_name == 'pull_request'
+      - name: What changed?
+        id: changed
         env:
-          COMMITS: ${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}
-        run: python3 tools/check_project.py --commits "$COMMITS"
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: tools/changes.sh "$BASE" >> "$GITHUB_OUTPUT"
+      - if: steps.changed.outputs.code == 'true'
+        run: rustup toolchain install # the version in rust-toolchain.toml
+      - if: steps.changed.outputs.code == 'true'
+        run: cargo fmt --all --check
+      - if: steps.changed.outputs.code == 'true'
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - if: steps.changed.outputs.code == 'true'
+        run: cargo test --workspace --locked
+      # Breaks the code on purpose, to see if a test fails.
+      - name: Get cargo-mutants
+        if: steps.changed.outputs.code == 'true' && github.event_name != 'push'
+        run: cargo install cargo-mutants --version 27.1.0 --locked
+      - name: Test the tests of the changed lines
+        if: steps.changed.outputs.code == 'true' && github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git diff "$BASE...HEAD" > "$RUNNER_TEMP/changes.diff"
+          cargo mutants --workspace --in-diff "$RUNNER_TEMP/changes.diff"
+      - name: Test all tests
+        if: github.event_name == 'schedule'
+        run: cargo mutants --workspace
 
-  workflows:
-    name: Workflows
-    needs: changes
-    # A skipped job counts as passed, so it only skips on a clear "false".
-    if: ${{ !cancelled() && needs.changes.outputs.workflows != 'false' }}
+  project:
+    name: Project
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: |
+          fetch-depth: 0
+      - name: What changed?
+        id: changed
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: tools/changes.sh "$BASE" >> "$GITHUB_OUTPUT"
+      # Each check runs even if another one failed, so that one run shows every problem.
+      - name: Our own rules
+        run: python3 tools/check_project.py
+      - name: Commits
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        env:
+          COMMITS: ${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}
+        run: python3 tools/check_project.py --commits "$COMMITS"
+      - name: Dependencies
+        if: ${{ !cancelled() && steps.changed.outputs.code == 'true' }}
+        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+      - name: Workflows
+        if: ${{ !cancelled() && steps.changed.outputs.workflows == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }} # zizmor looks up the versions of actions
+        run: |
           python3 -m venv "$RUNNER_TEMP/tools"
           "$RUNNER_TEMP/tools/bin/pip" install --require-hashes --no-deps -r tools/requirements.txt
-      - env:
-          GH_TOKEN: ${{ github.token }} # zizmor looks up the versions of actions
-        run: '"$RUNNER_TEMP/tools/bin/zizmor" --persona pedantic .github'
+          "$RUNNER_TEMP/tools/bin/zizmor" --persona pedantic .github
+
+  security:
+    name: Security
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write # to report what CodeQL finds
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: What changed?
+        id: changed
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: tools/changes.sh "$BASE" >> "$GITHUB_OUTPUT"
+      # Code scanning compares a pull request with main, so both languages always run together.
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        if: steps.changed.outputs.code == 'true' || steps.changed.outputs.workflows == 'true'
+        with:
+          languages: actions, rust
+          build-mode: none
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        if: steps.changed.outputs.code == 'true' || steps.changed.outputs.workflows == 'true'

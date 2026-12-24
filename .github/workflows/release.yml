@@ -54,6 +54,9 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install && rustup target add "$TARGET"
+      - name: Get the C compiler that our encryption library needs
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install --yes musl-tools
       - run: cargo build --release --locked --package lazyagile --target "$TARGET"
       - name: Pack
         run: |
