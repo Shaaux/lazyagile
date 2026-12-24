@@ -12,5 +12,5 @@ tags: [requirements, story]
 # E17-10 Be encrypted from the start
 
 As a host, I want HTTPS without extra work, so that every server is encrypted.
-- The server gets and renews its certificate automatically. See [[0027-certificate-by-itself|ADR-0027]].
+- Caddy starts along with the server, and gets and renews the certificate automatically. See [[0049-caddy-for-https|ADR-0049]].
 - I can use my own certificate instead.

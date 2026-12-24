@@ -14,4 +14,4 @@ tags: [requirements, story]
 As a host, I want to update by starting a newer version, so that updating is easy.
 - The server updates the database automatically. *(suggested)*
 - With several servers side by side there is no downtime.
-- If an update fails, the data stays as it was. *(suggested)*
+- If an update fails, no data is lost and the previous version still works. *(suggested)*

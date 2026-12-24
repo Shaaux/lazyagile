@@ -1,0 +1,23 @@
+flowchart LR
+    accTitle: What runs where with one server of our own?
+    subgraph laptop["«device» Laptop, one per person"]
+        app["«artifact»<br>lazyagile"]
+    end
+    subgraph host["«device» Server"]
+        subgraph docker["«executionEnvironment» Docker Compose"]
+            caddy["«artifact»<br>Caddy image"]
+            cert["«artifact»<br>folder with certificate"]
+            srv["«artifact»<br>lazyagile-server image"]
+            db["«artifact»<br>Postgres image"]
+            files["«artifact»<br>folder with attachments"]
+            key["«artifact»<br>private folder with key"]
+        end
+    end
+    provider["«device» Git provider, single sign-on<br>and certificate issuer"]
+    laptop ---|"«protocol» HTTPS and websocket, port 443"| host
+    host ---|"«protocol» HTTPS"| provider
+    caddy -. "«use»" .-> cert
+    caddy -. "«use»" .-> srv
+    srv -. "«use»" .-> db
+    srv -. "«use»" .-> files
+    srv -. "«use»" .-> key

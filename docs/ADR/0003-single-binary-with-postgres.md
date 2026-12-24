@@ -3,6 +3,7 @@ id: ADR-0003
 title: "Single server binary with Postgres"
 status: accepted
 date: 2026-12-22
+status_note: "Caddy runs beside it for HTTPS, see ADR-0049"
 tags: [adr, architecture, database]
 ---
 
@@ -23,5 +24,5 @@ tags: [adr, architecture, database]
 | Distributed SQLite (rqlite, Turso) | More moving parts than needed |
 
 ## Consequences
-- Self-hosters run two parts, started with one Docker Compose command.
+- Self-hosters run the server, Postgres and Caddy, started with one Docker Compose command.
 - They handle Postgres backups and major upgrades.

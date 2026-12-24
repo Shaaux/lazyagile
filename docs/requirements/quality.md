@@ -11,7 +11,7 @@ tags: [requirements]
 These apply to every epic. The prototype covers none of them, so everything without a link to an ADR is *(suggested)*, including the numbers. For Q-17, the operating systems are decided but the processors are not.
 
 ## Security
-- **Q-1** All traffic is encrypted, and plain HTTP isn't an option. See [[E17-10-be-encrypted-from-the-start|E17-10]]. ([[0013-https-json-and-a-websocket|ADR-0013]])
+- **Q-1** All traffic between computers is encrypted, and plain HTTP isn't an option. See [[E17-10-be-encrypted-from-the-start|E17-10]]. ([[0013-https-json-and-a-websocket|ADR-0013]])
 - **Q-2** Lazyagile stores no passwords. ([[0021-identity-and-teams-from-a-provider|ADR-0021]])
 - **Q-3** The app keeps tokens in the system's keychain, or in a file only the user can read.
 - **Q-4** Tokens and secrets never appear in logs, error messages or command history.
@@ -30,7 +30,7 @@ Measured on an ordinary laptop in a 120 by 34 window, with 50 ms to the server.
 - **Q-14** One small server (2 cores, 2 GB) handles 200 people at once.
 
 ## Reliability
-- **Q-15** When two people change the same item, nobody loses a change without being told. Jira can't guarantee this for texts saved at almost the same moment, see [[E05-6-write-at-the-same-time-as-someone-else|E05-6]].
+- **Q-15** When two people change the same item, nobody loses a change without being told. Jira can't guarantee this for texts and settings saved at almost the same moment, see [[E05-6-write-at-the-same-time-as-someone-else|E05-6]].
 - **Q-16** After a crash the terminal still works, and a message says where to report it.
 
 ## Compatibility

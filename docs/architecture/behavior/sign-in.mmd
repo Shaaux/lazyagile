@@ -1,0 +1,35 @@
+sequenceDiagram
+    accTitle: How does someone sign in to our own server?
+    actor M as : TeamMember
+    participant A as : App
+    participant S as : Server
+    participant P as : SignInProvider
+    M-)+A: login(address)
+    A->>+S: startSignIn(app's secret, hashed)
+    S--)-A: web address, short code
+    A-)M: show address and code
+    par in the browser
+        M->>+S: open the address
+        S--)-M: page that asks for the code
+        M->>+S: type the code
+        S--)-M: go to the provider, cookie for this browser
+        M->>+P: sign in and allow
+        P--)-M: back to the server, with a one-time code or a refusal
+        M->>+S: one-time code, cookie
+        S->>S: is this the same browser?
+        S->>+P: exchange(one-time code)
+        P--)-S: who this is, and their teams
+        S--)-M: page: return to the terminal, or why not
+    and in the app, every 2 s, at most 10 min
+        A->>+S: finished?(app's secret)
+        S--)-A: not yet, refused, or session token
+    end
+    alt session token
+        A->>A: save(token) in the keychain
+        A-)M: show Home
+    else refused, or not a member of the company
+        A-)M: say why, and offer to try again
+    else 10 min passed
+        A-)M: say that the code expired
+    end
+    deactivate A

@@ -4,6 +4,7 @@ title: "The server gets its own HTTPS certificate"
 status: accepted
 date: 2026-12-23
 amends: ADR-0013
+status_note: "Caddy does this, see ADR-0049"
 tags: [adr, hosting, security]
 ---
 

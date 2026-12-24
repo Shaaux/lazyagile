@@ -38,8 +38,9 @@ This is our analysis step, and the most important one.
 
 ## 3. System design
 **Architecture**
-- We draw the overall architecture with C4.
-- Where C4 isn't enough we use other models, possibly 4+1.
+- We draw the overall [[architecture]] with C4, from the surroundings down to the parts inside each program.
+- UML shows behavior and what runs where. We don't use 4+1.
+- [[rules-for-every-part]] holds what applies everywhere, such as errors and security.
 
 **Design**
 - We design the software and all user stories on top of the architecture.
@@ -73,8 +74,3 @@ We need these first:
 
 ## 7. Maintenance and support
 - We release updates and bug fixes. New features go through the same stages on a smaller scale. *(suggested)*
-
-## Open questions
-| Question | Suggestion |
-|---|---|
-| Do we need 4+1 next to C4? | Decide when we start on the architecture. |
