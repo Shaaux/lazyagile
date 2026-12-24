@@ -1,26 +1,25 @@
+use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use insta::assert_snapshot;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Cell;
-use ratatui::layout::Size;
 use ratatui::style::Color;
-use rules::{Estimate, Group, Item, Priority, Sprints, Text};
+use rules::{Board, BoardId, Estimate, Group, Item, Priority, ProjectId, Rights, Sprints, Text};
 
 use super::draw;
-use crate::board::sample::{column, item, me, open, person, status, subtask};
-use crate::board::{OpenBoard, sample};
-use crate::state::{Connection, Now, State, Window};
+use crate::account::{Account, Token};
+use crate::board::OpenBoard;
+use crate::board::sample::{
+    board as sample_board, column, item, me, open, person, status, subtask,
+};
+use crate::jira::{Address, BoardName};
+use crate::state::{BoardList, Connection, SignIn, State, Step, Window, sample};
+use crate::text_field::TextField;
 
 fn state(board: Option<OpenBoard>, width: u16, height: u16) -> State {
-    let now = Now {
-        instant: Instant::now(),
-        time: "2026-12-24T12:00:00+01:00[Europe/Amsterdam]"
-            .parse()
-            .unwrap(),
-    };
-    let mut state = State::new(now, Size::new(width, height));
+    let mut state = sample::state(width, height);
     state.connection = Connection::Live {
         checked: state.now.instant,
     };
@@ -209,6 +208,7 @@ fn the_list_of_keys() {
 fn before_the_board_is_there() {
     let mut state = state(None, 80, 20);
     state.connection = Connection::Connecting;
+    state.next_board = Some(BoardId::new("7"));
 
     assert_snapshot!(picture(&state));
 }
@@ -249,7 +249,10 @@ fn says_how_the_connection_is() {
             },
             "● Jira asked us to wait 20s",
         ),
-        (Connection::Lost, "● no connection, trying again"),
+        (
+            Connection::Lost { until: now },
+            "● no connection, trying again",
+        ),
         (Connection::SignedOut, "● signed out of Jira"),
     ] {
         state.connection = connection;
@@ -338,7 +341,7 @@ fn an_estimate_beside_a_long_number_gets_a_line_of_its_own() {
 
 #[test]
 fn a_board_without_items_is_empty() {
-    let mut board = OpenBoard::new(sample::board(), me(), Instant::now());
+    let mut board = OpenBoard::new(sample_board(), me(), Instant::now());
     board.order_loaded(vec![]);
 
     let screen = screen(&state(Some(board), 80, 20));
@@ -363,13 +366,13 @@ fn a_long_number_without_an_estimate_leaves_no_empty_line() {
 
 #[test]
 fn a_board_that_is_still_loading_is_not_empty() {
-    let board = OpenBoard::new(sample::board(), me(), Instant::now());
+    let board = OpenBoard::new(sample_board(), me(), Instant::now());
     let numbers: Vec<_> = ["1", "2", "3"].map(rules::ItemId::new).into();
     let before = screen(&state(Some(board), 80, 20));
     assert!(before.contains("Loading the board"), "{before}");
     assert!(!before.contains("empty") && !before.contains("to go"));
 
-    let mut board = OpenBoard::new(sample::board(), me(), Instant::now());
+    let mut board = OpenBoard::new(sample_board(), me(), Instant::now());
     board.order_loaded(numbers.clone());
     let mut state = state(Some(board), 80, 20);
 
@@ -400,4 +403,158 @@ fn text_on_a_color_of_ours_has_a_color_of_ours_too() {
         board = state.board.unwrap();
         board.move_cursor_right(1);
     }
+}
+fn window(window: Window, width: u16, height: u16) -> State {
+    let mut state = state(None, width, height);
+    state.windows = vec![window];
+    state
+}
+
+fn sign_in_at(step: Step) -> SignIn {
+    let mut sign_in = SignIn {
+        step,
+        address: TextField::new("acme.atlassian.net"),
+        email: TextField::new("me@acme.test"),
+        token: TextField::new("secret token"),
+        expires: TextField::new("2027-03-01"),
+        address_in_question: Address::read("acme.atlassian.net").ok(),
+        ..SignIn::default()
+    };
+    if let Some(field) = sign_in.active_field() {
+        field.press("left");
+    }
+    sign_in
+}
+
+#[test]
+fn signing_in() {
+    let mut sign_in = sign_in_at(Step::Token);
+    sign_in.problem = Some("Paste a token.".into());
+    let state = window(Window::SignIn(Box::new(sign_in)), 60, 20);
+
+    assert_snapshot!(picture(&state));
+}
+
+#[test]
+fn a_token_never_shows() {
+    let steps = [
+        Step::Address,
+        Step::Trust,
+        Step::Email,
+        Step::Token,
+        Step::Expires,
+    ];
+    for step in steps {
+        for waiting in [false, true] {
+            let mut sign_in = sign_in_at(step);
+            sign_in.waiting = waiting;
+            let state = window(Window::SignIn(Box::new(sign_in)), 100, 30);
+            let screen = screen(&state);
+            assert!(!screen.contains("secret"), "{step:?}");
+            assert!(screen.contains("••••••••••••"), "{step:?}");
+            assert_eq!(screen.contains("Asking acme.atlassian.net"), waiting);
+        }
+    }
+}
+
+#[test]
+fn a_long_answer_shows_the_part_at_the_cursor() {
+    let mut sign_in = sign_in_at(Step::Address);
+    sign_in.address = TextField::new(format!("{}end", "x".repeat(200)));
+    let screen = screen(&window(Window::SignIn(Box::new(sign_in)), 60, 20));
+
+    let line = screen
+        .lines()
+        .find(|line| line.contains("Address"))
+        .unwrap();
+    assert!(line.contains("xend  "), "{line}");
+}
+
+#[test]
+fn the_question_about_a_file() {
+    let token = Token::new("secret");
+
+    assert_snapshot!(screen(&window(Window::KeepInFile(token), 80, 20)));
+}
+
+#[test]
+fn the_list_of_boards() {
+    let entry = |id: &str, name: &str| BoardName {
+        id: BoardId::new(id),
+        name: Text::clean(name),
+    };
+    let mut names = vec![
+        entry("7", "Platform"),
+        entry("8", "Website"),
+        entry("9", "Apps"),
+    ];
+    names.extend((10..14).map(|id| entry(&id.to_string(), "Another board")));
+    let without_sprints = Board {
+        sprints: None,
+        ..sample_board()
+    };
+    let list = BoardList {
+        names: Some(names),
+        details: HashMap::from([
+            (BoardId::new("7"), sample_board()),
+            (BoardId::new("8"), without_sprints),
+        ]),
+        selected: 1,
+    };
+    let state = window(Window::Boards(list), 80, 20);
+    assert_eq!(super::boards_that_fit(state.size), 5);
+
+    assert_snapshot!(picture(&state));
+}
+
+#[test]
+fn a_list_without_boards() {
+    let list = |names| {
+        screen(&window(
+            Window::Boards(BoardList {
+                names,
+                ..BoardList::default()
+            }),
+            80,
+            20,
+        ))
+    };
+
+    assert!(list(None).contains("Asking Jira for your boards"));
+    assert!(list(Some(vec![])).contains("Jira shows you no boards"));
+}
+
+#[test]
+fn my_account_and_the_people_on_the_board() {
+    let mut state = state(Some(open(items())), 80, 30);
+    state.me = Some(me());
+    state.account = Some(Account {
+        address: Address::read("acme.atlassian.net").unwrap(),
+        email: "me@acme.test".into(),
+        expires: "2027-03-01".parse().unwrap(),
+    });
+    let rights = Rights {
+        move_items: true,
+        assign: true,
+        order: false,
+    };
+    state
+        .board
+        .as_mut()
+        .unwrap()
+        .rights
+        .insert(ProjectId::new("LA"), rights);
+    state.windows = vec![Window::Account { top: 0 }];
+
+    assert_snapshot!(screen(&state));
+}
+
+#[test]
+fn says_what_happens_before_the_board_is_there() {
+    let mut state = state(None, 80, 20);
+    assert!(screen(&state).contains("Starting"));
+    state.connection = Connection::Lost {
+        until: state.now.instant,
+    };
+    assert!(screen(&state).contains("Lazyagile keeps trying"));
 }

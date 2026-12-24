@@ -49,6 +49,16 @@ impl Jira {
         Ok((jira, me))
     }
 
+    #[cfg(test)]
+    pub fn signed_in_for_test(site: Site) -> Self {
+        Self {
+            client: client(REQUEST_TIMEOUT).unwrap(),
+            site,
+            email: "me@acme.test".into(),
+            token: Token::new("secret"),
+        }
+    }
+
     async fn who_am_i(&self) -> Result<Person, JiraError> {
         let request = self.request(Method::GET, "/rest/api/3/myself");
         let response = error::send(request).await?;

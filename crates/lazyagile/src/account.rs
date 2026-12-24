@@ -2,7 +2,7 @@ use std::fmt;
 
 use jiff::civil::Date;
 
-use crate::jira::Site;
+use crate::jira::Address;
 
 #[derive(Clone, PartialEq, Eq)]
 pub struct Token(String);
@@ -25,7 +25,7 @@ impl fmt::Debug for Token {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Account {
-    pub site: Site,
+    pub address: Address,
     pub email: String,
     /// Jira doesn't say when a token expires, so I typed this.
     pub expires: Date,

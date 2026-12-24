@@ -23,6 +23,19 @@ pub enum JiraError {
     Unexpected,
 }
 
+impl JiraError {
+    pub fn explain(&self) -> String {
+        match self {
+            Self::NoConnection => "No connection to Jira.".into(),
+            Self::SignedOut => "Jira doesn't know who you are.".into(),
+            Self::NotAllowed(reason) | Self::Refused(reason) => reason.as_str().into(),
+            Self::NotFound => "Jira can't find this.".into(),
+            Self::SlowDown(time) => format!("Jira asked us to wait {} s.", time.as_secs()),
+            Self::Unexpected => "Lazyagile can't read Jira's answer.".into(),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ChangeError {
     NeedsFields(Text, Vec<Field>),

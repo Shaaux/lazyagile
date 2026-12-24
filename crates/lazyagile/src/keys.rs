@@ -15,6 +15,10 @@ pub enum Action {
     First,
     Last,
     FoldSubtasks,
+    ShowBoards,
+    ShowAccount,
+    Enter,
+    Yes,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -62,15 +66,30 @@ impl Tab {
 pub enum Place {
     Everywhere,
     Board,
-    Keys,
+    Reading,
+    Boards,
+    Text,
+    Question,
 }
 
 impl Place {
+    pub const ALL: [Self; 6] = [
+        Self::Board,
+        Self::Everywhere,
+        Self::Boards,
+        Self::Text,
+        Self::Question,
+        Self::Reading,
+    ];
+
     pub fn name(self) -> &'static str {
         match self {
             Self::Everywhere => "Everywhere",
             Self::Board => "On the board",
-            Self::Keys => "In this list",
+            Self::Reading => "In a list like this",
+            Self::Boards => "In the list of boards",
+            Self::Text => "While typing",
+            Self::Question => "At a question",
         }
     }
 }
@@ -123,17 +142,49 @@ pub const KEYS: &[Entry] = &[
         Some("subtasks"),
     ),
     entry(
-        Place::Keys,
+        Place::Reading,
         &[("j", Action::Down), ("k", Action::Up)],
         "down, up",
         Some("down, up"),
     ),
     entry(
-        Place::Keys,
+        Place::Reading,
         &[("gg", Action::First), ("G", Action::Last)],
         "to the top, to the end",
         None,
     ),
+    entry(
+        Place::Boards,
+        &[("j", Action::Down), ("k", Action::Up)],
+        "next board, previous board",
+        Some("board"),
+    ),
+    entry(
+        Place::Boards,
+        &[("gg", Action::First), ("G", Action::Last)],
+        "first board, last board",
+        None,
+    ),
+    entry(
+        Place::Boards,
+        &[("enter", Action::Enter)],
+        "open the board",
+        Some("open"),
+    ),
+    entry(
+        Place::Text,
+        &[("enter", Action::Enter)],
+        "go on",
+        Some("go on"),
+    ),
+    entry(
+        Place::Text,
+        &[("esc", Action::Back)],
+        "go back",
+        Some("back"),
+    ),
+    entry(Place::Question, &[("y", Action::Yes)], "yes", Some("yes")),
+    entry(Place::Question, &[("n", Action::Back)], "no", Some("no")),
     entry(
         Place::Everywhere,
         &[
@@ -151,6 +202,18 @@ pub const KEYS: &[Entry] = &[
         Place::Everywhere,
         &[("gt", Action::NextTab), ("gT", Action::PreviousTab)],
         "next tab, previous tab",
+        None,
+    ),
+    entry(
+        Place::Everywhere,
+        &[("S", Action::ShowBoards)],
+        "pick another board",
+        None,
+    ),
+    entry(
+        Place::Everywhere,
+        &[(",", Action::ShowAccount)],
+        "my account, and who works on this board",
         None,
     ),
     entry(
@@ -181,10 +244,12 @@ pub enum Found {
 }
 
 pub fn find(typed: &str, place: Place) -> Found {
+    let at_question = place == Place::Question;
     let keys = |place| {
         KEYS.iter()
             .filter(move |entry| entry.place == place)
             .flat_map(|entry| entry.keys)
+            .filter(move |(_, action)| !at_question || answers_question(*action))
     };
     let found = keys(place)
         .chain(keys(Place::Everywhere))
@@ -200,6 +265,10 @@ pub fn find(typed: &str, place: Place) -> Found {
     } else {
         Found::Nothing
     }
+}
+
+fn answers_question(action: Action) -> bool {
+    matches!(action, Action::Yes | Action::Back | Action::Quit)
 }
 
 fn is_two_key_sequence(key: &str) -> bool {
@@ -241,7 +310,7 @@ mod tests {
 
     #[test]
     fn no_key_is_used_twice_in_one_place() {
-        for place in [Place::Everywhere, Place::Board, Place::Keys] {
+        for place in Place::ALL {
             let keys: Vec<_> = KEYS
                 .iter()
                 .filter(|entry| entry.place == place)
@@ -261,13 +330,13 @@ mod tests {
             }
         }
         assert_eq!(find("q", Place::Board), Found::Action(Action::Back));
-        assert_eq!(find("z", Place::Keys), Found::Nothing);
+        assert_eq!(find("z", Place::Reading), Found::Nothing);
     }
 
     #[test]
     fn waits_for_the_second_key() {
         assert_eq!(find("g", Place::Board), Found::FirstOfTwo);
-        assert_eq!(find("g", Place::Keys), Found::FirstOfTwo);
+        assert_eq!(find("g", Place::Reading), Found::FirstOfTwo);
         assert_eq!(find("gx", Place::Board), Found::Nothing);
         assert_eq!(find("e", Place::Board), Found::Nothing);
         assert_eq!(find("x", Place::Board), Found::Nothing);
@@ -275,7 +344,7 @@ mod tests {
 
     #[test]
     fn a_repeated_first_key_always_does_something() {
-        for place in [Place::Board, Place::Keys] {
+        for place in [Place::Board, Place::Reading, Place::Boards] {
             assert_eq!(find("gg", place), Found::Action(Action::First));
         }
     }

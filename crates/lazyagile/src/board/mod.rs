@@ -118,6 +118,10 @@ impl OpenBoard {
         self.saved.get(id)
     }
 
+    pub fn items(&self) -> impl Iterator<Item = &Item> {
+        self.saved.values()
+    }
+
     pub fn order_loaded(&mut self, order: Vec<ItemId>) {
         self.order_known = true;
         self.order = order;

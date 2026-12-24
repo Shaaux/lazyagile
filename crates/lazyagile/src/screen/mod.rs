@@ -1,9 +1,11 @@
 //! Draws the state. Nothing here changes it.
 
 mod board;
+mod boards;
 mod bottom;
 mod card;
-mod keys;
+mod reading;
+mod sign_in;
 #[cfg(test)]
 mod tests;
 mod text;
@@ -11,13 +13,15 @@ mod top;
 
 use ratatui::Frame;
 use ratatui::buffer::Buffer;
-use ratatui::layout::Rect;
+use ratatui::layout::{Rect, Size};
 use ratatui::text::{Line, Span};
+use ratatui::widgets::{Block, BorderType, Clear, Widget};
 
-use crate::state::{State, Window};
+use crate::state::{Connection, State, Window};
 use crate::theme::{self, Role};
 
-pub use keys::hidden_lines as hidden_lines_of_keys;
+pub use boards::boards_that_fit;
+pub use reading::hidden_lines;
 
 const SMALLEST_WINDOW: (u16, u16) = (60, 20);
 const WIDE_WINDOW: u16 = 110;
@@ -33,14 +37,79 @@ pub fn draw(state: &State, frame: &mut Frame) {
     top::draw(state, top, buffer);
     match &state.board {
         Some(board) => board::draw(state, board, middle, buffer),
-        None => put(buffer, middle, 2, 1, "Loading the board"),
+        None => put(buffer, middle, 2, 1, text_without_board(state)),
     }
     for window in &state.windows {
         match window {
-            Window::Keys { top } => keys::draw(*top, middle, buffer),
+            Window::Keys { top } => {
+                reading::draw("All keys", reading::lines_of_keys(), *top, middle, buffer);
+            }
+            Window::Account { top } => {
+                let lines = reading::lines_of_account(state);
+                reading::draw("Account and people", lines, *top, middle, buffer);
+            }
+            Window::Boards(list) => {
+                boards::draw(list, state.board.is_some(), middle, buffer);
+            }
+            Window::SignIn(sign_in) => sign_in::draw(sign_in, middle, buffer),
+            Window::KeepInFile(_) => sign_in::draw_question_about_file(middle, buffer),
         }
     }
     bottom::draw(state, bottom, buffer);
+}
+
+fn text_without_board(state: &State) -> &'static str {
+    match state.connection {
+        Connection::Lost { .. } => "Jira doesn't answer. Lazyagile keeps trying.",
+        Connection::SignedOut => "",
+        Connection::Connecting | Connection::Live { .. } | Connection::Slowed { .. } => {
+            if state.next_board.is_some() {
+                "Loading the board"
+            } else {
+                "Starting"
+            }
+        }
+    }
+}
+
+fn frame(title: &str, area: Rect, buffer: &mut Buffer) -> Rect {
+    Clear.render(area, buffer);
+    let block = Block::bordered()
+        .border_type(BorderType::Rounded)
+        .border_style(Role::Focus.style())
+        .title(Line::from(bold(format!(" {title} "))));
+    let inside = block.inner(area);
+    block.render(area, buffer);
+    inside
+}
+
+fn list_frame(
+    title: &str,
+    can_close: bool,
+    lines_below: usize,
+    area: Rect,
+    buffer: &mut Buffer,
+) -> Rect {
+    let area = Rect {
+        x: area.x + 1,
+        width: area.width - 2,
+        ..area
+    };
+    let inside = frame(title, area, buffer);
+    if can_close {
+        let back = Line::from(vec![quiet(" "), key("q"), quiet(" back ")]);
+        put_right(buffer, area, 2, 0, back);
+    }
+    if lines_below > 0 {
+        let more = quiet(format!(" {lines_below} more ")).into();
+        put_right(buffer, area, 2, area.height - 1, more);
+    }
+    inside
+}
+
+fn middle_of_screen(screen: Size) -> Rect {
+    let [_, middle, _] = top_middle_bottom(Rect::new(0, 0, screen.width, screen.height));
+    middle
 }
 
 fn top_middle_bottom(area: Rect) -> [Rect; 3] {
