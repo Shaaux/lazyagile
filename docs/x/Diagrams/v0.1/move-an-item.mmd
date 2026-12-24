@@ -1,0 +1,49 @@
+sequenceDiagram
+    accTitle: What happens when I move a card to another column?
+    actor M as : TeamMember
+    participant S as : State
+    participant T as : Tasks
+    participant J as : JiraCloud
+    M-)S: L
+    activate S
+    S-)M: card in the next column
+    S-)T: send(move)
+    deactivate S
+    activate T
+    T->>+J: item, and which moves are allowed
+    J--)-T: item and moves
+    break it is already there, or no move leads there
+        T-)S: saved, or refused(reason)
+        S-)M: card stays, or goes back with the reason
+        Note over M,J: Nothing was sent
+    end
+    opt the move requires fields
+        T-)S: needsFields(fields)
+        deactivate T
+        S-)M: one question per field
+        M-)S: answers
+        S-)T: send(move, answers)
+        activate T
+        opt a field does not belong to the move
+            T->>+J: save it on the item
+            J--)-T: done, or as below
+        end
+    end
+    T->>+J: move(item, answers)
+    alt moved
+        J--)T: done
+        T-)S: saved(new status)
+        opt nobody has it, and it went from To do to In progress
+            S-)M: my name on the card
+            S-)T: send(assign me)
+        end
+    else refused
+        J--)T: reason, sometimes with a field
+        T-)S: needsFields, or refused(reason)
+        S-)M: question, or card back and the reason
+    else no clear answer
+        J--)-T: nothing in 10 s, or something unreadable
+        T-)S: unclear
+        S-)M: card stays, until a check shows what happened
+    end
+    deactivate T

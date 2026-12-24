@@ -1,0 +1,24 @@
+flowchart TB
+    accTitle: What does a key press do?
+    start@{ shape: sm-circ, label: " " }
+    text@{ shape: rounded, label: "Change the text" }
+    find@{ shape: rounded, label: "Look the key up, topmost window first" }
+    found@{ shape: diam, label: " " }
+    begin@{ shape: rounded, label: "Wait for the second key" }
+    run@{ shape: rounded, label: "Do the action" }
+    say@{ shape: rounded, label: "Say that it does nothing here, or that I lack the right" }
+    merge@{ shape: diam, label: " " }
+    draw@{ shape: rounded, label: "Draw the screen" }
+    done@{ shape: fr-circ, label: " " }
+    start --> find
+    find --> found
+    found -->|"[action]"| run
+    found -->|"[first key of two]"| begin
+    found -->|"[in a text field]"| text
+    found -->|"[else]"| say
+    text --> merge
+    run --> merge
+    begin --> merge
+    say --> merge
+    merge --> draw
+    draw --> done
