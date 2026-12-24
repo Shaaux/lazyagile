@@ -226,7 +226,7 @@ fn in_same_queue(first: &Change, second: &Change) -> bool {
     both_rank || first.item() == second.item()
 }
 
-pub(super) fn is_saved(pending: &Pending) -> bool {
+fn is_saved(pending: &Pending) -> bool {
     matches!(pending.progress, Progress::Saved { .. })
 }
 

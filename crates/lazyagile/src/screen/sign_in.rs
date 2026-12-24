@@ -8,7 +8,7 @@ use crate::state::{SignIn, Step};
 use crate::text_field::TextField;
 use crate::theme::Role;
 
-const HEIGHT: u16 = 14;
+const HEIGHT: u16 = 16;
 const ANSWER_COLUMN: u16 = 15;
 
 pub fn draw(sign_in: &SignIn, area: Rect, buffer: &mut Buffer) {
