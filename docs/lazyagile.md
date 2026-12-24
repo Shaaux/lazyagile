@@ -68,7 +68,7 @@ Added 2026-12-23. Not part of the first version.
 
 ## Architecture sketch
 
-- **Server:** a single binary with Postgres. You self-host it with one Docker Compose command. The paid service would host the same binary.
+- **Server:** a single binary with Postgres, and Caddy for HTTPS. You self-host them with one Docker Compose command. The paid service would host the same binary.
 - **Data model:** items belong to a workspace, not a repository, so a non-code epic (e.g. a marketing launch) is just an epic.
 - **GitHub App:** an item can link to a branch or PR. Webhooks move cards when PRs merge, and the TUI can create a branch from an item.
 - **Git providers:** GitHub, GitLab and Forgejo, through one integration layer.

@@ -1,0 +1,37 @@
+sequenceDiagram
+    accTitle: How does an item move when its pull request is merged?
+    participant G as : GitProvider
+    participant W as : Webhooks
+    participant D as : Database
+    participant J as : Jobs
+    participant K as : Work
+    G->>+W: pull request merged
+    W->>W: check(signature)
+    break signature is wrong
+        W--)G: refused
+        Note over G,K: Nothing is saved
+    end
+    W->>+D: save(message)
+    D--)-W: saved
+    W--)-G: received
+    J->>+D: take the next message
+    D--)-J: message, locked for this server
+    activate J
+    J->>+K: handle(merge, message)
+    K->>+D: lock(item)
+    D--)-K: item and its pull requests
+    alt last pull request, every branch has one, not handled before
+        K->>+D: change, history line, merge handled
+        D--)-K: saved
+        K--)J: moved
+    else anything else
+        K->>+D: merge handled
+        D--)-K: saved
+        K--)-J: nothing to move
+    end
+    deactivate J
+    loop every hour, and after a restart
+        J->>+G: what changed since the last completed check?
+        G--)-J: pull requests, checks, deployments, vulnerabilities
+        J->>J: handle what was missed
+    end

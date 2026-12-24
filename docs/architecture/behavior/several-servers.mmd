@@ -1,0 +1,28 @@
+flowchart LR
+    accTitle: What runs where with several servers side by side?
+    subgraph laptop["«device» Laptop, one per person"]
+        app["«artifact»<br>lazyagile"]
+    end
+    subgraph balancer["«device» Load balancer"]
+        cert["«artifact»<br>certificate"]
+    end
+    subgraph host["«device» Server, two or more"]
+        srv["«artifact»<br>lazyagile-server image"]
+        caddy["«artifact»<br>Caddy image, with a certificate"]
+        key["«artifact»<br>same key"]
+    end
+    subgraph data["«device» Database server"]
+        db["«artifact»<br>Postgres database"]
+    end
+    subgraph store["«device» S3-compatible storage"]
+        files["«artifact»<br>attachments"]
+    end
+    provider["«device» Git provider<br>and single sign-on"]
+    laptop ---|"«protocol» HTTPS and websocket, port 443"| balancer
+    balancer ---|"«protocol» HTTPS"| host
+    host ---|"«protocol» Postgres over TLS"| data
+    host ---|"«protocol» HTTPS"| store
+    host ---|"«protocol» HTTPS"| provider
+    balancer ---|"«protocol» HTTPS, webhooks"| provider
+    caddy -. "«use»" .-> srv
+    srv -. "«use»" .-> key

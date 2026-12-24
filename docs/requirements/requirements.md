@@ -34,6 +34,3 @@ We tried the other points on a test site on 23 December 2026, as an admin and as
 - **Guests:** what they can see and change.
 - **Board admins** (`E02-10`): whether an ordinary member who is made admin of a board can save our settings on it.
 - **Parallel sprints** (`E02-8`): Jira's own setting for them. Two sprints ran at the same time without it.
-
-## To settle in the architecture
-- **Forgejo sign-in:** we can't limit the rights of a browser sign-in, but we can with an access token. ([Forgejo's documentation](https://forgejo.org/docs/v17.0/user/authentication/oauth2-provider/)) This affects `E01-4`, `E01-5` and `Q-5`.

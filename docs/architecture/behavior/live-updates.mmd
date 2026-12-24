@@ -1,0 +1,36 @@
+sequenceDiagram
+    accTitle: How does a change reach everyone, also after a lost connection?
+    participant A as anna : App
+    participant S1 as one : Server
+    participant D as : Database
+    participant S2 as two : Server
+    participant B as ben : App
+    A-)+S1: change(id, item, version it was based on)
+    S1->>S1: check(person, team, role)
+    critical one transaction
+        S1->>+D: lock(item), is this id known?
+        D--)-S1: newest version, and the earlier answer if known
+        alt id is known
+            S1->>S1: use the earlier answer
+        else nobody changed the same thing since
+            S1->>+D: change, id, history line, team's number + 1
+            D--)-S1: saved as number 42
+        else someone changed it
+            S1->>S1: save nothing
+        end
+    end
+    S1-)A: saved as number 42, or a conflict with the newest version
+    deactivate S1
+    D-)S2: notify(team, 42)
+    activate S2
+    S2->>+D: changes after 41
+    D--)-S2: change 42
+    S2-)B: change 42
+    deactivate S2
+    opt Ben's connection drops
+        Note over A,B: Ben can keep reading, but his app refuses changes
+        B->>+S2: connect(team, last number 42)
+        S2->>+D: changes after 42
+        D--)-S2: changes 43 to 57
+        S2--)-B: changes 43 to 57, then live again
+    end

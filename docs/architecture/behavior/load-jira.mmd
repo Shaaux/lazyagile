@@ -1,0 +1,47 @@
+sequenceDiagram
+    accTitle: What happens on screen while the work loads from Jira?
+    actor M as : TeamMember
+    participant S as : State
+    participant T as : Tasks
+    participant J as : JiraCloud
+    M-)S: open Lazyagile
+    activate S
+    S-)T: load(board)
+    deactivate S
+    activate T
+    T->>+J: items on the board, 100 per request
+    J--)-T: items
+    T-)S: boardLoaded
+    S-)M: board, ready to use
+    par the rest
+    loop until everything is loaded
+        T->>+J: next part of the backlog and epics
+        alt answer
+            J--)T: items
+            T-)S: moreLoaded
+        else too many requests
+            J--)-T: wait(seconds)
+            T->>T: wait, then ask again
+        end
+    end
+    deactivate T
+    and at the same time
+    loop every 10 s
+        S-)T: check
+        activate T
+        T->>+J: sprints, item numbers on the board, items changed lately
+        alt answer
+            J--)T: what is there now
+            T-)S: itemsChanged
+        else too many requests
+            J--)T: wait(seconds)
+            T-)S: waiting
+            S-)M: message, still usable
+        else no answer
+            J--)-T: error, or nothing in 10 s
+            T-)S: connectionLost
+            S-)M: read only, until Jira answers again
+        end
+        deactivate T
+    end
+    end
