@@ -106,7 +106,7 @@ pub fn select_next_subtask_or_scroll(state: &mut State, rows: isize) {
     let row = screen::layout_of_card(state, card).first_subtask + selected.unwrap_or(0);
     let next = match selected {
         _ if row < card.top => None,
-        None if rows > 0 => Some(0),
+        None if rows.is_positive() => Some(0),
         None => None,
         Some(selected) => selected.checked_add_signed(rows),
     };

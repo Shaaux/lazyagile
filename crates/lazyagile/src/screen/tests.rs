@@ -293,6 +293,27 @@ fn only_several_comments_have_a_newest_one() {
 }
 
 #[test]
+fn a_deep_line_and_a_joined_emoji_stay_whole() {
+    let family = "\u{1F469}\u{200D}\u{1F469}\u{200D}\u{1F467}";
+    let deep = DocumentLine {
+        indent: 200,
+        ..line("", plain(&format!("deep {family}")))
+    };
+    let item = item("150", "open");
+    let (state, mut card) = state_with_card(item.clone(), 45);
+    let details = Details {
+        description: vec![deep],
+        ..everything_about(item)
+    };
+    card.details = Some(details);
+
+    let (picture, _) = screen_with(state, card);
+
+    let shown = format!("│  {}deep {family}", " ".repeat(36));
+    assert!(picture.contains(&shown), "{picture}");
+}
+
+#[test]
 fn a_card_also_shows_the_usual_priority() {
     let usual = Item {
         priority: Some(Priority {
