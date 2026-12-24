@@ -1,5 +1,3 @@
-//! The last three lines: some keys, a message, and the connection.
-
 use std::time::Duration;
 
 use ratatui::buffer::Buffer;
@@ -30,7 +28,7 @@ pub fn draw(state: &State, area: Rect, buffer: &mut Buffer) {
     if let Some(number) = under_cursor(state) {
         line.push_span(bold(number));
     }
-    if let Some(first) = &state.begun {
+    if let Some(first) = &state.first_of_two_keys {
         line.push_span(quiet(format!("  {first} …")));
     }
     put(buffer, last, 0, 0, line);
@@ -38,7 +36,6 @@ pub fn draw(state: &State, area: Rect, buffer: &mut Buffer) {
     highlight(buffer, last, 0);
 }
 
-/// As many of the main keys as fit. How to see all of them always does.
 fn hints(place: Place, width: u16) -> Line<'static> {
     let main = |place| {
         KEYS.iter()
@@ -69,7 +66,7 @@ fn under_cursor(state: &State) -> Option<String> {
 }
 
 fn connection(state: &State) -> Line<'static> {
-    let since = |moment| short(state.between(moment));
+    let since = |moment| short_duration(state.time_to_or_since(moment));
     let (mark, text) = match state.connection {
         Connection::Connecting => (Role::Review, "connecting to Jira".into()),
         Connection::Live { checked } => (Role::Done, format!("Jira, {} ago", since(checked))),
@@ -83,8 +80,7 @@ fn connection(state: &State) -> Line<'static> {
     Line::from(vec![Span::styled("● ", mark.style()), quiet(text)])
 }
 
-/// `4s` or `3m`.
-fn short(time: Duration) -> String {
+fn short_duration(time: Duration) -> String {
     match time.as_secs() {
         seconds @ 0..60 => format!("{seconds}s"),
         seconds => format!("{}m", seconds / 60),

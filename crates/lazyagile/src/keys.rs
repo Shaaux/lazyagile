@@ -1,6 +1,3 @@
-//! Every key, in one list. It decides what a key does, what the bottom line
-//! shows and what `?` lists.
-
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,8 +48,7 @@ impl Tab {
         }
     }
 
-    /// The release that brings this tab, if it isn't there yet.
-    pub fn comes_in(self) -> Option<&'static str> {
+    pub fn coming_in_release(self) -> Option<&'static str> {
         match self {
             Self::Board => None,
             Self::Backlog | Self::Epics | Self::Issues => Some("v0.3"),
@@ -62,13 +58,10 @@ impl Tab {
     }
 }
 
-/// Where a key works.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Place {
-    /// In every place, unless that place uses the key itself.
     Everywhere,
     Board,
-    /// The list of all keys.
     Keys,
 }
 
@@ -82,13 +75,11 @@ impl Place {
     }
 }
 
-/// Keys that belong together, such as down and up.
 #[derive(Debug)]
 pub struct Entry {
     pub place: Place,
     pub keys: &'static [(&'static str, Action)],
     pub help: &'static str,
-    /// What the bottom line says, if it shows these keys.
     pub short: Option<&'static str>,
 }
 
@@ -185,12 +176,10 @@ pub const KEYS: &[Entry] = &[
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Found {
     Action(Action),
-    /// The first key of two.
-    Begin,
+    FirstOfTwo,
     Nothing,
 }
 
-/// Looks up what was typed. The place itself comes first.
 pub fn find(typed: &str, place: Place) -> Found {
     let keys = |place| {
         KEYS.iter()
@@ -205,17 +194,18 @@ pub fn find(typed: &str, place: Place) -> Found {
     }
     let begins = keys(place)
         .chain(keys(Place::Everywhere))
-        .any(|(key, _)| is_two_keys(key) && key.starts_with(typed));
-    if begins { Found::Begin } else { Found::Nothing }
+        .any(|(key, _)| is_two_key_sequence(key) && key.starts_with(typed));
+    if begins {
+        Found::FirstOfTwo
+    } else {
+        Found::Nothing
+    }
 }
 
-/// `gg` is two keys, and `esc` or `ctrl-c` is one.
-fn is_two_keys(key: &str) -> bool {
+fn is_two_key_sequence(key: &str) -> bool {
     key.chars().count() == 2
 }
 
-/// What a key is called, also if we don't use it. Nothing if it was let go,
-/// or if it only changes other keys.
 #[allow(
     clippy::wildcard_enum_match_arm,
     reason = "most keys only need the name that crossterm gives them"
@@ -276,14 +266,13 @@ mod tests {
 
     #[test]
     fn waits_for_the_second_key() {
-        assert_eq!(find("g", Place::Board), Found::Begin);
-        assert_eq!(find("g", Place::Keys), Found::Begin);
+        assert_eq!(find("g", Place::Board), Found::FirstOfTwo);
+        assert_eq!(find("g", Place::Keys), Found::FirstOfTwo);
         assert_eq!(find("gx", Place::Board), Found::Nothing);
         assert_eq!(find("e", Place::Board), Found::Nothing);
         assert_eq!(find("x", Place::Board), Found::Nothing);
     }
 
-    /// Otherwise a second `g` would only start waiting again.
     #[test]
     fn a_repeated_first_key_always_does_something() {
         for place in [Place::Board, Place::Keys] {
@@ -327,7 +316,7 @@ mod tests {
     fn only_a_tab_that_is_missing_names_a_release() {
         let missing: Vec<_> = Tab::ALL
             .into_iter()
-            .filter(|tab| tab.comes_in().is_some())
+            .filter(|tab| tab.coming_in_release().is_some())
             .map(Tab::name)
             .collect();
 

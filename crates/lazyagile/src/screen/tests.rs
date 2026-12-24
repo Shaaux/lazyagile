@@ -1,5 +1,3 @@
-//! Compares whole screens with the ones that were approved before.
-
 use std::time::{Duration, Instant};
 
 use insta::assert_snapshot;
@@ -38,12 +36,10 @@ fn terminal(state: &State) -> Terminal<TestBackend> {
     terminal
 }
 
-/// The screen with its colors.
 fn picture(state: &State) -> String {
     format!("{:#?}", terminal(state).backend().buffer())
 }
 
-/// The screen as text.
 fn screen(state: &State) -> String {
     terminal(state).backend().to_string()
 }
@@ -55,7 +51,6 @@ fn titled(item: Item, title: &str) -> Item {
     }
 }
 
-/// Everything a card can have, and a card with nothing.
 fn items() -> Vec<Item> {
     let full = Item {
         person: Some(me()),
@@ -283,12 +278,11 @@ fn says_when_the_sprint_ends() {
 #[test]
 fn shows_which_key_it_waits_for() {
     let mut state = state(Some(open(items())), 80, 20);
-    state.begun = Some("g".into());
+    state.first_of_two_keys = Some("g".into());
 
     assert!(screen(&state).contains("LA-147  g …"));
 }
 
-/// The color of the first cell of a text on the screen.
 fn color_of(state: &State, text: &str) -> Color {
     let shown = terminal(state).backend().buffer().clone();
     let width = usize::from(shown.area.width);
@@ -316,7 +310,6 @@ fn a_day_that_comes_close_changes_color() {
     assert_eq!(shown("2026-12-28", "\u{f00ed} due 28 Dec"), Color::DarkGray);
 }
 
-/// The number of its item is the only sign of where it belongs.
 #[test]
 fn a_subtask_that_stands_apart_names_its_item_on_the_narrowest_column() {
     let mut board = open(items());
@@ -353,7 +346,6 @@ fn a_board_without_items_is_empty() {
     assert_eq!(screen.matches("empty").count(), 3);
 }
 
-/// Without its last digits it would be the number of another item.
 #[test]
 fn a_long_number_without_an_estimate_leaves_no_empty_line() {
     let long = Item {
@@ -396,7 +388,6 @@ fn a_board_that_is_still_loading_is_not_empty() {
     assert!(all.contains("empty"));
 }
 
-/// The terminal's own text color can be the same as a background of ours.
 #[test]
 fn text_on_a_color_of_ours_has_a_color_of_ours_too() {
     let mut board = open(items());
