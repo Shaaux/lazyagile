@@ -185,7 +185,7 @@ async fn ask_jira(
     Ok(match question {
         Question::SignIn => return Err(JiraError::Unexpected),
         Question::Boards => Answer::Boards(jira.boards().await?),
-        Question::Details(id) => Answer::Details(Box::new(jira.board(&id).await?)),
+        Question::BoardDetails(id) => Answer::BoardDetails(Box::new(jira.board(&id).await?)),
         Question::Board(id) => Answer::Board(Box::new(jira.board(&id).await?)),
         Question::Order => Answer::Order(jira.item_ids(&board?).await?),
         Question::Items(ids) => {

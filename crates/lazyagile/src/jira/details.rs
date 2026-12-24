@@ -2,16 +2,17 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use jiff::Timestamp;
+use jiff::civil::Date;
 use rules::{Board, Estimate, FieldId, Item, ItemId, Person, Text};
 use serde::Deserialize;
 use serde_json::Value;
 
 use super::document::{plain_text, read_document};
-use super::items::{RawItem, jira_time, to_item};
+use super::items::{RawItem, jira_time, read_time, to_item};
 use super::{Jira, JiraError, RawPerson};
 use crate::document::DocumentLine;
 
-const FIELDS_WITH_THEIR_OWN_LINE: [&str; 17] = [
+const FIELDS_NOT_LISTED: [&str; 17] = [
     "assignee",
     "attachment",
     "comment",
@@ -38,7 +39,14 @@ pub struct Details {
     pub links: Vec<Link>,
     pub spent: Option<Duration>,
     pub newest_comment: Option<Comment>,
-    pub other: Vec<(Text, Text)>,
+    pub other: Vec<(Text, FieldValue)>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum FieldValue {
+    Text(Text),
+    Day(Date),
+    Moment(Timestamp),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -66,13 +74,23 @@ struct RawDetails {
 #[derive(Default, Deserialize)]
 struct EditableFields {
     #[serde(default)]
-    fields: BTreeMap<String, FieldName>,
+    fields: BTreeMap<String, EditableField>,
 }
 
 #[derive(Deserialize)]
-struct FieldName {
+struct EditableField {
     #[serde(default)]
     name: String,
+    #[serde(default)]
+    schema: FieldSchema,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct FieldSchema {
+    #[serde(rename = "type")]
+    kind: String,
+    custom: String,
 }
 
 #[derive(Deserialize)]
@@ -135,19 +153,23 @@ impl From<RawComment> for Comment {
 }
 
 fn link(raw: &Value) -> Option<Link> {
-    let (how, other) = if raw["outwardIssue"].is_object() {
+    let (how, linked) = if raw["outwardIssue"].is_object() {
         (&raw["type"]["outward"], &raw["outwardIssue"])
     } else {
         (&raw["type"]["inward"], &raw["inwardIssue"])
     };
     Some(Link {
         how: Text::clean(how.as_str()?),
-        number: Text::clean(other["key"].as_str()?),
-        title: Text::clean(other["fields"]["summary"].as_str().unwrap_or_default()),
+        number: Text::clean(linked["key"].as_str()?),
+        title: Text::clean(linked["fields"]["summary"].as_str().unwrap_or_default()),
     })
 }
 
-fn other_fields(fields: &Value, editable: &EditableFields, board: &Board) -> Vec<(Text, Text)> {
+fn other_fields(
+    fields: &Value,
+    editable: &EditableFields,
+    board: &Board,
+) -> Vec<(Text, FieldValue)> {
     let estimate = match &board.estimate {
         Estimate::Points(field) => Some(field),
         Estimate::None | Estimate::Hours => None,
@@ -159,20 +181,35 @@ fn other_fields(fields: &Value, editable: &EditableFields, board: &Board) -> Vec
     ];
     let has_own_line = |id: &str| {
         let mut of_board = of_board.into_iter().flatten().map(FieldId::as_str);
-        FIELDS_WITH_THEIR_OWN_LINE.contains(&id) || of_board.any(|field| field == id)
+        FIELDS_NOT_LISTED.contains(&id) || of_board.any(|field| field == id)
     };
     let mut other = Vec::new();
     if let Some(reason) = written(&fields["resolution"]) {
-        other.push((Text::clean("Closed as"), Text::clean(&reason)));
+        other.push((
+            Text::clean("Closed as"),
+            FieldValue::Text(Text::clean(&reason)),
+        ));
     }
     for (id, field) in &editable.fields {
+        let is_rank = field.schema.custom.ends_with(":gh-lexo-rank");
         if !has_own_line(id)
-            && let Some(value) = written(&fields[id])
+            && !is_rank
+            && let Some(value) = field_value(&fields[id], &field.schema.kind)
         {
-            other.push((Text::clean(&field.name), Text::clean(&value)));
+            other.push((Text::clean(&field.name), value));
         }
     }
     other
+}
+
+fn field_value(value: &Value, kind: &str) -> Option<FieldValue> {
+    let text = written(value)?;
+    let known = match kind {
+        "date" => text.parse().ok().map(FieldValue::Day),
+        "datetime" => read_time(&text).ok().map(FieldValue::Moment),
+        _ => None,
+    };
+    known.or_else(|| Some(FieldValue::Text(Text::clean(&text))))
 }
 
 fn written(value: &Value) -> Option<String> {

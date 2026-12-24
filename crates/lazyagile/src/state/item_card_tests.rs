@@ -1,12 +1,16 @@
+use std::time::Duration;
+
 use jiff::Timestamp;
 use ratatui::crossterm::event::KeyCode;
 use rules::{Item, ItemId, ProjectId, Rights, StatusId, Text};
 
-use super::tests::{answer, message, press, sign_in, state, type_keys, wait};
+use super::tests::{answer, get, message, press, sign_in, state, type_keys, wait};
 use super::*;
+use crate::board::Checked;
 use crate::board::sample::{item, open, subtask};
 use crate::document::{DocumentLine, Look, Piece};
 use crate::jira::{Details, JiraError};
+use crate::screen::CardLayout;
 
 fn signed_in(items: Vec<Item>) -> State {
     let mut state = state();
@@ -66,6 +70,14 @@ fn card(state: &State) -> &ItemCard {
     }
 }
 
+fn layout(state: &State) -> CardLayout {
+    crate::screen::layout_of_card(state, card(state))
+}
+
+fn selected(state: &State) -> Option<&str> {
+    card(state).selected_subtask.as_ref().map(ItemId::as_str)
+}
+
 fn open_cards(state: &State) -> usize {
     state.windows.len()
 }
@@ -119,6 +131,22 @@ fn reads_the_rest_again_when_the_item_changed() {
 }
 
 #[test]
+fn reads_again_when_a_check_was_faster_than_the_details() {
+    let mut state = signed_in(vec![item("1", "open")]);
+    press(&mut state, KeyCode::Enter);
+    let changed = Item {
+        updated: Timestamp::from_second(60).unwrap(),
+        ..item("1", "open")
+    };
+    let open = state.board.as_mut().unwrap();
+    open.items_loaded(&[], vec![changed]);
+
+    let tasks = load(&mut state, details(item("1", "open"), 1));
+
+    assert!(tasks.contains(&Task::Ask(question("1"))), "{tasks:?}");
+}
+
+#[test]
 fn newer_details_also_reach_the_board() {
     let mut state = signed_in(vec![item("1", "open")]);
     press(&mut state, KeyCode::Enter);
@@ -154,18 +182,18 @@ fn walks_through_subtasks_and_back() {
     assert_eq!(message(&state), "Select a subtask first, with j");
 
     type_keys(&mut state, "k");
-    assert_eq!(card(&state).selected_subtask, None);
+    assert_eq!(selected(&state), None);
     type_keys(&mut state, "jj");
-    assert_eq!(card(&state).selected_subtask, Some(1));
+    assert_eq!(selected(&state), Some("3"));
     type_keys(&mut state, "k");
-    assert_eq!(card(&state).selected_subtask, Some(0));
+    assert_eq!(selected(&state), Some("2"));
     let tasks = press(&mut state, KeyCode::Enter);
 
     assert!(tasks.contains(&Task::Ask(question("2"))), "{tasks:?}");
     assert_eq!(card(&state).item.id, ItemId::new("2"));
     type_keys(&mut state, "q");
     assert_eq!(card(&state).item.id, ItemId::new("1"));
-    assert_eq!(card(&state).selected_subtask, Some(0));
+    assert_eq!(selected(&state), Some("2"));
     type_keys(&mut state, "jj");
     press(&mut state, KeyCode::Enter);
     assert_eq!(message(&state), "This subtask is still loading");
@@ -178,32 +206,26 @@ fn j_and_k_scroll_past_the_subtasks_and_return_to_them() {
     press(&mut state, KeyCode::Enter);
     let first = state.item_on(card(&state));
     load(&mut state, details(first, 100));
-    let last_top = crate::screen::layout_of_card(&state).last_top;
+    let last_top = layout(&state).last_top;
 
     type_keys(&mut state, "jjj");
-    assert_eq!(
-        (card(&state).selected_subtask, card(&state).top),
-        (Some(2), 0)
-    );
+    assert_eq!((selected(&state), card(&state).top), (Some("9"), 0));
     type_keys(&mut state, "j");
-    assert_eq!(
-        (card(&state).selected_subtask, card(&state).top),
-        (Some(2), 1)
-    );
+    assert_eq!((selected(&state), card(&state).top), (Some("9"), 1));
     type_keys(&mut state, "G");
     assert_eq!(card(&state).top, last_top);
     type_keys(&mut state, "j");
     assert_eq!(card(&state).top, last_top);
     type_keys(&mut state, "k");
     assert_eq!(
-        (card(&state).selected_subtask, card(&state).top),
-        (Some(2), last_top - 1)
+        (selected(&state), card(&state).top),
+        (Some("9"), last_top - 1)
     );
-    while card(&state).selected_subtask == Some(2) {
+    while selected(&state) == Some("9") {
         type_keys(&mut state, "k");
     }
-    let row_of_third = crate::screen::layout_of_card(&state).selected_row.unwrap() + 1;
-    assert_eq!(card(&state).selected_subtask, Some(1));
+    let row_of_third = layout(&state).selected_row.unwrap() + 1;
+    assert_eq!(selected(&state), Some("3"));
     assert_eq!(card(&state).top, row_of_third - 1);
     type_keys(&mut state, "gg");
     assert_eq!(card(&state).top, 0);
@@ -223,16 +245,67 @@ fn a_selected_subtask_below_the_window_scrolls_into_view() {
         type_keys(&mut state, "j");
     }
 
-    let layout = crate::screen::layout_of_card(&state);
-    assert_eq!(card(&state).selected_subtask, Some(ids.len() - 1));
-    let row = layout.selected_row.unwrap();
-    assert_eq!(card(&state).top, row + 1 - layout.room);
+    let shown = layout(&state);
+    assert_eq!(selected(&state), ids.last().map(String::as_str));
+    let row = shown.selected_row.unwrap();
+    assert_eq!(card(&state).top, row + 1 - shown.room);
     for _ in 1..ids.len() {
         type_keys(&mut state, "k");
     }
-    let layout = crate::screen::layout_of_card(&state);
-    assert_eq!(card(&state).selected_subtask, Some(0));
-    assert_eq!(Some(card(&state).top), layout.selected_row);
+    let shown = layout(&state);
+    assert_eq!(selected(&state), Some("2"));
+    assert_eq!(Some(card(&state).top), shown.selected_row);
+}
+
+#[test]
+fn a_selected_subtask_stays_selected_when_others_go() {
+    let mut state = with_subtasks();
+    press(&mut state, KeyCode::Enter);
+    type_keys(&mut state, "jj");
+    let refresh = |state: &mut State, seconds, subtasks: &[&str]| {
+        let parent = Item {
+            subtasks: subtasks.iter().map(|id| ItemId::new(*id)).collect(),
+            updated: Timestamp::from_second(seconds).unwrap(),
+            ..item("1", "open")
+        };
+        let open = state.board.as_mut().unwrap();
+        open.items_loaded(&[], vec![parent]);
+        wait(state, 0);
+    };
+
+    refresh(&mut state, 1, &["3", "9"]);
+    assert_eq!(selected(&state), Some("3"));
+    let first_row = layout(&state).selected_row;
+    refresh(&mut state, 2, &["2", "9"]);
+    assert_eq!(layout(&state).selected_row, None);
+    type_keys(&mut state, "j");
+
+    assert_eq!(selected(&state), Some("2"));
+    assert_eq!(layout(&state).selected_row, first_row);
+}
+
+#[test]
+fn a_very_small_window_survives_every_key() {
+    let mut state = with_subtasks();
+    press(&mut state, KeyCode::Enter);
+    get(&mut state, Message::Resize(Size::new(20, 3)));
+
+    type_keys(&mut state, "jjjkkGgg");
+
+    assert_eq!(open_cards(&state), 1);
+}
+
+#[test]
+fn a_shorter_text_does_not_leave_an_empty_window() {
+    let mut state = signed_in(vec![item("1", "open")]);
+    press(&mut state, KeyCode::Enter);
+    load(&mut state, details(item("1", "open"), 100));
+    type_keys(&mut state, "G");
+    assert!(card(&state).top > 0);
+
+    load(&mut state, details(item("1", "open"), 1));
+
+    assert_eq!(card(&state).top, 0);
 }
 
 #[test]
@@ -321,12 +394,30 @@ fn asks_again_after_the_connection_was_lost() {
 }
 
 #[test]
-fn a_card_stays_open_while_its_item_leaves_the_board() {
+fn an_item_that_left_the_board_stays_readable_and_cannot_move() {
     let mut state = signed_in(vec![item("1", "open")]);
     press(&mut state, KeyCode::Enter);
+    let renamed = Item {
+        title: Text::clean("New title"),
+        updated: Timestamp::from_second(60).unwrap(),
+        ..item("1", "open")
+    };
+    let open = state.board.as_mut().unwrap();
+    open.items_loaded(&[], vec![renamed.clone()]);
+    wait(&mut state, 0);
+    let checked = Checked {
+        started: state.now.instant + Duration::from_secs(9),
+        sprints: None,
+        order: vec![],
+        items: vec![],
+        gone: vec![],
+    };
+    super::changes::apply_check(&mut state, checked);
+    let open = state.board.as_ref().unwrap();
+    assert_eq!(open.last_from_jira(&renamed.id), None);
 
-    state.board.as_mut().unwrap().order_loaded(vec![]);
-    wait(&mut state, 1);
+    type_keys(&mut state, "m");
 
-    assert_eq!(state.item_on(card(&state)), item("1", "open"));
+    assert_eq!(state.item_on(card(&state)), renamed);
+    assert!(message(&state).contains("isn't on the board any more"));
 }

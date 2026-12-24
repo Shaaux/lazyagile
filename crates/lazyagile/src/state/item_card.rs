@@ -9,7 +9,7 @@ use crate::screen;
 pub struct ItemCard {
     pub item: Item,
     pub details: Option<Details>,
-    pub selected_subtask: Option<usize>,
+    pub selected_subtask: Option<ItemId>,
     pub top: usize,
     version_read: Option<Timestamp>,
 }
@@ -25,9 +25,8 @@ impl ItemCard {
         }
     }
 
-    fn selected_subtask_id(&self, state: &State) -> Option<ItemId> {
-        let subtasks = state.item_on(self).subtasks;
-        subtasks.into_iter().nth(self.selected_subtask?)
+    pub fn scroll(&mut self, lines: isize) {
+        self.top = self.top.saturating_add_signed(lines);
     }
 }
 
@@ -47,7 +46,8 @@ impl State {
     }
 
     pub fn needs_details(&self, card: &ItemCard) -> bool {
-        card.version_read != Some(self.version_from_jira(&card.item))
+        card.version_read
+            .is_none_or(|read| read < self.version_from_jira(&card.item))
     }
 
     fn version_from_jira(&self, item: &Item) -> Timestamp {
@@ -70,9 +70,9 @@ pub fn open_selected_subtask(state: &mut State) {
     let Some(Window::Card(card)) = state.windows.last() else {
         return;
     };
-    let subtask = card.selected_subtask_id(state);
+    let subtask = card.selected_subtask.as_ref();
     let open = state.board.as_ref();
-    let problem = match subtask.map(|id| open.and_then(|open| open.shown(&id))) {
+    let problem = match subtask.map(|id| open.and_then(|open| open.shown(id))) {
         Some(Some(item)) => {
             let card = ItemCard::new(item);
             state.windows.push(Window::Card(Box::new(card)));
@@ -85,35 +85,53 @@ pub fn open_selected_subtask(state: &mut State) {
 }
 
 pub fn select_next_subtask_or_scroll(state: &mut State, rows: isize) {
-    let layout = screen::layout_of_card(state);
     let Some(Window::Card(card)) = state.windows.last() else {
         return;
     };
-    let is_out_of_view = layout.selected_row.is_some_and(|row| row < card.top);
-    let next = match card.selected_subtask {
+    let selected_row = screen::layout_of_card(state, card).selected_row;
+    let is_above_the_window = selected_row.is_some_and(|row| row < card.top);
+    let subtasks = state.item_on(card).subtasks;
+    let selected = card.selected_subtask.as_ref();
+    let selected = selected.and_then(|id| subtasks.iter().position(|other| other == id));
+    let next = match selected {
         None if rows > 0 => Some(0),
         None => None,
-        Some(_) if is_out_of_view => None,
+        Some(_) if is_above_the_window => None,
         Some(selected) => selected.checked_add_signed(rows),
     };
-    let next = next.filter(|next| *next < layout.subtasks);
+    let next = next.and_then(|index| subtasks.get(index)).cloned();
     if let Some(Window::Card(card)) = state.windows.last_mut() {
-        if next.is_some() {
-            card.selected_subtask = next;
-        } else {
-            card.top = card.top.saturating_add_signed(rows).min(layout.last_top);
+        if next.is_none() {
+            card.scroll(rows);
+            return;
         }
+        card.selected_subtask = next;
     }
-    if next.is_some() {
-        scroll_to_selected_subtask(state);
-    }
+    scroll_to_selected_subtask(state);
 }
 
 fn scroll_to_selected_subtask(state: &mut State) {
-    let layout = screen::layout_of_card(state);
+    let Some(Window::Card(card)) = state.windows.last() else {
+        return;
+    };
+    let layout = screen::layout_of_card(state, card);
     if let (Some(Window::Card(card)), Some(row)) = (state.windows.last_mut(), layout.selected_row) {
         let lowest_top = (row + 1).saturating_sub(layout.room);
-        card.top = card.top.clamp(lowest_top, row);
+        card.top = card.top.max(lowest_top).min(row);
+    }
+}
+
+pub fn refresh_cards(state: &mut State) {
+    for index in 0..state.windows.len() {
+        let Some(Window::Card(card)) = state.windows.get(index) else {
+            continue;
+        };
+        let item = state.item_on(card);
+        let last_top = screen::layout_of_card(state, card).last_top;
+        if let Some(Window::Card(card)) = state.windows.get_mut(index) {
+            card.item = item;
+            card.top = card.top.min(last_top);
+        }
     }
 }
 
@@ -124,14 +142,13 @@ pub fn details_arrived(state: &mut State, details: &Details) {
     {
         open.items_loaded(&[], vec![item.clone()]);
     }
-    let version = state.version_from_jira(item);
     for window in &mut state.windows {
         if let Window::Card(card) = window
             && card.item.id == item.id
         {
             card.item = item.clone();
             card.details = Some(details.clone());
-            card.version_read = Some(version);
+            card.version_read = Some(item.updated);
         }
     }
 }

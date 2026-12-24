@@ -3,14 +3,14 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
-use rules::{Item, Person};
+use rules::Item;
 
-use super::text::{cut, day_name, width, wrap};
+use super::text::{break_by_width, cut, day_name, width, wrap};
 use super::{bold, card, highlight, list_frame, middle_of_screen, put, quiet};
 use crate::board::OpenBoard;
-use crate::document::{DocumentLine, Look};
-use crate::jira::{Comment, Details, Link};
-use crate::state::{Connection, ItemCard, State, Window};
+use crate::document::{DocumentLine, Look, Piece};
+use crate::jira::{Comment, Details, FieldValue, Link};
+use crate::state::{Connection, ItemCard, Question, State};
 use crate::theme::{Role, kind_icon};
 
 const LABEL_WIDTH: usize = 13;
@@ -18,35 +18,22 @@ const FRAME_AND_MARGINS: u16 = 8;
 
 #[derive(Debug)]
 pub struct CardLayout {
-    pub subtasks: usize,
     pub selected_row: Option<usize>,
     pub room: usize,
     pub last_top: usize,
 }
 
 #[derive(Debug)]
-pub struct Rows {
-    pub lines: Vec<Line<'static>>,
-    first_subtask: usize,
-    subtasks: usize,
+struct Rows {
+    lines: Vec<Line<'static>>,
+    selected: Option<usize>,
 }
 
-pub fn layout_of_card(state: &State) -> CardLayout {
+pub fn layout_of_card(state: &State, card: &ItemCard) -> CardLayout {
     let room = usize::from(middle_of_screen(state.size).height.saturating_sub(2));
-    let Some(Window::Card(card)) = state.windows.last() else {
-        return CardLayout {
-            subtasks: 0,
-            selected_row: None,
-            room,
-            last_top: 0,
-        };
-    };
     let rows = rows(state, card);
     CardLayout {
-        subtasks: rows.subtasks,
-        selected_row: card
-            .selected_subtask
-            .map(|index| rows.first_subtask + index),
+        selected_row: rows.selected,
         room,
         last_top: rows.lines.len().saturating_sub(room),
     }
@@ -57,19 +44,16 @@ pub fn draw(state: &State, card: &ItemCard, area: Rect, buffer: &mut Buffer) {
     let room = usize::from(area.height.saturating_sub(2));
     let below = rows.lines.len().saturating_sub(card.top + room);
     let inside = list_frame(card.item.number.as_str(), true, below, area, buffer);
-    let selected = card
-        .selected_subtask
-        .map(|index| rows.first_subtask + index);
     let visible = rows.lines.into_iter().enumerate().skip(card.top);
     for (y, (row, line)) in (0..inside.height).zip(visible) {
         put(buffer, inside, 2, y, line);
-        if Some(row) == selected {
+        if Some(row) == rows.selected {
             highlight(buffer, inside, y);
         }
     }
 }
 
-pub fn rows(state: &State, card: &ItemCard) -> Rows {
+fn rows(state: &State, card: &ItemCard) -> Rows {
     let cells = usize::from(state.size.width.saturating_sub(FRAME_AND_MARGINS));
     let item = state.item_on(card);
     let mut lines: Vec<Line> = wrap(item.title.as_str(), cells)
@@ -81,9 +65,10 @@ pub fn rows(state: &State, card: &ItemCard) -> Rows {
         lines.push(Line::default());
         lines.extend(facts(state, open, &item, card.details.as_ref(), cells));
     }
-    let first_subtask = lines.len() + 2;
+    let mut selected = None;
     if !item.subtasks.is_empty() {
         lines.extend([Line::default(), bold("Subtasks").into()]);
+        selected = position_of_selected(card, &item).map(|index| lines.len() + index);
         let subtasks = item.subtasks.iter();
         lines.extend(subtasks.map(|id| {
             let subtask = state.board.as_ref().and_then(|open| {
@@ -97,17 +82,22 @@ pub fn rows(state: &State, card: &ItemCard) -> Rows {
         Some(details) => lines.extend(lines_of_details(state, details, cells)),
         None => lines.extend([
             Line::default(),
-            quiet(why_details_are_missing(state)).into(),
+            quiet(why_details_are_missing(state, card)).into(),
         ]),
     }
-    Rows {
-        lines,
-        first_subtask,
-        subtasks: item.subtasks.len(),
-    }
+    Rows { lines, selected }
 }
 
-fn why_details_are_missing(state: &State) -> &'static str {
+fn position_of_selected(card: &ItemCard, item: &Item) -> Option<usize> {
+    let selected = card.selected_subtask.as_ref()?;
+    item.subtasks.iter().position(|id| id == selected)
+}
+
+fn why_details_are_missing(state: &State, card: &ItemCard) -> &'static str {
+    let question = Question::ItemDetails(card.item.id.clone());
+    if state.asking.has_failed(&question) {
+        return "The rest couldn't be loaded. Lazyagile tries again within a minute.";
+    }
     match state.connection {
         Connection::Lost { .. } | Connection::SignedOut => {
             "The rest couldn't be loaded, because there is no connection."
@@ -151,13 +141,25 @@ fn subtask_line(open: &OpenBoard, subtask: &Item, cells: usize) -> Line<'static>
     Line::from(vec![quiet(number), title.into(), "  ".into(), status])
 }
 
-fn fact(label: &str, value: impl Into<Span<'static>>, cells: usize) -> Line<'static> {
+fn fact(label: &str, value: impl Into<Span<'static>>, cells: usize) -> Vec<Line<'static>> {
     let value = value.into();
-    let room = cells.saturating_sub(LABEL_WIDTH);
-    let value = Span::styled(cut(&value.content, room), value.style);
-    let label = cut(label, LABEL_WIDTH - 1);
-    let gap = " ".repeat(LABEL_WIDTH - width(&label));
-    Line::from(vec![quiet(label), gap.into(), value])
+    let mut lines = Vec::new();
+    let mut label = label.to_owned();
+    if width(&label) >= LABEL_WIDTH {
+        lines.extend(
+            wrap(&label, cells)
+                .into_iter()
+                .map(|line| quiet(line).into()),
+        );
+        label.clear();
+    }
+    for text in wrap(&value.content, cells.saturating_sub(LABEL_WIDTH)) {
+        let gap = " ".repeat(LABEL_WIDTH - width(&label));
+        let label = std::mem::take(&mut label);
+        let value = Span::styled(text, value.style);
+        lines.push(Line::from(vec![quiet(label), gap.into(), value]));
+    }
+    lines
 }
 
 fn facts(
@@ -168,20 +170,9 @@ fn facts(
     cells: usize,
 ) -> Vec<Line<'static>> {
     let today = state.now.time.date();
-    let person = item
-        .person
-        .as_ref()
-        .map_or_else(|| "nobody yet".into(), |person| name_of(open, person));
-    let estimate = card::estimate(open, item);
-    let spent = details.and_then(|details| details.spent);
-    let parent = item.parent.as_ref().map(|parent| {
-        let label = if item.is_subtask() { "Part of" } else { "Epic" };
-        let title = format!("{}  {}", parent.number, parent.title);
-        fact(label, title, cells)
-    });
-    let labels: Vec<_> = item.labels.iter().map(rules::Text::as_str).collect();
-    let mut lines = vec![fact("Person", person, cells)];
-    lines.extend(card::priority(item).map(|priority| fact("Priority", priority, cells)));
+    let person = card::who_has_it(open, item).to_owned();
+    let mut facts: Vec<(&str, Span)> = vec![("Person", person.into())];
+    facts.extend(card::priority(item).map(|priority| ("Priority", priority)));
     if let Some(due) = item.due {
         let role = if open.is_done(item) {
             Role::Quiet
@@ -189,25 +180,27 @@ fn facts(
             card::urgency(due, today)
         };
         let day = Span::styled(day_name(due, today), role.style());
-        lines.push(fact("Due", day, cells));
+        facts.push(("Due", day));
     }
+    let estimate = card::estimate(open, item);
     if estimate.width() > 0 {
-        lines.push(fact("Estimate", estimate.to_string(), cells));
+        facts.push(("Estimate", estimate.to_string().into()));
     }
-    lines.extend(spent.map(|spent| fact("Time spent", hours_and_minutes(spent), cells)));
-    lines.extend(parent);
-    if !labels.is_empty() {
-        lines.push(fact("Labels", labels.join(", "), cells));
+    let spent = details.and_then(|details| details.spent);
+    facts.extend(spent.map(|spent| ("Time spent", hours_and_minutes(spent).into())));
+    if let Some(parent) = &item.parent {
+        let label = if item.is_subtask() { "Part of" } else { "Epic" };
+        let title = format!("{}  {}", parent.number, parent.title);
+        facts.push((label, title.into()));
     }
-    lines
-}
-
-fn name_of(open: &OpenBoard, person: &Person) -> String {
-    if person.id == open.me.id {
-        "you".into()
-    } else {
-        person.name.as_str().into()
+    if !item.labels.is_empty() {
+        let labels: Vec<_> = item.labels.iter().map(rules::Text::as_str).collect();
+        facts.push(("Labels", labels.join(", ").into()));
     }
+    let facts = facts.into_iter();
+    facts
+        .flat_map(|(label, value)| fact(label, value, cells))
+        .collect()
 }
 
 pub(super) fn hours_and_minutes(time: std::time::Duration) -> String {
@@ -226,12 +219,14 @@ fn lines_of_details(state: &State, details: &Details, cells: usize) -> Vec<Line<
         sections.push((bold("Description").into(), description));
     }
     if !details.links.is_empty() {
-        let links = details.links.iter().map(|link| link_line(link, cells));
+        let links = details.links.iter();
+        let links = links.flat_map(|link| wrap_document_line(&line_about(link), cells));
         sections.push((bold("Links").into(), links.collect()));
     }
     if !details.other.is_empty() {
         let other = details.other.iter();
-        let other = other.map(|(name, value)| fact(name.as_str(), value.to_string(), cells));
+        let other =
+            other.flat_map(|(name, value)| fact(name.as_str(), written(value, state), cells));
         sections.push((bold("Other fields").into(), other.collect()));
     }
     if let Some(comment) = &details.newest_comment {
@@ -242,11 +237,29 @@ fn lines_of_details(state: &State, details: &Details, cells: usize) -> Vec<Line<
     sections.into_iter().flat_map(with_space_above).collect()
 }
 
-fn link_line(link: &Link, cells: usize) -> Line<'static> {
-    let how = format!("{} ", link.how);
-    let title = format!("{}  {}", link.number, link.title);
-    let room = cells.saturating_sub(width(&how));
-    Line::from(vec![quiet(how), cut(&title, room).into()])
+fn line_about(link: &Link) -> DocumentLine {
+    let title = format!("{} {}", link.number, link.title);
+    DocumentLine {
+        marker: format!("{} ", link.how),
+        pieces: vec![Piece::new(&title, Look::Plain)],
+        ..DocumentLine::default()
+    }
+}
+
+fn written(value: &FieldValue, state: &State) -> String {
+    let today = state.now.time.date();
+    match value {
+        FieldValue::Text(text) => text.to_string(),
+        FieldValue::Day(day) => day_name(*day, today),
+        FieldValue::Moment(moment) => {
+            let moment = state.now.time.time_zone().to_datetime(*moment);
+            format!(
+                "{}, {}",
+                day_name(moment.date(), today),
+                moment.strftime("%H:%M")
+            )
+        }
+    }
 }
 
 fn comment_heading(state: &State, comment: &Comment, count: u32) -> Line<'static> {
@@ -270,11 +283,18 @@ fn wrap_document(document: &[DocumentLine], cells: usize) -> Vec<Line<'static>> 
 }
 
 fn wrap_document_line(line: &DocumentLine, cells: usize) -> Vec<Line<'static>> {
+    let bars = "│ ".repeat(line.bars);
     let indent = " ".repeat(line.indent.min(cells / 2));
-    let before = format!("{indent}{}", line.marker);
+    let before = format!("{bars}{indent}{}", line.marker);
+    let below = format!("{bars}{indent}{}", " ".repeat(width(&line.marker)));
     let texts = line.pieces.iter().map(|piece| piece.text.as_str());
     let text: String = texts.collect();
-    let wrapped = wrap(&text, cells.saturating_sub(width(&before)).max(1));
+    let room = cells.saturating_sub(width(&before)).max(1);
+    let wrapped = if line.keeps_spaces {
+        break_by_width(&text, room)
+    } else {
+        wrap(&text, room)
+    };
     if wrapped.is_empty() {
         return vec![before.into()];
     }
@@ -283,11 +303,6 @@ fn wrap_document_line(line: &DocumentLine, cells: usize) -> Vec<Line<'static>> {
         letters.map(move |letter| (letter, style_of(piece.look)))
     });
     let mut letters = letters.filter(|(letter, _)| !letter.is_whitespace());
-    let below = if line.marker.starts_with('│') {
-        before.clone()
-    } else {
-        " ".repeat(width(&before))
-    };
     let mut lines = Vec::new();
     for (index, text) in wrapped.iter().enumerate() {
         let start = if index == 0 { &before } else { &below };

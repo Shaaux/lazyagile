@@ -10,7 +10,7 @@ use tokio::time::timeout;
 
 use super::*;
 use crate::account::Account;
-use crate::jira::{Address, Details};
+use crate::jira::{Address, Details, FieldValue};
 use crate::state::{Connection, SignInAttempt, Step, Window, sample};
 use crate::test_folder::TestFolder;
 
@@ -459,7 +459,8 @@ async fn a_card_opens_while_jira_is_slow() {
     assert_eq!(details_on_card(&app.state), None);
     until(&mut app, |state| details_on_card(state).is_some()).await;
     let other = &details_on_card(&app.state).unwrap().other;
-    assert_eq!(other[0].1.as_str(), "Won't do");
+    let reason = FieldValue::Text(rules::Text::clean("Won't do"));
+    assert_eq!(other[0].1, reason);
 }
 
 #[tokio::test]

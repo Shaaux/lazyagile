@@ -149,16 +149,20 @@ fn subtasks(board: &OpenBoard, item: &Item, cells: usize) -> Option<Line<'static
     })
 }
 
+pub(super) fn who_has_it<'a>(board: &OpenBoard, item: &'a Item) -> &'a str {
+    match &item.person {
+        None => "nobody yet",
+        Some(person) if person.id == board.me.id => "you",
+        Some(person) => person.name.as_str(),
+    }
+}
+
 fn last_line(board: &OpenBoard, item: &Item, cells: usize) -> Row {
     let comments = match item.comments {
         0 => String::new(),
         count => format!("{} {count}", icon::COMMENTS),
     };
-    let who = match &item.person {
-        None => "nobody yet",
-        Some(person) if person.id == board.me.id => "you",
-        Some(person) => person.name.as_str(),
-    };
+    let who = who_has_it(board, item);
     let room = cells.saturating_sub(width(&comments) + 1);
     Row {
         left: quiet(cut(who, room)).into(),

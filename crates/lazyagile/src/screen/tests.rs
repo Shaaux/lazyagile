@@ -20,10 +20,10 @@ use crate::board::sample::{
 };
 use crate::change::{Change, Choice, Field, FieldKind};
 use crate::document::{DocumentLine, Look, Piece};
-use crate::jira::{Address, BoardName, Comment, Details, Link};
+use crate::jira::{Address, BoardName, Comment, Details, FieldValue, JiraError, Link};
 use crate::state::{
-    AfterSaving, BoardList, Connection, FieldQuestion, Form, Input, ItemCard, Menu, SignIn, State,
-    Step, Window, sample,
+    AfterSaving, BoardList, Connection, FieldQuestion, Form, Input, ItemCard, Menu, Message,
+    Question, SignIn, State, Step, Window, sample, update,
 };
 use crate::text_field::TextField;
 
@@ -109,14 +109,37 @@ fn columns(count: usize) -> OpenBoard {
 
 fn line(marker: &str, pieces: Vec<Piece>) -> DocumentLine {
     DocumentLine {
-        indent: 0,
         marker: marker.into(),
         pieces,
+        ..DocumentLine::default()
     }
 }
 
 fn plain(text: &str) -> Vec<Piece> {
     vec![Piece::new(text, Look::Plain)]
+}
+
+fn other_fields() -> Vec<(Text, FieldValue)> {
+    vec![
+        (
+            Text::clean("Cause"),
+            FieldValue::Text(Text::clean("Hardware, Laptop")),
+        ),
+        (
+            Text::clean("What we do to keep it from happening again"),
+            FieldValue::Text(Text::clean(
+                "Every link gets a day on which it ends, and we tell people about it",
+            )),
+        ),
+        (
+            Text::clean("Starts"),
+            FieldValue::Moment("2026-12-24T12:05:00Z".parse().unwrap()),
+        ),
+        (
+            Text::clean("Ends"),
+            FieldValue::Day("2027-03-01".parse().unwrap()),
+        ),
+    ]
 }
 
 fn everything_about(item: Item) -> Details {
@@ -143,10 +166,17 @@ fn everything_about(item: Item) -> Details {
                 "• ",
                 plain("The link works once, also when two people open it at the same moment"),
             ),
-            line(
-                "│ ",
-                plain("A panel keeps its bar on every line when its text is too long for one"),
-            ),
+            DocumentLine {
+                bars: 1,
+                ..line(
+                    "• ",
+                    plain("A panel keeps its bar on every line when its text is too long for one"),
+                )
+            },
+            DocumentLine {
+                keeps_spaces: true,
+                ..line("", plain("    let answer  = 42;"))
+            },
         ],
         links: vec![Link {
             how: text("is blocked by"),
@@ -159,7 +189,7 @@ fn everything_about(item: Item) -> Details {
             text: vec![line("", plain("Looks good to me"))],
             at: "2026-12-23T10:00:00Z".parse().unwrap(),
         }),
-        other: vec![(text("Cause"), text("Hardware, Laptop"))],
+        other: other_fields(),
     }
 }
 
@@ -183,7 +213,7 @@ fn the_card_of_an_item_with_everything() {
     };
     let (state, mut card) = state_with_card(full.clone(), 45);
     card.details = Some(everything_about(full));
-    card.selected_subtask = Some(1);
+    card.selected_subtask = Some(ItemId::new("144"));
 
     let (picture, _) = screen_with(state, card);
 
@@ -220,12 +250,17 @@ fn a_card_shows_what_the_board_knows_while_the_rest_loads() {
     let (_, mut state) = screen_with(state, card);
     assert_snapshot!(screen(&state));
 
-    state.connection = Connection::SignedOut;
-    let screen = screen(&state);
-    assert!(
-        screen.contains("because there is no connection"),
-        "{screen}"
-    );
+    let live = std::mem::replace(&mut state.connection, Connection::SignedOut);
+    assert!(screen(&state).contains("because there is no connection"));
+    state.connection = live;
+    let answer = Message::Answered {
+        session: state.asking.session,
+        question: Question::ItemDetails(ItemId::new("142")),
+        result: Err(JiraError::Unexpected),
+    };
+    let now = state.now.clone();
+    update(&mut state, answer, now);
+    assert!(screen(&state).contains("tries again within a minute"));
 }
 
 #[test]

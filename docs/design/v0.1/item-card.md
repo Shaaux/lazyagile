@@ -23,14 +23,16 @@ tags: [design, design-note]
 - **Description**: is turned into lines with headings, lists, bold and links. A panel or quote gets a bar beside it. For what a terminal can't show, such as a picture, there is a short line in its place.
 - **Other fields**: every filled field that Jira lets me edit and that has no line of its own shows below, with the reason it was closed. That is where the answers to Jira's required fields appear.
 - **Subtasks**: `j k` go through them and `enter` opens one. `q` goes back to its item. After the last subtask, `j k` scroll, and `gg G` go to the top and the end.
+- **An item that leaves the board** stays readable on its open card, but can't change there any more.
 - **Keys**: in v0.1 the card shows `m`, `enter` and `q`. Each later release adds its own.
 
 ### Interfaces
 ```rust
 impl Jira { async fn details(&self, item: &ItemId, board: &Board) -> Result<Details, JiraError>; }
 
-struct Details { item: Item, description: Vec<DocumentLine>, links: Vec<Link>, spent: Option<Duration>, newest_comment: Option<Comment>, other: Vec<(Text, Text)> }
-struct DocumentLine { indent: usize, marker: String, pieces: Vec<Piece> }  // Piece: a text that is plain, bold, a link or quiet
+struct Details { item: Item, description: Vec<DocumentLine>, links: Vec<Link>, spent: Option<Duration>, newest_comment: Option<Comment>, other: Vec<(Text, FieldValue)> }
+enum FieldValue { Text(Text), Day(Date), Moment(Timestamp) }
+struct DocumentLine { bars: usize, indent: usize, marker: String, pieces: Vec<Piece>, keeps_spaces: bool }  // Piece: a text that is plain, bold, a link or quiet
 struct Link { how: Text, number: Text, title: Text }      // how: "blocks", in Jira's words
 struct Comment { person: Option<Person>, text: Vec<DocumentLine>, at: Timestamp }
 ```

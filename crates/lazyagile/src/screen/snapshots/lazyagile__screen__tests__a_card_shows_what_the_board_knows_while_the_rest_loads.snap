@@ -8,7 +8,7 @@ expression: screen(&state)
 " │  󰘍 Subtask  In progress                                                    │ "
 " │                                                                            │ "
 "╭│  Person       nobody yet                                                   │╮"
-"││  Part of      LA-147  Item 147                                             ││"
+"││  Part of      LA-147 Item 147                                              ││"
 "││                                                                            ││"
 "││  Subtasks                                                                  ││"
 "││  …                                                                         ││"

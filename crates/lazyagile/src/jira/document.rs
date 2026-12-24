@@ -29,6 +29,7 @@ pub(super) fn plain_text(document: &Value) -> String {
 #[derive(Default)]
 struct Reader {
     lines: Vec<DocumentLine>,
+    bars: usize,
     indent: usize,
     next_marker: String,
 }
@@ -70,10 +71,11 @@ impl Reader {
             "codeBlock" => {
                 let code: String = children(node).iter().filter_map(text).collect();
                 for line in code.lines() {
-                    let start = line.len() - line.trim_start().len();
-                    self.indent += start;
-                    self.push(vec![Piece::new(line.trim_start(), Look::Plain)]);
-                    self.indent -= start;
+                    let line = line.replace('\t', "    ");
+                    self.push(vec![Piece::new(&line, Look::Plain)]);
+                    if let Some(line) = self.lines.last_mut() {
+                        line.keeps_spaces = true;
+                    }
                 }
             }
             "rule" => self.push(vec![Piece::new("———", Look::Quiet)]),
@@ -108,11 +110,9 @@ impl Reader {
     }
 
     fn read_beside_bar(&mut self, nodes: &[Value]) {
-        let first = self.lines.len();
+        self.bars += 1;
         self.read_blocks(nodes);
-        for line in self.lines.iter_mut().skip(first) {
-            line.marker.insert_str(0, "│ ");
-        }
+        self.bars -= 1;
     }
 
     fn push_inline(&mut self, nodes: &[Value]) {
@@ -128,9 +128,11 @@ impl Reader {
     fn push(&mut self, pieces: Vec<Piece>) {
         let marker = std::mem::take(&mut self.next_marker);
         self.lines.push(DocumentLine {
+            bars: self.bars,
             indent: self.indent.saturating_sub(marker.chars().count()),
             marker,
             pieces,
+            keeps_spaces: false,
         });
     }
 }
@@ -243,7 +245,8 @@ mod tests {
         let written = |line: &DocumentLine| {
             let texts = line.pieces.iter().map(|piece| piece.text.as_str());
             let indent = " ".repeat(line.indent);
-            format!("{indent}{}{}", line.marker, texts.collect::<String>())
+            let bars = "│ ".repeat(line.bars);
+            format!("{bars}{indent}{}{}", line.marker, texts.collect::<String>())
         };
         lines.iter().map(written).collect()
     }
@@ -333,21 +336,34 @@ mod tests {
     #[test]
     fn blocks_keep_their_text() {
         let title = json!({ "title": "More" });
-        let code = "if a {\n    b\n}";
+        let code = "if a {\n\tb  = c\n}";
+        let inner = list(
+            "bulletList",
+            &json!([list_item(&json!([paragraph("deep")]))]),
+        );
         let cell = |text: &str| json!({ "type": "tableCell", "content": [paragraph(text)] });
         for (node, expected) in [
             (
                 list("blockquote", &json!([paragraph("a"), paragraph("b")])),
                 &["│ a", "│ b"][..],
             ),
-            (list("panel", &json!([paragraph("a")])), &["│ a"]),
+            (
+                list(
+                    "panel",
+                    &json!([list(
+                        "bulletList",
+                        &json!([list_item(&json!([paragraph("a"), inner]))])
+                    )]),
+                ),
+                &["│ • a", "│   • deep"],
+            ),
             (
                 json!({ "type": "expand", "attrs": title, "content": [paragraph("a")] }),
                 &["More", "│ a"],
             ),
             (
                 json!({ "type": "codeBlock", "content": [{ "type": "text", "text": code }] }),
-                &["if a {", "    b", "}"],
+                &["if a {", "    b  = c", "}"],
             ),
             (json!({ "type": "rule" }), &["———"]),
             (

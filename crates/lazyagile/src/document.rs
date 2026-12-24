@@ -2,9 +2,11 @@ use rules::Text;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DocumentLine {
+    pub bars: usize,
     pub indent: usize,
     pub marker: String,
     pub pieces: Vec<Piece>,
+    pub keeps_spaces: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -127,12 +127,14 @@ fn or_default<'de, D: Deserializer<'de>, T: Default + Deserialize<'de>>(
     Ok(Option::deserialize(raw)?.unwrap_or_default())
 }
 
-/// Jira writes `2026-12-24T13:00:00.000+0100`.
 pub(super) fn jira_time<'de, D: Deserializer<'de>>(raw: D) -> Result<Timestamp, D::Error> {
     let text = String::deserialize(raw)?;
-    Timestamp::strptime("%Y-%m-%dT%H:%M:%S%.f%z", &text)
-        .or_else(|_| text.parse())
-        .map_err(serde::de::Error::custom)
+    read_time(&text).map_err(serde::de::Error::custom)
+}
+
+/// Jira writes `2026-12-24T13:00:00.000+0100`.
+pub(super) fn read_time(text: &str) -> Result<Timestamp, jiff::Error> {
+    Timestamp::strptime("%Y-%m-%dT%H:%M:%S%.f%z", text).or_else(|_| text.parse())
 }
 
 impl RawItem {

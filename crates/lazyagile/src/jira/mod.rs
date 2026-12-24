@@ -21,7 +21,7 @@ use serde::de::DeserializeOwned;
 use crate::account::Token;
 
 pub use boards::BoardName;
-pub use details::{Comment, Details, Link};
+pub use details::{Comment, Details, FieldValue, Link};
 pub use error::{ChangeError, JiraError};
 pub use moves::{Move, MoveId, Moves};
 pub use site::{Address, Site, SiteError};

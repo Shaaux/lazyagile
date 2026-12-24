@@ -316,6 +316,7 @@ pub fn update(state: &mut State, message: Message, now: Now) -> Vec<Task> {
     state.now = now;
     let mut tasks = handle_message(state, message);
     changes::close_forms_of_gone_changes(state);
+    item_card::refresh_cards(state);
     tasks.extend(changes::leave_when_saved(state));
     show_board_list_if_no_board_is_open(state);
     tasks.extend(asking::start_wanted_questions(state));
@@ -480,7 +481,7 @@ fn answered(state: &mut State, question: Question, result: Result<Answer, JiraEr
     }
     match answer {
         Answer::Boards(names) => board_names_arrived(state, names),
-        Answer::Details(board) => {
+        Answer::BoardDetails(board) => {
             if let Some(list) = state.board_list() {
                 list.details.insert(board.id.clone(), *board);
             }

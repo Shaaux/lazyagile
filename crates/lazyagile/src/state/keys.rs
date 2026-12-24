@@ -183,7 +183,7 @@ pub fn scroll_text(state: &mut State, lines: isize) {
     let last = screen::hidden_lines(state);
     let top = match state.windows.last_mut() {
         Some(Window::Keys { top } | Window::Account { top }) => top,
-        Some(Window::Card(card)) => &mut card.top,
+        Some(Window::Card(card)) => return card.scroll(lines),
         _ => return,
     };
     *top = top.saturating_add_signed(lines).min(last);

@@ -81,6 +81,9 @@ fn item_to_change(state: &mut State, needed: fn(&Rights) -> bool) -> Option<Item
     let problem = match (&item, why_nothing_can_change(state.connection)) {
         (None, _) => "There is no card here",
         (Some(_), Some(reason)) => reason,
+        (Some(item), None) if open.last_from_jira(&item.id).is_none() => {
+            "This item isn't on the board any more, so it can't change here"
+        }
         (Some(item), None) if !may(item) => "You don't have the right to do this in Jira",
         (Some(_), None) => return item,
     };

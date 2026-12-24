@@ -5,7 +5,7 @@ use rules::ItemId;
 use super::*;
 use crate::board::sample;
 use crate::document::DocumentLine;
-use crate::jira::{Details, JiraError};
+use crate::jira::{Details, FieldValue, JiraError};
 
 const ISSUE: &str = "/rest/api/3/issue/1";
 
@@ -129,11 +129,16 @@ async fn shows_the_answers_to_required_fields() {
         "customfield_7": "0|i0001:",
         "customfield_8": { "self": "unknown" },
         "customfield_9": true,
+        "due": "2027-03-01",
+        "seen": "2026-12-24T13:00:00.000+0100",
+        "unclear": "soon",
+        "rank": "0|i0001:",
         "points": 3,
         "sprint": [{ "name": "Sprint 14" }],
         "labels": ["web"]
     });
     let name = |name: &str| json!({ "name": name });
+    let typed = |name: &str, kind: &str| json!({ "name": name, "schema": { "type": kind } });
     let editable = json!({
         "customfield_1": name("Cause"),
         "customfield_2": name("Empty"),
@@ -143,6 +148,10 @@ async fn shows_the_answers_to_required_fields() {
         "customfield_6": name("Empty list"),
         "customfield_8": name("Unknown"),
         "customfield_9": name("Yes or no"),
+        "due": typed("Ends", "date"),
+        "seen": typed("Seen", "datetime"),
+        "unclear": typed("Unclear", "date"),
+        "rank": { "name": "Rank", "schema": { "custom": "com.pyxis:gh-lexo-rank" } },
         "points": name("Story points"),
         "sprint": name("Sprint"),
         "labels": name("Labels"),
@@ -153,7 +162,11 @@ async fn shows_the_answers_to_required_fields() {
 
     let other = details.other.iter();
     let other: Vec<_> = other
-        .map(|(name, value)| format!("{name}: {value}"))
+        .map(|(name, value)| match value {
+            FieldValue::Text(text) => format!("{name}: {text}"),
+            FieldValue::Day(day) => format!("{name} on {day}"),
+            FieldValue::Moment(moment) => format!("{name} at {moment}"),
+        })
         .collect();
     let expected = [
         "Closed as: Won't do",
@@ -161,6 +174,9 @@ async fn shows_the_answers_to_required_fields() {
         "Several: 1.0, Mira",
         "Reason: Because it broke",
         "Hours lost: 2.5",
+        "Ends on 2027-03-01",
+        "Seen at 2026-12-24T12:00:00Z",
+        "Unclear: soon",
     ];
     assert_eq!(other, expected);
 }

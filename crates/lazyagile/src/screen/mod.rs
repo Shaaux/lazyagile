@@ -27,7 +27,7 @@ use crate::text_field::TextField;
 use crate::theme::{self, Role};
 
 pub use boards::boards_that_fit;
-pub use item_card::layout_of_card;
+pub use item_card::{CardLayout, layout_of_card};
 pub use reading::hidden_lines;
 
 const SMALLEST_WINDOW: (u16, u16) = (60, 20);
