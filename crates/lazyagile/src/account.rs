@@ -3,7 +3,8 @@
 use std::fmt;
 
 use jiff::civil::Date;
-use reqwest::Url;
+
+use crate::jira::Site;
 
 /// An API token. It can't be printed or logged by accident.
 #[derive(Clone, PartialEq, Eq)]
@@ -30,7 +31,7 @@ impl fmt::Debug for Token {
 /// Where and as whom I sign in. The token is kept apart from it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Account {
-    pub site: Url,
+    pub site: Site,
     pub email: String,
     /// Jira doesn't say when a token expires, so I typed this.
     pub expires: Date,

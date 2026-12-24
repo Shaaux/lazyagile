@@ -11,17 +11,17 @@ mod tests;
 
 use std::time::Duration;
 
-use reqwest::{Client, Method, RequestBuilder, Url, redirect};
+use reqwest::{Client, Method, RequestBuilder, redirect};
 use rules::{Person, PersonId, Text};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
-use crate::account::{Account, Token};
+use crate::account::Token;
 
 pub use boards::BoardName;
 pub use error::{ChangeError, JiraError};
 pub use moves::{Move, MoveId, Moves};
-pub use site::{SiteError, check_site, is_atlassian, site_address};
+pub use site::{Address, Site, SiteError};
 
 /// No request may take longer than this.
 const LIMIT: Duration = Duration::from_secs(10);
@@ -30,18 +30,22 @@ const LIMIT: Duration = Duration::from_secs(10);
 #[derive(Clone, Debug)]
 pub struct Jira {
     client: Client,
-    site: Url,
+    site: Site,
     email: String,
     token: Token,
 }
 
 impl Jira {
     /// Signs in, and says who I am there.
-    pub async fn sign_in(account: &Account, token: Token) -> Result<(Self, Person), JiraError> {
+    pub async fn sign_in(
+        site: Site,
+        email: String,
+        token: Token,
+    ) -> Result<(Self, Person), JiraError> {
         let jira = Self {
             client: client()?,
-            site: account.site.clone(),
-            email: account.email.clone(),
+            site,
+            email,
             token,
         };
         let me = jira.who_am_i().await?;
@@ -91,10 +95,8 @@ impl Jira {
     }
 
     fn request(&self, method: Method, path: &str) -> RequestBuilder {
-        let mut url = self.site.clone();
-        url.set_path(path);
         self.client
-            .request(method, url)
+            .request(method, self.site.join(path))
             .basic_auth(&self.email, Some(self.token.secret()))
     }
 }

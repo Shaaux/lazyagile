@@ -7,18 +7,20 @@ mod sign_in;
 
 use httpmock::Method::{GET, POST, PUT};
 use httpmock::{Mock, MockServer};
-use reqwest::Url;
 use serde_json::{Value, json};
 
-use super::{Jira, client};
+use super::{Address, Jira, Site, client};
 use crate::account::Token;
+
+fn site(server: &MockServer) -> Site {
+    Address::of_test(&server.base_url()).trusted_by_user()
+}
 
 /// Signed in, without asking.
 fn jira(server: &MockServer) -> Jira {
-    let site = Url::parse(&server.base_url()).unwrap();
     Jira {
         client: client().unwrap(),
-        site,
+        site: site(server),
         email: "me@acme.test".into(),
         token: Token::new("secret"),
     }

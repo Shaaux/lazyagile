@@ -3,15 +3,12 @@ use std::time::Duration;
 use rules::ProjectId;
 
 use super::*;
-use crate::account::Account;
-use crate::jira::{JiraError, SiteError, check_site};
+use crate::account::Token;
+use crate::jira::{JiraError, SiteError};
 
-fn account(server: &MockServer) -> Account {
-    Account {
-        site: Url::parse(&server.base_url()).unwrap(),
-        email: "me@acme.test".into(),
-        expires: "2027-01-01".parse().unwrap(),
-    }
+/// Signs in as me with this token.
+async fn sign_in(site: Site, token: &str) -> Result<(Jira, rules::Person), JiraError> {
+    Jira::sign_in(site, "me@acme.test".into(), Token::new(token)).await
 }
 
 /// What comes back when Jira answers a request with this.
@@ -45,13 +42,11 @@ async fn signs_in_with_the_email_and_the_token() {
         })
         .await;
 
-    let (jira, me) = Jira::sign_in(&account(&server), Token::new("secret"))
-        .await
-        .unwrap();
+    let (jira, me) = sign_in(site(&server), "secret").await.unwrap();
 
     myself.assert_async().await;
     assert_eq!((me.id.as_str(), me.name.as_str()), ("me", "Shaaux"));
-    assert_eq!(jira.site().as_str(), format!("{}/", server.base_url()));
+    assert_eq!(jira.site(), &site(&server));
 }
 
 #[tokio::test]
@@ -65,7 +60,7 @@ async fn says_that_the_token_is_wrong() {
         })
         .await;
 
-    let result = Jira::sign_in(&account(&server), Token::new("old")).await;
+    let result = sign_in(site(&server), "old").await;
 
     assert_eq!(result.unwrap_err(), JiraError::SignedOut);
 }
@@ -119,17 +114,12 @@ async fn tells_errors_apart() {
 
 #[tokio::test]
 async fn no_answer_is_no_connection() {
-    let site = Url::parse("http://127.0.0.1:1").unwrap();
-    let account = Account {
-        site: site.clone(),
-        email: String::new(),
-        expires: "2027-01-01".parse().unwrap(),
-    };
+    let address = Address::of_test("http://127.0.0.1:1");
 
-    let result = Jira::sign_in(&account, Token::new("secret")).await;
+    let result = sign_in(address.clone().trusted_by_user(), "secret").await;
 
     assert_eq!(result.unwrap_err(), JiraError::NoConnection);
-    assert_eq!(check_site(&site).await, Err(SiteError::NoAnswer));
+    assert_eq!(address.check().await, Err(SiteError::NoAnswer));
 }
 
 #[tokio::test]
@@ -137,7 +127,7 @@ async fn an_answer_we_cannot_read() {
     let server = MockServer::start_async().await;
     on_get(&server, "/rest/api/3/myself", json!("hello")).await;
 
-    let result = Jira::sign_in(&account(&server), Token::new("secret")).await;
+    let result = sign_in(site(&server), "secret").await;
 
     assert_eq!(result.unwrap_err(), JiraError::Unexpected);
 }
@@ -145,7 +135,7 @@ async fn an_answer_we_cannot_read() {
 #[tokio::test]
 async fn checks_a_site_without_signing_in() {
     let server = MockServer::start_async().await;
-    let site = Url::parse(&server.base_url()).unwrap();
+    let address = Address::of_test(&server.base_url());
     let cloud = server
         .mock_async(|when, then| {
             when.path("/rest/api/3/serverInfo")
@@ -155,7 +145,7 @@ async fn checks_a_site_without_signing_in() {
         })
         .await;
 
-    assert_eq!(check_site(&site).await, Ok(()));
+    assert_eq!(address.check().await, Ok(()));
     cloud.assert_async().await;
 }
 
@@ -182,8 +172,8 @@ async fn refuses_a_site_that_is_not_jira_cloud() {
         .await;
 
     for server in [&own, &shop, &redirect] {
-        let site = Url::parse(&server.base_url()).unwrap();
-        assert_eq!(check_site(&site).await, Err(SiteError::NotJiraCloud));
+        let address = Address::of_test(&server.base_url());
+        assert_eq!(address.check().await, Err(SiteError::NotJiraCloud));
     }
     assert_eq!(other.calls_async().await, 0);
 }
