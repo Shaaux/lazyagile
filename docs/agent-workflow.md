@@ -9,7 +9,7 @@ tags: [process, agents]
 
 How agents design and build Lazyagile. The code should be maintainable, secure and up to industry standard. The skills are part of stage 2 of the [[development-plan]].
 
-[CLAUDE.md](../CLAUDE.md) tells every agent which skill to open before each step. The rules themselves are only in the skills.
+[CLAUDE.md](../CLAUDE.md) tells every agent to open the matching skill before it designs, writes or reviews anything. The rules themselves are only in the skills.
 
 Claude added anything marked *(suggested)*, and it is not decided.
 
@@ -34,18 +34,13 @@ Commits and pull requests are in Shaaux's name. Shaaux reviews every change and 
 - They follow the [GeeksforGeeks](https://www.geeksforgeeks.org/) guides for development, coding practices and design patterns, without the interview material.
 - They are modular, so an agent loads only what the problem needs.
 
-| Skill | What it does | Status |
-|---|---|---|
-| `uml` | Draws UML diagrams | Ready |
-| `design-feature` | Designs a story and tests the design against SOLID, DRY and clean code | Ready |
-| `add-dependency` | Applies the rules below | Ready |
-| `write-adr` | Writes ADRs by the rules in [[ADR/xREADME\|the ADR README]] | Ready |
-| `write-tests` | Builds an approved design, tests first, as clean code | Ready |
-| `review` | Has a fresh Claude check the finished code | Ready |
-| `release` | Takes a version out | Ready |
-| User stories | Writes stories and acceptance criteria in one format | *(suggested)* |
-| Jira check | Confirms a feature works with Jira before it is built | *(suggested)* |
-| Security check | Looks for vulnerabilities before a merge | *(suggested)* |
+The finished skills are in the `engineering-skills` plugin, and each says when to use it. These are only *(suggested)*:
+
+| Skill | What it does |
+|---|---|
+| User stories | Writes stories and acceptance criteria in one format |
+| Jira check | Confirms a feature works with Jira before it is built |
+| Security check | Looks for vulnerabilities before a merge |
 
 ## Dependencies
 - Before adding a dependency, the agent explains what it does and why we need it, and Shaaux approves it.
