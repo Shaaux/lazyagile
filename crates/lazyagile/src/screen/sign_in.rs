@@ -10,7 +10,7 @@ use crate::text_field::TextField;
 use crate::theme::Role;
 
 const WIDTH: u16 = 72;
-const HEIGHT: u16 = 14;
+const HEIGHT: u16 = 16;
 const ANSWER_COLUMN: u16 = 15;
 
 pub fn draw(sign_in: &SignIn, area: Rect, buffer: &mut Buffer) {

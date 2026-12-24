@@ -558,3 +558,41 @@ fn says_what_happens_before_the_board_is_there() {
     };
     assert!(screen(&state).contains("Lazyagile keeps trying"));
 }
+
+#[test]
+fn long_texts_stay_inside_the_sign_in_window() {
+    let mut sign_in = sign_in_at(Step::Token);
+    sign_in.email = TextField::new("x".repeat(200));
+    sign_in.problem = Some("wide words ".repeat(16));
+
+    let screen = screen(&window(Window::SignIn(Box::new(sign_in)), 60, 20));
+
+    let email = screen.lines().find(|line| line.contains("Email")).unwrap();
+    assert!(email.contains("x…  │"), "{email}");
+    let problem: Vec<_> = screen
+        .lines()
+        .filter(|line| line.contains("wide words"))
+        .collect();
+    assert_eq!(problem.len(), 4, "{screen}");
+    let words: usize = problem
+        .iter()
+        .map(|line| line.matches("wide").count())
+        .sum();
+    assert_eq!(words, 16, "{screen}");
+    assert!(problem.iter().all(|line| line.contains("  │")), "{screen}");
+}
+
+#[test]
+fn a_long_board_name_stays_inside_the_list() {
+    let list = BoardList {
+        names: Some(vec![BoardName {
+            id: BoardId::new("7"),
+            name: Text::clean(&"x".repeat(200)),
+        }]),
+        ..BoardList::default()
+    };
+
+    let screen = screen(&window(Window::Boards(list), 60, 20));
+
+    assert!(screen.contains("x…  │"), "{screen}");
+}
