@@ -13,7 +13,10 @@ pub fn press(state: &mut State, event: &KeyEvent) -> Vec<Task> {
     let Some(key) = keys::name(event) else {
         return Vec::new();
     };
-    state.message = None;
+    let can_go = |until| until <= state.now.instant;
+    if state.message_stays_until.is_none_or(can_go) {
+        state.message = None;
+    }
     let place = state.place();
     if place == Place::Text && type_text(state, &key) {
         return Vec::new();
@@ -120,8 +123,8 @@ fn do_action(state: &mut State, action: Action) -> Vec<Task> {
         Action::MoveCardUp => changes::move_past_neighbor(state, Side::Before),
         Action::ShowMoveMenu => changes::show_menu(state),
         Action::MarkChoice => {
-            if let Some(pick) = active_choices(state) {
-                pick.toggle();
+            if active_choices(state).is_some_and(|pick| !pick.toggle()) {
+                state.message = Some("There is one answer here. enter picks it".into());
             }
         }
         Action::FoldSubtasks => {
