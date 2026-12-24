@@ -18,7 +18,8 @@ async fn set_up(server: &MockServer, estimation: Value, jql: &str) {
             { "name": "In Progress", "statuses": [{ "id": "3" }, { "id": "99" }], "max": 5 },
             { "name": "Done", "statuses": [{ "id": "4" }] }
         ]},
-        "estimation": estimation
+        "estimation": estimation,
+        "subQuery": { "query": " status != Closed " }
     });
     on_get(
         server,
@@ -138,6 +139,7 @@ async fn reads_a_board_with_sprints() {
         board.estimate,
         Estimate::Points(FieldId::new("customfield_36"))
     );
+    assert_eq!(board.filter.as_deref(), Some("status != Closed"));
     assert_eq!(board.flag, Some(FieldId::new("customfield_21")));
     assert!(board.backlog && board.ranked);
     let sprints = board.sprints.unwrap();

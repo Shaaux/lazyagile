@@ -44,6 +44,14 @@ struct Configuration {
     column_config: RawColumns,
     estimation: Option<Estimation>,
     filter: Option<Reference>,
+    /// Only on boards without sprints.
+    sub_query: Option<SubQuery>,
+}
+
+#[derive(Deserialize)]
+struct SubQuery {
+    #[serde(default)]
+    query: String,
 }
 
 #[derive(Deserialize)]
@@ -177,12 +185,14 @@ impl Jira {
             self.has_backlog(id, features.as_ref()),
             self.is_ranked(configuration.filter.as_ref()),
         );
+        let filter = configuration.sub_query.map(|sub| sub.query.trim().into());
         Ok(Board {
             id: id.clone(),
             name: Text::clean(&configuration.name),
             columns: columns(&configuration.column_config, &statuses?),
             estimate: estimate(configuration.estimation),
             flag: flag?,
+            filter: filter.filter(|filter: &String| !filter.is_empty()),
             sprints: sprints?,
             backlog: backlog?,
             ranked: ranked?,
@@ -373,12 +383,13 @@ fn estimate(raw: Option<Estimation>) -> Estimate {
 /// Jira's own boards end with `ORDER BY Rank ASC`. Without any order, a
 /// board uses the rank as well.
 fn sorted_by_rank(jql: &str) -> bool {
-    let words = jql.to_lowercase();
-    let words: Vec<_> = words.split_whitespace().collect();
+    let jql = jql.to_lowercase().replace(',', " , ");
+    let words: Vec<_> = jql.split_whitespace().collect();
     let order = words.windows(2).rposition(|pair| pair == ["order", "by"]);
     order.is_none_or(|at| {
-        let first = words.get(at + 2).copied().unwrap_or_default();
-        first.trim_end_matches(',') == "rank"
+        let mut words = words.iter().skip(at + 2);
+        let first = words.next().map(|word| word.trim_matches(['"', '\'']));
+        first == Some("rank") && words.next() != Some(&"desc")
     })
 }
 
@@ -391,6 +402,10 @@ mod tests {
         assert!(sorted_by_rank("project = LA ORDER BY Rank ASC"));
         assert!(sorted_by_rank("project = LA order  by rank, created"));
         assert!(sorted_by_rank("project = LA"));
+        assert!(sorted_by_rank(r#"project = LA ORDER BY "Rank" ASC"#));
+        assert!(sorted_by_rank("project = LA ORDER BY Rank,created DESC"));
+        // Upside down, before and after would change places.
+        assert!(!sorted_by_rank("project = LA ORDER BY Rank DESC"));
         assert!(!sorted_by_rank("project = LA ORDER BY priority, Rank"));
         assert!(!sorted_by_rank("ORDER BY"));
     }

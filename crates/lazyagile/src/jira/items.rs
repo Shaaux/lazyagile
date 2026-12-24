@@ -174,16 +174,15 @@ impl Jira {
         minutes: u32,
     ) -> Result<Checked, JiraError> {
         let started = Instant::now();
-        let (now, changed, own) = tokio::join!(
-            self.sprints_and_numbers(board, mine),
-            self.changed(board, known, minutes),
+        let (now, own) = tokio::join!(
+            self.now_and_numbers(board, mine),
             self.all_items(mine, board),
         );
-        let ((sprints, order), mut items) = (now?, changed?);
-        items.extend(own?);
+        let ((board, order), mut items) = (now?, own?);
+        items.extend(self.changed(&board, known, minutes).await?);
         let have: HashSet<_> = items.iter().map(|item| item.id.clone()).collect();
         let new = missing(order.iter(), known, &have);
-        items.extend(self.all_items(&new, board).await?);
+        items.extend(self.all_items(&new, &board).await?);
         let subtasks: Vec<_> = items
             .iter()
             .filter(|item| order.contains(&item.id))
@@ -191,22 +190,23 @@ impl Jira {
             .collect();
         let have: HashSet<_> = items.iter().map(|item| item.id.clone()).collect();
         let new = missing(subtasks.iter(), known, &have);
-        items.extend(self.all_items(&new, board).await?);
+        items.extend(self.all_items(&new, &board).await?);
         Ok(Checked {
             started,
-            sprints,
+            sprints: board.sprints,
             order,
             items,
         })
     }
 
-    async fn sprints_and_numbers(
+    /// The board with its sprints as they are now, and what is on it.
+    async fn now_and_numbers(
         &self,
         board: &Board,
         mine: &[ItemId],
-    ) -> Result<(Option<rules::Sprints>, Vec<ItemId>), JiraError> {
+    ) -> Result<(Board, Vec<ItemId>), JiraError> {
         if board.sprints.is_none() {
-            return Ok((None, self.numbers_now(board, mine).await?));
+            return Ok((board.clone(), self.numbers_now(board, mine).await?));
         }
         let expected = board.running_sprint().map(|sprint| &sprint.id);
         let (sprints, numbers) =
@@ -221,7 +221,7 @@ impl Jira {
         } else {
             self.numbers_now(&current, mine).await?
         };
-        Ok((current.sprints, numbers))
+        Ok((current, numbers))
     }
 
     /// Jira brings its search up to date for `mine` first.
@@ -240,7 +240,11 @@ impl Jira {
         }
         let path = format!("/rest/software/1.0/board/{id}/issue");
         // Epics have a list of their own, so they aren't cards.
-        let cards = Some("hierarchyLevel < 1");
+        let cards = match &board.filter {
+            None => "hierarchyLevel < 1".to_owned(),
+            Some(filter) => format!("hierarchyLevel < 1 AND ({filter})"),
+        };
+        let cards = Some(cards.as_str());
         if !board.backlog {
             return self.list(&path, cards, mine).await;
         }
@@ -295,16 +299,31 @@ impl Jira {
         known: &HashSet<ItemId>,
         minutes: u32,
     ) -> Result<Vec<Item>, JiraError> {
-        let path = match (&board.sprints, board.running_sprint()) {
-            (Some(_), None) => return Ok(Vec::new()),
-            (_, Some(sprint)) => {
-                format!("/rest/software/1.0/sprint/{}/issue", sprint.id.as_str())
-            }
-            (None, None) => format!("/rest/software/1.0/board/{}/issue", board.id.as_str()),
-        };
         let recent = format!("updated >= -{minutes}m");
-        let ids = self.list(&path, Some(&recent), &[]).await?;
-        let ids: Vec<_> = ids.into_iter().filter(|id| known.contains(id)).collect();
+        let ids = match (&board.sprints, board.running_sprint()) {
+            (Some(_), None) => return Ok(Vec::new()),
+            (Some(_), Some(sprint)) => {
+                let path = format!("/rest/software/1.0/sprint/{}/issue", sprint.id.as_str());
+                // Subtasks can be missing from that list.
+                let subtasks = format!("hierarchyLevel = -1 AND {recent}");
+                let (items, subtasks) = tokio::join!(
+                    self.list(&path, Some(&recent), &[]),
+                    self.list("/rest/api/3/search/jql", Some(&subtasks), &[]),
+                );
+                let mut ids = items?;
+                ids.extend(subtasks?);
+                ids
+            }
+            (None, _) => {
+                let path = format!("/rest/software/1.0/board/{}/issue", board.id.as_str());
+                self.list(&path, Some(&recent), &[]).await?
+            }
+        };
+        let mut seen = HashSet::new();
+        let ids: Vec<_> = ids
+            .into_iter()
+            .filter(|id| known.contains(id) && seen.insert(id.clone()))
+            .collect();
         self.all_items(&ids, board).await
     }
 }

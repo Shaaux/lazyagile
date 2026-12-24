@@ -28,9 +28,9 @@ tags: [design, design-note]
 
 ## Design
 - **Loading**: the app first asks for the bare numbers of everything on the board, and then for the items themselves. A backlog of thousands of items therefore costs one or two short requests. The backlog itself follows in v0.3, with its tab.
-- **Without sprints**, Jira's list includes the backlog, and on a team-managed board epics too. The app leaves both out, and also what the board's own filter for old items hides.
+- **Without sprints**, Jira's list includes the backlog, and on a team-managed board epics too. The app leaves both out. It also adds the board's own filter for old items to its question.
 - **Checking**: starts when the numbers are there, and reads them in the same way. They show what was added, deleted, moved away or put in another order. The changed items show the rest.
-- **Subtasks**: Jira leaves them out of the numbers of a sprint on a team-managed board. The app then asks for those that an item lists. A subtask only disappears when its item no longer lists it.
+- **Subtasks**: Jira leaves them out of the numbers of a sprint on a team-managed board. The app then asks for those that an item lists, and searches the whole site for subtasks that changed. A subtask only disappears when its item no longer lists it.
 - **Cursor**: remembers an item instead of a position. If that item disappears, the cursor goes to the item that took its place, or else to the last one.
 - **Connection**: a request without an answer means there is no connection. The app tries again after 10 seconds, then waits longer each time, up to a minute. Then it loads what is missing, or checks if everything was loaded.
 
@@ -55,7 +55,7 @@ struct Cursor { item: Option<ItemId>, position: usize }
 
 ## When it goes wrong
 - **Loading stops halfway:** what arrived stays, and the app asks again for the items that are missing. Until then, a line says that the board is still loading.
-- **The sprint ends while I look at it:** the check finds another running sprint and loads it, or shows that none is running.
+- **The sprint ends while I look at it:** the check finds another running sprint and loads it, with what changed there, or shows that none is running.
 - **I change something without a connection:** the app refuses with a message. An open question keeps its text.
 
 ## Simpler option
@@ -82,3 +82,4 @@ Load the whole board again every 10 seconds. For a board of 1,000 items that is 
 2. **With several running sprints**, v0.1 shows the one that started first. Switching comes in v0.3 (E02-8).
 3. **Not tried:** whether the numbers include items in a status without a column. If they do, the app leaves those out, as Jira's own board does.
 4. **Not tried:** what Jira gives as the backlog of a company-managed board that only has a Backlog column. The app expects a refusal there. If Jira gives the items of that column instead, the app would wrongly leave them out.
+5. **Not tried:** whether Jira applies the board's filter for old items to its list by itself. The app adds it either way, which does no harm.
