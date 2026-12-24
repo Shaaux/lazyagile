@@ -12,16 +12,18 @@ use rules::{
 };
 
 use super::draw;
+use super::item_card::hours_and_minutes;
 use crate::account::{Account, Token};
 use crate::board::OpenBoard;
 use crate::board::sample::{
     board as sample_board, column, item, me, open, person, status, subtask,
 };
 use crate::change::{Change, Choice, Field, FieldKind};
-use crate::jira::{Address, BoardName};
+use crate::document::{DocumentLine, Look, Piece};
+use crate::jira::{Address, BoardName, Comment, Details, Link};
 use crate::state::{
-    AfterSaving, BoardList, Connection, FieldQuestion, Form, Input, Menu, SignIn, State, Step,
-    Window, sample,
+    AfterSaving, BoardList, Connection, FieldQuestion, Form, Input, ItemCard, Menu, SignIn, State,
+    Step, Window, sample,
 };
 use crate::text_field::TextField;
 
@@ -103,6 +105,159 @@ fn columns(count: usize) -> OpenBoard {
         })
         .collect();
     open
+}
+
+fn line(marker: &str, pieces: Vec<Piece>) -> DocumentLine {
+    DocumentLine {
+        indent: 0,
+        marker: marker.into(),
+        pieces,
+    }
+}
+
+fn plain(text: &str) -> Vec<Piece> {
+    vec![Piece::new(text, Look::Plain)]
+}
+
+fn everything_about(item: Item) -> Details {
+    let text = |text| Text::clean(text);
+    Details {
+        item: Item {
+            comments: 4,
+            ..item
+        },
+        description: vec![
+            line("", vec![Piece::new("Why", Look::Bold)]),
+            line(
+                "",
+                vec![
+                    Piece::new("People get a link by chat, and ", Look::Plain),
+                    Piece::new("must not", Look::Bold),
+                    Piece::new(" need an account before they open it. See ", Look::Plain),
+                    Piece::new("the plan", Look::Link),
+                    Piece::new(" (https://acme.test/plan)", Look::Quiet),
+                ],
+            ),
+            line("", vec![]),
+            line(
+                "• ",
+                plain("The link works once, also when two people open it at the same moment"),
+            ),
+            line(
+                "│ ",
+                plain("A panel keeps its bar on every line when its text is too long for one"),
+            ),
+        ],
+        links: vec![Link {
+            how: text("is blocked by"),
+            number: text("LA-129"),
+            title: text("Roles for a workspace"),
+        }],
+        spent: Some(Duration::from_mins(90)),
+        newest_comment: Some(Comment {
+            person: Some(person("mira", "Mira")),
+            text: vec![line("", plain("Looks good to me"))],
+            at: "2026-12-23T10:00:00Z".parse().unwrap(),
+        }),
+        other: vec![(text("Cause"), text("Hardware, Laptop"))],
+    }
+}
+
+fn state_with_card(item: Item, height: u16) -> (State, ItemCard) {
+    let mut items = items();
+    items.retain(|other| other.id != item.id);
+    items.push(item.clone());
+    (state(Some(open(items)), 80, height), ItemCard::new(item))
+}
+
+fn screen_with(mut state: State, card: ItemCard) -> (String, State) {
+    state.windows.push(Window::Card(Box::new(card)));
+    (picture(&state), state)
+}
+
+#[test]
+fn the_card_of_an_item_with_everything() {
+    let full = Item {
+        parent: subtask("142", "90", "doing").parent,
+        ..items().remove(1)
+    };
+    let (state, mut card) = state_with_card(full.clone(), 45);
+    card.details = Some(everything_about(full));
+    card.selected_subtask = Some(1);
+
+    let (picture, _) = screen_with(state, card);
+
+    assert_snapshot!(picture);
+}
+
+#[test]
+fn the_card_of_an_item_with_nothing() {
+    let bare = item("150", "open");
+    let (state, mut card) = state_with_card(bare.clone(), 24);
+    card.details = Some(Details {
+        item: bare,
+        description: vec![],
+        links: vec![],
+        spent: None,
+        newest_comment: None,
+        other: vec![],
+    });
+
+    let (_, state) = screen_with(state, card);
+
+    let screen = screen(&state);
+    assert!(!screen.to_lowercase().contains("branch"));
+    assert_snapshot!(screen);
+}
+
+#[test]
+fn a_card_shows_what_the_board_knows_while_the_rest_loads() {
+    let parent = Item {
+        subtasks: vec![ItemId::new("404")],
+        ..subtask("142", "147", "doing")
+    };
+    let (state, card) = state_with_card(parent, 24);
+    let (_, mut state) = screen_with(state, card);
+    assert_snapshot!(screen(&state));
+
+    state.connection = Connection::SignedOut;
+    let screen = screen(&state);
+    assert!(
+        screen.contains("because there is no connection"),
+        "{screen}"
+    );
+}
+
+#[test]
+fn a_late_card_is_red_until_it_is_done() {
+    for (status, color) in [("doing", Color::Red), ("done", Color::DarkGray)] {
+        let late = Item {
+            due: "2026-12-01".parse().ok(),
+            ..item("150", status)
+        };
+        let (state, card) = state_with_card(late, 24);
+        let (_, state) = screen_with(state, card);
+
+        assert_eq!(color_of(&state, "1 Dec"), color, "{status}");
+    }
+}
+
+#[test]
+fn a_long_card_scrolls() {
+    let full = items().remove(1);
+    let (state, mut card) = state_with_card(full.clone(), 20);
+    card.details = Some(everything_about(full));
+    card.top = 9;
+
+    let (_, state) = screen_with(state, card);
+
+    assert_snapshot!(screen(&state));
+}
+
+#[test]
+fn time_spent_is_written_in_hours_and_minutes() {
+    let written = |minutes: u64| hours_and_minutes(Duration::from_mins(minutes));
+    assert_eq!([5, 60, 125].map(written), ["5m", "1h", "2h 5m"]);
 }
 
 #[test]

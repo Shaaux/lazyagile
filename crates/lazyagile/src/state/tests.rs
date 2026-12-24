@@ -851,7 +851,11 @@ fn a_window_opens_once_and_comes_on_top() {
         Window::Boards(_) => "boards",
         Window::Keys { .. } => "keys",
         Window::Account { .. } => "account",
-        Window::SignIn(_) | Window::Move(_) | Window::Form(_) | Window::KeepInFile(_) => "other",
+        Window::SignIn(_)
+        | Window::Card(_)
+        | Window::Move(_)
+        | Window::Form(_)
+        | Window::KeepInFile(_) => "other",
     });
     assert_eq!(kinds.collect::<Vec<_>>(), ["boards", "account", "keys"]);
     type_keys(&mut state, "2");

@@ -1,0 +1,28 @@
+---
+source: crates/lazyagile/src/screen/tests.rs
+expression: screen(&state)
+---
+" 󰜎 lazyagile  1 Home  2 Board  3 Backlog  4 Epics  5 Issues  6 Dev              "
+" ╭ LA-142 ─────────────────────────────────────────────────────────── q back ─╮ "
+" │  Item 142                                                                  │ "
+" │  󰘍 Subtask  In progress                                                    │ "
+" │                                                                            │ "
+"╭│  Person       nobody yet                                                   │╮"
+"││  Part of      LA-147  Item 147                                             ││"
+"││                                                                            ││"
+"││  Subtasks                                                                  ││"
+"││  …                                                                         ││"
+"││                                                                            ││"
+"││  Loading the rest                                                          ││"
+"││                                                                            ││"
+"││                                                                            ││"
+"││                                                                            ││"
+"││                                                                            ││"
+"││                                                                            ││"
+"││                                                                            ││"
+"││                                                                            ││"
+"││                                                                            ││"
+"╰╰────────────────────────────────────────────────────────────────────────────╯╯"
+"  j/k subtask   enter open   m move   q back   ? all keys                       "
+"                                                                                "
+" NORMAL   LA-147                                                 ● Jira, 4s ago "

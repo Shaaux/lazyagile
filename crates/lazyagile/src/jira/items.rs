@@ -135,6 +135,12 @@ pub(super) fn jira_time<'de, D: Deserializer<'de>>(raw: D) -> Result<Timestamp, 
         .map_err(serde::de::Error::custom)
 }
 
+impl RawItem {
+    pub(super) fn other_fields(&self) -> Value {
+        Value::Object(self.fields.other.clone())
+    }
+}
+
 impl Jira {
     pub async fn item_ids(&self, board: &Board) -> Result<Vec<ItemId>, JiraError> {
         self.up_to_date_item_ids(board, &[]).await
@@ -357,7 +363,7 @@ pub(super) fn to_items(raw: Vec<RawItem>, board: &Board) -> Vec<Item> {
     raw.into_iter().map(|raw| to_item(raw, board)).collect()
 }
 
-fn to_item(raw: RawItem, board: &Board) -> Item {
+pub(super) fn to_item(raw: RawItem, board: &Board) -> Item {
     let fields = raw.fields;
     let number = |id: &str| fields.other.get(id).and_then(Value::as_f64);
     let estimate = match &board.estimate {

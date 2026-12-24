@@ -40,7 +40,7 @@ pub fn rows(board: &OpenBoard, card: &Card, today: Date, cells: usize, selected:
         rows.push(Row::left(quiet(cut(item.title.as_str(), cells))));
         return rows;
     }
-    let blocked = Span::styled(format!("{} blocked", icon::BLOCKED), Role::Blocked.style());
+    let blocked = blocked();
     let beside = item.blocked && first.width() + blocked.width() + right.width() + 3 <= cells;
     if beside {
         first.push_span("  ");
@@ -59,6 +59,10 @@ pub fn rows(board: &OpenBoard, card: &Card, today: Date, cells: usize, selected:
     rows.extend(details.into_iter().flatten().map(Row::left));
     rows.push(last_line(board, &item, cells));
     rows
+}
+
+pub(super) fn blocked() -> Span<'static> {
+    Span::styled(format!("{} blocked", icon::BLOCKED), Role::Blocked.style())
 }
 
 fn beside_or_below(left: Line<'static>, right: Line<'static>, cells: usize) -> Vec<Row> {
@@ -81,7 +85,7 @@ fn first_line(item: &Item, done: bool, cells: usize) -> Line<'static> {
     ])
 }
 
-fn estimate(board: &OpenBoard, item: &Item) -> Line<'static> {
+pub(super) fn estimate(board: &OpenBoard, item: &Item) -> Line<'static> {
     let Some(value) = item.estimate else {
         return Line::default();
     };
@@ -110,7 +114,7 @@ fn title(item: &Item, cells: usize, selected: bool) -> Vec<Span<'static>> {
     lines.into_iter().map(style).collect()
 }
 
-fn priority(item: &Item) -> Option<Span<'static>> {
+pub(super) fn priority(item: &Item) -> Option<Span<'static>> {
     let name = item.priority.as_ref()?.name.as_str();
     let (icon, role) = priority_icon(name)?;
     Some(Span::styled(format!("{icon} {name}"), role.style()))
@@ -118,13 +122,16 @@ fn priority(item: &Item) -> Option<Span<'static>> {
 
 fn due(item: &Item, today: Date, done: bool) -> Option<Span<'static>> {
     let due = item.due.filter(|_| !done)?;
-    let role = match days_between(today, due) {
+    let text = format!("{} due {}", icon::DUE, day_name(due, today));
+    Some(Span::styled(text, urgency(due, today).style()))
+}
+
+pub(super) fn urgency(due: Date, today: Date) -> Role {
+    match days_between(today, due) {
         ..0 => Role::Blocked,
         0..=3 => Role::Review,
         _ => Role::Quiet,
-    };
-    let text = format!("{} due {}", icon::DUE, day_name(due, today));
-    Some(Span::styled(text, role.style()))
+    }
 }
 
 fn subtasks(board: &OpenBoard, item: &Item, cells: usize) -> Option<Line<'static>> {

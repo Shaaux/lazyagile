@@ -55,7 +55,7 @@ pub fn leave_when_saved(state: &mut State) -> Vec<Task> {
             state.board = None;
             state
                 .windows
-                .retain(|window| !matches!(window, Window::Move(_)));
+                .retain(|window| !matches!(window, Window::Move(_) | Window::Card(_)));
             state.next_board = Some(board);
         }
     }
@@ -64,8 +64,10 @@ pub fn leave_when_saved(state: &mut State) -> Vec<Task> {
 
 fn item_to_change(state: &mut State, needed: fn(&Rights) -> bool) -> Option<Item> {
     let open = state.board.as_ref()?;
-    let under_cursor = open.cursor().item.as_ref();
-    let item = under_cursor.and_then(|id| open.shown(id));
+    let item = match state.windows.last() {
+        Some(Window::Card(card)) => Some(state.item_on(card)),
+        _ => open.cursor().item.as_ref().and_then(|id| open.shown(id)),
+    };
     let may = |item: &Item| open.rights.get(&item.project).is_none_or(needed);
     let problem = match (&item, state.connection) {
         (None, _) => "There is no card here",
@@ -371,6 +373,7 @@ pub fn close_forms_of_gone_changes(state: &mut State) {
         | Window::Account { .. }
         | Window::Boards(_)
         | Window::SignIn(_)
+        | Window::Card(_)
         | Window::Move(_)
         | Window::KeepInFile(_) => true,
     });

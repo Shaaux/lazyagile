@@ -5,6 +5,7 @@ mod boards;
 mod bottom;
 mod card;
 mod form;
+mod item_card;
 mod menu;
 mod reading;
 mod sign_in;
@@ -25,6 +26,7 @@ use crate::text_field::TextField;
 use crate::theme::{self, Role};
 
 pub use boards::boards_that_fit;
+pub use item_card::layout_of_card;
 pub use reading::hidden_lines;
 
 const SMALLEST_WINDOW: (u16, u16) = (60, 20);
@@ -61,6 +63,7 @@ pub fn draw(state: &State, frame: &mut Frame) {
                 boards::draw(list, state.board.is_some(), middle, buffer);
             }
             Window::SignIn(sign_in) => sign_in::draw(sign_in, middle, buffer),
+            Window::Card(card) => item_card::draw(state, card, middle, buffer),
             Window::Move(menu) => menu::draw(state, menu, middle, buffer),
             Window::Form(form) => form::draw(form, middle, buffer),
             Window::KeepInFile(_) => sign_in::draw_question_about_file(middle, buffer),

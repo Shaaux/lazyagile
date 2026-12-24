@@ -196,6 +196,10 @@ async fn ask_jira(
             let rights = jira.rights(&project).await?;
             Answer::Rights(project, rights)
         }
+        Question::ItemDetails(item) => {
+            let details = jira.details(&item, &board?).await?;
+            Answer::ItemDetails(Box::new(details))
+        }
         Question::Moves { menu, item } => {
             let moves = jira.moves(&item).await?;
             Answer::Moves { menu, moves }

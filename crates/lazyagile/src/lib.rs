@@ -3,6 +3,7 @@ pub mod app;
 pub mod board;
 pub mod change;
 pub mod computer;
+pub mod document;
 pub mod jira;
 pub mod keys;
 mod list;

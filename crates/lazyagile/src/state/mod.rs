@@ -4,6 +4,9 @@ mod changes;
 #[cfg(test)]
 mod changes_tests;
 mod form;
+mod item_card;
+#[cfg(test)]
+mod item_card_tests;
 mod keys;
 mod menu;
 #[cfg(test)]
@@ -34,6 +37,7 @@ pub use changes::{AfterSaving, SentChange};
 #[cfg(test)]
 pub use form::FieldQuestion;
 pub use form::{Form, Input, Pick};
+pub use item_card::ItemCard;
 pub use menu::{CanMove, Menu};
 pub use sign_in::{SignIn, Step};
 
@@ -97,6 +101,7 @@ pub enum Window {
     Account { top: usize },
     Boards(BoardList),
     SignIn(Box<SignIn>),
+    Card(Box<ItemCard>),
     Move(Box<Menu>),
     Form(Form),
     KeepInFile(Token),
@@ -166,6 +171,7 @@ impl State {
             None => Place::Board,
             Some(Window::Keys { .. } | Window::Account { .. }) => Place::Reading,
             Some(Window::Boards(_)) => Place::Boards,
+            Some(Window::Card(_)) => Place::Card,
             Some(Window::Move(_)) => Place::Menu,
             Some(Window::Form(form)) => match form.question().map(|question| &question.input) {
                 Some(Input::Pick(_)) => Place::Choices,
@@ -458,6 +464,7 @@ fn answered(state: &mut State, question: Question, result: Result<Answer, JiraEr
             changes::apply_check(state, checked);
             mark_up_to_date(state);
         }
+        Answer::ItemDetails(details) => item_card::details_arrived(state, &details),
         Answer::Moves { menu: id, moves } => {
             if let Some(menu) = state.menu().filter(|menu| menu.id == id) {
                 menu.item.status = moves.status;

@@ -20,18 +20,19 @@ tags: [design, design-note]
 ## Design
 - **What the board knows** shows immediately: title, status, person, priority, due date, estimate, epic, labels and subtasks.
 - **The rest** is read each time the card opens, and again when a check says that the item changed: description, links, time spent and comments. The app doesn't keep it after closing the card.
-- **Description**: is turned into lines with headings, lists, bold and links. For what a terminal can't show, such as a panel or a picture, there is a short line in its place.
+- **Description**: is turned into lines with headings, lists, bold and links. A panel or quote gets a bar beside it. For what a terminal can't show, such as a picture, there is a short line in its place.
 - **Other fields**: every filled field that Jira lets me edit and that has no line of its own shows below, with the reason it was closed. That is where the answers to Jira's required fields appear.
-- **Subtasks**: `j k` go through them and `enter` opens one. `q` goes back to its item.
+- **Subtasks**: `j k` go through them and `enter` opens one. `q` goes back to its item. After the last subtask, `j k` scroll, and `gg G` go to the top and the end.
 - **Keys**: in v0.1 the card shows `m`, `enter` and `q`. Each later release adds its own.
 
 ### Interfaces
 ```rust
-impl Jira { async fn details(&self, item: &ItemId) -> Result<Details, JiraError>; }
+impl Jira { async fn details(&self, item: &ItemId, board: &Board) -> Result<Details, JiraError>; }
 
-struct Details { item: Item, description: Vec<Line>, links: Vec<Link>, spent: Option<Duration>, newest_comment: Option<Comment>, other: Vec<(Text, Text)> }
+struct Details { item: Item, description: Vec<DocumentLine>, links: Vec<Link>, spent: Option<Duration>, newest_comment: Option<Comment>, other: Vec<(Text, Text)> }
+struct DocumentLine { indent: usize, marker: String, pieces: Vec<Piece> }  // Piece: a text that is plain, bold, a link or quiet
 struct Link { how: Text, number: Text, title: Text }      // how: "blocks", in Jira's words
-struct Comment { person: Person, text: Vec<Line>, at: Timestamp }
+struct Comment { person: Option<Person>, text: Vec<DocumentLine>, at: Timestamp }
 ```
 
 ## Simpler option
@@ -41,7 +42,7 @@ Load the details together with the board. Each page would be much larger, for te
 | Criterion or failure | Test | Level |
 |---|---|---|
 | Shows everything | An item with everything, and one with nothing | screen |
-| Opens immediately | Jira answers after 5 s, and the card is already readable | integration |
+| Opens immediately | Jira answers late, and the card is already readable | integration |
 | Description | Every kind of text Jira has, also one we don't know | unit |
 | Answers to required fields | A closing reason, a field of our own, and an empty one | integration |
 | No line for branches | v0.1 never shows one | screen |

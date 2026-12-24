@@ -6,9 +6,9 @@ use std::time::{Duration, Instant};
 
 use rules::{Board, BoardId, Item, ItemId, Kind, KindId, ProjectId, Rights, Workflow};
 
-use super::{Connection, Menu, State, Task, Window};
+use super::{Connection, Menu, State, Task, Window, item_card};
 use crate::board::{Checked, OpenBoard, Progress};
-use crate::jira::{BoardName, JiraError, Moves};
+use crate::jira::{BoardName, Details, JiraError, Moves};
 use crate::screen;
 
 const TIME_BETWEEN_CHECKS: Duration = Duration::from_secs(10);
@@ -26,6 +26,7 @@ pub enum Question {
     Order,
     Items(Vec<ItemId>),
     Rights(ProjectId),
+    ItemDetails(ItemId),
     Moves {
         menu: u32,
         item: ItemId,
@@ -47,6 +48,7 @@ pub enum Answer {
     Items(Vec<ItemId>, Vec<Item>),
     Rights(ProjectId, Rights),
     Checked(Checked),
+    ItemDetails(Box<Details>),
     Moves { menu: u32, moves: Moves },
     Workflow(ProjectId, KindId, Workflow),
 }
@@ -159,6 +161,11 @@ fn wanted_questions(state: &State) -> Vec<Question> {
             let ids = list.visible_without_details(room);
             wanted.extend(ids.into_iter().map(Question::Details));
         }
+        if let Window::Card(card) = window
+            && state.needs_details(card)
+        {
+            wanted.push(Question::ItemDetails(card.item.id.clone()));
+        }
         if let Window::Move(menu) = window {
             wanted.extend(questions_about_menu(menu, state));
         }
@@ -265,6 +272,8 @@ pub fn handle_failure(state: &mut State, question: Question, error: &JiraError) 
                 // Not everyone may see it, and the menu works without it too.
                 let workflow = (project.clone(), kind.id.clone());
                 state.workflows.insert(workflow, None);
+            } else if let (Question::ItemDetails(item), JiraError::NotFound) = (&question, error) {
+                item_card::close_card_of_gone_item(state, item);
             } else if matches!(question, Question::Board(_)) && is_final {
                 state.next_board = None;
                 state.message = Some(format!(

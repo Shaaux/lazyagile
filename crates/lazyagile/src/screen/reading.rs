@@ -4,7 +4,7 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::text::Line;
 
-use super::{bold, key, list_frame, middle_of_screen, put, quiet};
+use super::{bold, item_card, key, list_frame, middle_of_screen, put, quiet};
 use crate::keys::{KEYS, Place};
 use crate::state::{State, Window};
 
@@ -12,6 +12,7 @@ pub fn hidden_lines(state: &State) -> usize {
     let lines = match state.windows.last() {
         Some(Window::Keys { .. }) => lines_of_keys().len(),
         Some(Window::Account { .. }) => lines_of_account(state).len(),
+        Some(Window::Card(card)) => item_card::rows(state, card).lines.len(),
         None
         | Some(
             Window::Boards(_)

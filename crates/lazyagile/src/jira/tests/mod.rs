@@ -1,4 +1,5 @@
 mod boards;
+mod details;
 mod items;
 mod moves;
 mod sign_in;

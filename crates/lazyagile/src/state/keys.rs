@@ -2,7 +2,7 @@ use ratatui::crossterm::event::KeyEvent;
 
 use super::changes::{self, AfterSaving};
 use super::sign_in::Request;
-use super::{BoardList, Connection, Input, Pick, State, Task, Window, on_board};
+use super::{BoardList, Connection, Input, Pick, State, Task, Window, item_card, on_board};
 use crate::board::OpenBoard;
 use crate::change::Side;
 use crate::keys::{self, Action, Found, Place, Tab};
@@ -43,6 +43,7 @@ pub fn press(state: &mut State, event: &KeyEvent) -> Vec<Task> {
                 | Place::Board
                 | Place::Reading
                 | Place::Boards
+                | Place::Card
                 | Place::Menu
                 | Place::Choices => {
                     format!("{key} does nothing here. ? shows all keys")
@@ -71,6 +72,7 @@ fn active_text_field(state: &mut State) -> Option<&mut TextField> {
         Window::Keys { .. }
         | Window::Account { .. }
         | Window::Boards(_)
+        | Window::Card(_)
         | Window::Move(_)
         | Window::KeepInFile(_) => None,
     }
@@ -156,6 +158,7 @@ fn move_down(state: &mut State, lines: isize) {
         None => on_board(state, |board| board.move_cursor_down(lines)),
         Some(Window::Boards(list)) => list.move_selection(lines),
         Some(Window::Move(menu)) => menu.move_selection(lines),
+        Some(Window::Card(_)) => item_card::select_next_subtask_or_scroll(state, lines),
         Some(Window::Form(_)) => {
             if let Some(pick) = active_choices(state) {
                 pick.move_selection(lines);
@@ -175,16 +178,21 @@ fn jump_to_end(state: &mut State, far: isize, on_the_board: impl FnOnce(&mut Ope
 
 pub fn scroll_text(state: &mut State, lines: isize) {
     let last = screen::hidden_lines(state);
-    if let Some(Window::Keys { top } | Window::Account { top }) = state.windows.last_mut() {
-        *top = top.saturating_add_signed(lines).min(last);
-    }
+    let top = match state.windows.last_mut() {
+        Some(Window::Keys { top } | Window::Account { top }) => top,
+        Some(Window::Card(card)) => &mut card.top,
+        _ => return,
+    };
+    *top = top.saturating_add_signed(lines).min(last);
 }
 
 fn go_to_tab(state: &mut State, tab: Tab) {
     let Some(release) = tab.coming_in_release() else {
         let has_board = state.board.is_some() || state.next_board.is_some();
         state.windows.retain(|window| match window {
-            Window::Keys { .. } | Window::Account { .. } | Window::Move(_) => false,
+            Window::Keys { .. } | Window::Account { .. } | Window::Card(_) | Window::Move(_) => {
+                false
+            }
             Window::Boards(_) => !has_board,
             Window::SignIn(_) | Window::KeepInFile(_) | Window::Form(_) => true,
         });
@@ -217,7 +225,15 @@ fn confirm(state: &mut State) -> Vec<Task> {
                 .into_iter()
                 .collect()
         }
-        None | Some(Window::Keys { .. } | Window::Account { .. }) => Vec::new(),
+        Some(Window::Card(_)) => {
+            item_card::open_selected_subtask(state);
+            Vec::new()
+        }
+        None => {
+            item_card::open_item_under_cursor(state);
+            Vec::new()
+        }
+        Some(Window::Keys { .. } | Window::Account { .. }) => Vec::new(),
     }
 }
 
@@ -285,7 +301,11 @@ fn go_back(state: &mut State) -> Vec<Task> {
         }
         Some(Window::Form(_)) => changes::go_back_in_form(state),
         Some(
-            Window::Boards(_) | Window::Move(_) | Window::Keys { .. } | Window::Account { .. },
+            Window::Boards(_)
+            | Window::Card(_)
+            | Window::Move(_)
+            | Window::Keys { .. }
+            | Window::Account { .. },
         ) => {
             state.windows.pop();
         }
