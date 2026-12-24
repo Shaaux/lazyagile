@@ -4,7 +4,8 @@ use jiff::civil::Date;
 use rules::{Person, Text};
 
 use crate::board::ChangeId;
-use crate::change::{Answer, Choice, Field, FieldKind, Value};
+use crate::change::{Choice, Field, FieldAnswer, FieldKind, Value};
+use crate::list;
 use crate::text_field::TextField;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -12,13 +13,13 @@ pub struct Form {
     pub change: ChangeId,
     pub number: Text,
     pub message: Text,
-    pub questions: Vec<Question>,
+    pub questions: Vec<FieldQuestion>,
     pub current: usize,
     pub problem: Option<&'static str>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Question {
+pub struct FieldQuestion {
     pub field: Field,
     pub input: Input,
 }
@@ -36,7 +37,7 @@ pub struct Pick {
     pub marked: Option<BTreeSet<usize>>,
 }
 
-impl Question {
+impl FieldQuestion {
     pub fn new(field: Field, people: &[Person]) -> Self {
         let pick = |choices: Vec<Choice>, marked| {
             Input::Pick(Pick {
@@ -65,15 +66,10 @@ impl Question {
     }
 
     pub fn fill_in(&mut self, earlier: Input) {
-        let fits = match (&self.input, &earlier) {
-            (Input::Text(_), Input::Text(_)) => true,
-            (Input::Pick(now), Input::Pick(then)) => {
-                now.choices == then.choices && now.marked.is_some() == then.marked.is_some()
-            }
-            (Input::Text(_), Input::Pick(_)) | (Input::Pick(_), Input::Text(_)) => false,
-        };
-        if fits {
-            self.input = earlier;
+        match (&mut self.input, earlier) {
+            (Input::Text(text), Input::Text(earlier)) => *text = earlier,
+            (Input::Pick(pick), Input::Pick(earlier)) => pick.pick_again(&earlier),
+            (Input::Text(_), Input::Pick(_)) | (Input::Pick(_), Input::Text(_)) => {}
         }
     }
 
@@ -93,8 +89,19 @@ impl Question {
 
 impl Pick {
     pub fn move_selection(&mut self, choices: isize) {
-        let last = self.choices.len().saturating_sub(1);
-        self.selected = self.selected.saturating_add_signed(choices).min(last);
+        list::move_selection(&mut self.selected, choices, self.choices.len());
+    }
+
+    fn pick_again(&mut self, earlier: &Self) {
+        let choices = &self.choices;
+        let find = |index: &usize| {
+            let choice = earlier.choices.get(*index)?;
+            choices.iter().position(|now| now.id == choice.id)
+        };
+        self.selected = find(&earlier.selected).unwrap_or(self.selected);
+        if let (Some(marked), Some(earlier_marks)) = (&mut self.marked, &earlier.marked) {
+            marked.extend(earlier_marks.iter().filter_map(find));
+        }
     }
 
     pub fn toggle(&mut self) {
@@ -114,7 +121,7 @@ impl Pick {
 }
 
 impl Form {
-    pub fn question(&self) -> Option<&Question> {
+    pub fn question(&self) -> Option<&FieldQuestion> {
         self.questions.get(self.current)
     }
 
@@ -124,9 +131,9 @@ impl Form {
             .map(|question| &mut question.input)
     }
 
-    pub fn go_to_next(&mut self) -> Option<Vec<Answer>> {
+    pub fn go_to_next(&mut self) -> Option<Vec<FieldAnswer>> {
         self.problem = None;
-        if let Some(Err(problem)) = self.question().map(Question::value) {
+        if let Some(Err(problem)) = self.question().map(FieldQuestion::value) {
             self.problem = Some(problem);
             return None;
         }
@@ -135,7 +142,7 @@ impl Form {
             return None;
         }
         let answers = self.questions.iter().filter_map(|question| {
-            Some(Answer {
+            Some(FieldAnswer {
                 field: question.field.clone(),
                 value: question.value().ok()?,
             })
@@ -206,7 +213,7 @@ mod tests {
             answers: vec![],
         });
         let people = [me(), person("mira", "Mira")];
-        let question = |kind| Question::new(field("Field", kind), &people);
+        let question = |kind| FieldQuestion::new(field("Field", kind), &people);
         Form {
             change,
             number: Text::clean("LA-1"),
@@ -313,32 +320,31 @@ mod tests {
     }
 
     #[test]
-    fn fills_in_an_earlier_answer_only_where_it_fits() {
-        let picked = |names: &[&str]| {
-            let mut form = form(vec![FieldKind::OneOf(choices(names))]);
-            pick(&mut form).move_selection(1);
-            form.questions.remove(0).input
+    fn finds_an_earlier_answer_in_a_list_that_changed() {
+        let ask = |kind| FieldQuestion::new(field("Field", kind), &[]);
+        let mut earlier = Pick {
+            choices: choices(&["a", "b", "c"]),
+            selected: 1,
+            marked: Some(BTreeSet::from([0, 2])),
         };
-        let mut question =
-            Question::new(field("Field", FieldKind::OneOf(choices(&["a", "b"]))), &[]);
-        let empty = question.input.clone();
 
-        question.fill_in(Input::Text(TextField::new("a")));
-        question.fill_in(picked(&["b", "a"]));
-        assert_eq!(question.input, empty);
+        let mut several = ask(FieldKind::SeveralOf(choices(&["c", "new", "b"])));
+        several.fill_in(Input::Pick(earlier.clone()));
+        let Input::Pick(pick) = several.input else {
+            panic!("it should be a list");
+        };
+        assert_eq!((pick.selected, pick.marked), (2, Some(BTreeSet::from([0]))));
 
-        question.fill_in(picked(&["a", "b"]));
-        assert_eq!(question.input, picked(&["a", "b"]));
+        earlier.selected = 0;
+        let mut one = ask(FieldKind::OneOf(choices(&["c", "new"])));
+        let empty = one.input.clone();
+        one.fill_in(Input::Pick(earlier.clone()));
+        assert_eq!(one.input, empty);
 
-        let mut several = Question::new(
-            field("Field", FieldKind::SeveralOf(choices(&["a", "b"]))),
-            &[],
-        );
-        let empty = several.input.clone();
-        several.fill_in(picked(&["a", "b"]));
-        assert_eq!(several.input, empty);
-
-        let mut text = Question::new(field("Field", FieldKind::Line), &[]);
+        let mut text = ask(FieldKind::Line);
+        let empty = text.input.clone();
+        text.fill_in(Input::Pick(earlier));
+        assert_eq!(text.input, empty);
         text.fill_in(Input::Text(TextField::new("Fixed")));
         assert_eq!(text.input, Input::Text(TextField::new("Fixed")));
     }

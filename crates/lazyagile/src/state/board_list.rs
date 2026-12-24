@@ -4,6 +4,7 @@ use std::ops::Range;
 use rules::{Board, BoardId};
 
 use crate::jira::BoardName;
+use crate::list;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct BoardList {
@@ -14,8 +15,8 @@ pub struct BoardList {
 
 impl BoardList {
     pub fn move_selection(&mut self, boards: isize) {
-        let last = self.count().saturating_sub(1);
-        self.selected = self.selected.saturating_add_signed(boards).min(last);
+        let count = self.count();
+        list::move_selection(&mut self.selected, boards, count);
     }
 
     pub fn selected_board(&self) -> Option<&BoardName> {
@@ -23,7 +24,7 @@ impl BoardList {
     }
 
     pub fn visible(&self, room: usize) -> Range<usize> {
-        let first = (self.selected + 1).saturating_sub(room);
+        let first = list::first_visible(self.selected, room);
         first..self.count().min(first + room)
     }
 

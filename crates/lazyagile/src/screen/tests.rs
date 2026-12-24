@@ -20,7 +20,7 @@ use crate::board::sample::{
 use crate::change::{Change, Choice, Field, FieldKind};
 use crate::jira::{Address, BoardName};
 use crate::state::{
-    AfterSaving, BoardList, Connection, Form, FormQuestion, Input, Menu, SignIn, State, Step,
+    AfterSaving, BoardList, Connection, FieldQuestion, Form, Input, Menu, SignIn, State, Step,
     Window, sample,
 };
 use crate::text_field::TextField;
@@ -575,7 +575,7 @@ fn menu_with(statuses: usize) -> State {
     });
     let mut board = sample_board();
     board.columns[1].statuses.extend(more);
-    let mut menu = Menu::new(item("1", "open"), &board);
+    let mut menu = Menu::new(1, item("1", "open"), &board);
     menu.allowed_now = Some(vec![StatusId::new("doing")]);
     menu.selected = 1;
     let mut state = window(Window::Move(Box::new(menu)), 80, 24);
@@ -612,17 +612,17 @@ fn a_long_menu_scrolls_with_the_selection() {
     assert!(!last_row.contains(" more "));
 }
 
-fn question(name: &str, kind: FieldKind) -> FormQuestion {
+fn question(name: &str, kind: FieldKind) -> FieldQuestion {
     let field = Field {
         id: FieldId::new(name),
         name: Text::clean(name),
         kind,
         sent_with_move: true,
     };
-    FormQuestion::new(field, &[])
+    FieldQuestion::new(field, &[])
 }
 
-fn form(questions: Vec<FormQuestion>, message: &str) -> Form {
+fn form(questions: Vec<FieldQuestion>, message: &str) -> Form {
     let mut open = open(items());
     let change = Change::AssignToMe {
         item: ItemId::new("1"),

@@ -38,7 +38,7 @@ tags: [design, design-note]
 ### Interfaces
 ```rust
 enum Change {
-    Move { item: ItemId, to: Target, answers: Vec<Answer> },
+    Move { item: ItemId, to: Target, answers: Vec<FieldAnswer> },
     Rank { item: ItemId, next_to: ItemId, side: Side },
     AssignToMe { item: ItemId },
 }
@@ -55,7 +55,7 @@ impl Jira {
 struct Move { id: MoveId, to: StatusId, fields: Vec<Field> }
 struct Moves { status: StatusId, moves: Vec<Move> }              // where the item is now, and where it can go
 struct Field { id: FieldId, name: Text, kind: FieldKind, sent_with_move: bool }     // otherwise saved on the item first
-struct Answer { field: Field, value: Value }
+struct FieldAnswer { field: Field, value: Value }
 enum FieldKind { Line, Paragraph, Number, Date, OneOf(Vec<Choice>), SeveralOf(Vec<Choice>), Person, Unsupported }
 enum ChangeError { NeedsFields(Text, Vec<Field>), Jira(JiraError) }          // NoConnection and Unexpected make it unclear
 

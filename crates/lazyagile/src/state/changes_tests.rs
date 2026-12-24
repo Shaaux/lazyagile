@@ -1,28 +1,29 @@
 use rules::{FieldId, Item, Rights, Text};
 
-use super::changes::AfterSaving;
+use super::changes::{AfterSaving, SentChange};
 use super::tests::{account, answer, get, ids, message, press, sign_in, state, type_keys, wait};
 use super::*;
 use crate::board::Checked;
 use crate::board::sample::{self as board, item, open, person};
-use crate::change::{Answer as FieldAnswer, Choice, Field, FieldKind, Side, Target, Value};
+use crate::change::{Choice, Field, FieldAnswer, FieldKind, Side, Target, Value};
 use crate::jira::{Move, Moves};
 use ratatui::crossterm::event::{KeyCode, KeyModifiers};
+
+fn sent(state: &State, id: ChangeId) -> SentChange {
+    SentChange {
+        id,
+        session: state.asking.session,
+        board_session: state.asking.board_session,
+    }
+}
 
 fn reply(
     state: &mut State,
     id: ChangeId,
     result: Result<Option<StatusId>, ChangeError>,
 ) -> Vec<Task> {
-    let board_session = state.asking.board_session;
-    get(
-        state,
-        Message::ChangeAnswered {
-            board_session,
-            id,
-            result,
-        },
-    )
+    let sent = sent(state, id);
+    get(state, Message::ChangeAnswered(sent, result))
 }
 
 fn refuse(state: &mut State, id: ChangeId, error: JiraError) -> Vec<Task> {
@@ -275,7 +276,6 @@ fn a_change_waits_while_i_sign_in_again() {
     let (id, change) = only_save(type_keys(&mut state, "L"));
 
     refuse(&mut state, id, JiraError::SignedOut);
-    refuse(&mut state, id, JiraError::SignedOut);
 
     assert_eq!((state.windows.len(), state.count_unsaved()), (1, 1));
     assert_eq!(shown_status(&state, "1"), "doing");
@@ -366,23 +366,12 @@ fn says_so_when_a_check_shows_that_something_else_happened() {
     let (id, _) = only_save(type_keys(&mut state, "L"));
     refuse(&mut state, id, JiraError::Unexpected);
     wait(&mut state, 11);
-    let checked = Checked {
-        started: state.now.instant,
-        sprints: board::board().sprints,
-        order: ids(&["1", "2", "3"]),
-        items: vec![Item {
-            updated: "2026-12-24T12:00:00Z".parse().unwrap(),
-            ..item("1", "done")
-        }],
-        gone: vec![],
-    };
-    let check = Question::Check {
-        known: std::collections::HashSet::new(),
-        changed_by_me: vec![],
-        minutes_back: 1,
+    let done = Item {
+        updated: "2026-12-24T12:00:00Z".parse().unwrap(),
+        ..item("1", "done")
     };
 
-    answer(&mut state, check, Ok(Answer::Checked(checked)));
+    a_check_that_finds(&mut state, &["1", "2", "3"], vec![done]);
 
     assert!(message(&state).contains("LA-1 wasn't moved. Something else"));
 }
@@ -391,16 +380,11 @@ fn says_so_when_a_check_shows_that_something_else_happened() {
 fn an_answer_about_an_earlier_board_changes_nothing() {
     let mut state = state();
     let (id, _) = only_save(type_keys(&mut state, "L"));
+    let earlier = sent(&state, id);
     state.asking.board_session += 1;
 
-    get(
-        &mut state,
-        Message::ChangeAnswered {
-            board_session: 0,
-            id,
-            result: Err(ChangeError::Jira(JiraError::NotFound)),
-        },
-    );
+    let gone = Err(ChangeError::Jira(JiraError::NotFound));
+    get(&mut state, Message::ChangeAnswered(earlier, gone));
 
     assert_eq!(state.count_unsaved(), 1);
 }
@@ -430,14 +414,15 @@ fn the_menu_moves_an_item_anywhere() {
 }
 
 fn allow(state: &mut State, now: &str, allowed: &[&str]) {
-    let id = ItemId::new("1");
+    let menu = state.asking.menus_opened;
     let step = |to: &&str| Move::for_test(StatusId::new(*to));
     let moves = Moves {
         status: StatusId::new(now),
         moves: allowed.iter().map(step).collect(),
     };
-    let question = Question::Moves(id.clone());
-    answer(state, question, Ok(Answer::Moves(id, moves)));
+    let item = ItemId::new("1");
+    let question = Question::Moves { menu, item };
+    answer(state, question, Ok(Answer::Moves { menu, moves }));
 }
 
 fn workflow_question() -> Question {
@@ -450,7 +435,10 @@ fn the_menu_asks_jira_what_is_allowed() {
 
     let tasks = type_keys(&mut state, "m");
 
-    assert!(tasks.contains(&Task::Ask(Question::Moves(ItemId::new("1")))));
+    assert!(tasks.contains(&Task::Ask(Question::Moves {
+        menu: 1,
+        item: ItemId::new("1"),
+    })));
     assert!(tasks.contains(&Task::Ask(workflow_question())));
     allow(&mut state, "open", &["doing"]);
     assert_eq!(saves(type_keys(&mut state, "d")), []);
@@ -500,7 +488,7 @@ fn the_menu_shows_where_a_colleague_moved_the_item_meanwhile() {
 fn the_menu_waits_with_its_question_until_my_last_move_is_saved() {
     let mut state = state();
     let (id, _) = only_save(type_keys(&mut state, "L"));
-    let asks = |task: &Task| matches!(task, Task::Ask(Question::Moves(_)));
+    let asks = |task: &Task| matches!(task, Task::Ask(Question::Moves { .. }));
 
     assert!(!type_keys(&mut state, "m").iter().any(asks));
 
@@ -545,8 +533,9 @@ fn asks_for_what_jira_needs_and_sends_the_move_again() {
     let (mut state, id) = asked_for(vec![reason.clone(), labels.clone()]);
     assert_eq!(state.place(), Place::Text);
 
-    type_keys(&mut state, "jq?");
-    get(&mut state, Message::Paste(PastedText(" done".into())));
+    type_keys(&mut state, "jq? ");
+    get(&mut state, Message::Paste(PastedText("done".into())));
+    type_keys(&mut state, " now");
     assert_eq!(press(&mut state, KeyCode::Enter), []);
     assert_eq!(state.place(), Place::Choices);
     type_keys(&mut state, " j j ");
@@ -555,7 +544,7 @@ fn asks_for_what_jira_needs_and_sends_the_move_again() {
     let answers = vec![
         FieldAnswer {
             field: reason,
-            value: Value::Text("jq? done".into()),
+            value: Value::Text("jq? done now".into()),
         },
         FieldAnswer {
             field: labels,
@@ -713,4 +702,182 @@ fn another_board_opens_after_my_changes_are_saved() {
 
     assert!(state.board.is_none());
     assert!(tasks.contains(&Task::Ask(Question::Board(another))));
+}
+
+#[test]
+fn late_answers_from_before_a_sign_in_only_change_the_card() {
+    for (error, unsaved) in [
+        (JiraError::SignedOut, 1),
+        (JiraError::NoConnection, 1),
+        (JiraError::SlowDown(Duration::from_secs(5)), 1),
+        (JiraError::NotFound, 0),
+    ] {
+        let mut state = state();
+        let (id, _) = only_save(type_keys(&mut state, "L"));
+        let earlier = sent(&state, id);
+        state.asking.start_over();
+        let before = state.connection;
+
+        let result = Err(ChangeError::Jira(error));
+        get(&mut state, Message::ChangeAnswered(earlier, result));
+
+        assert_eq!((state.connection, state.windows.len()), (before, 0));
+        assert_eq!(
+            (state.jira.is_some(), state.count_unsaved()),
+            (true, unsaved)
+        );
+    }
+}
+
+#[test]
+fn an_answer_for_an_earlier_menu_does_not_fill_the_next_one() {
+    let mut state = state();
+    type_keys(&mut state, "m");
+    let earlier = Question::Moves {
+        menu: 1,
+        item: ItemId::new("1"),
+    };
+    let (id, _) = only_save(type_keys(&mut state, "i"));
+    type_keys(&mut state, "m");
+    let moves = Moves {
+        status: StatusId::new("open"),
+        moves: vec![],
+    };
+
+    answer(&mut state, earlier, Ok(Answer::Moves { menu: 1, moves }));
+
+    let assign = reply(&mut state, id, Ok(None));
+    let (id, _) = only_save(assign);
+    let tasks = reply(&mut state, id, Ok(None));
+    let next = Question::Moves {
+        menu: 2,
+        item: ItemId::new("1"),
+    };
+    assert!(tasks.contains(&Task::Ask(next)));
+}
+
+#[test]
+fn the_menu_closes_when_another_board_opens() {
+    let mut state = state();
+    type_keys(&mut state, "m?");
+    state.after_saving = Some(AfterSaving::Open(BoardId::new("8")));
+
+    wait(&mut state, 0);
+
+    assert_eq!(state.windows, [Window::Keys { top: 0 }]);
+}
+
+#[test]
+fn picking_a_board_waits_for_my_changes() {
+    let mut state = state();
+    let (id, _) = only_save(type_keys(&mut state, "J"));
+    type_keys(&mut state, "S");
+    let another = crate::jira::BoardName {
+        id: BoardId::new("8"),
+        name: Text::clean("Website"),
+    };
+    answer(
+        &mut state,
+        Question::Boards,
+        Ok(Answer::Boards(vec![another])),
+    );
+
+    press(&mut state, KeyCode::Enter);
+
+    assert!(state.board.is_some());
+    reply(&mut state, id, Ok(None));
+    assert_eq!(state.next_board, Some(BoardId::new("8")));
+}
+
+#[test]
+fn each_place_in_the_menu_needs_its_own_right() {
+    for (move_items, order, allowed, refused) in [(true, false, "i", "b"), (false, true, "b", "i")]
+    {
+        let mut state = state();
+        let rights = Rights {
+            move_items,
+            order,
+            assign: true,
+        };
+        let open = state.board.as_mut().unwrap();
+        open.rights.insert(ProjectId::new("LA"), rights);
+
+        assert_eq!(saves(type_keys(&mut state, &format!("m{refused}"))), []);
+        assert_eq!(message(&state), "Jira doesn't allow this move");
+        only_save(type_keys(&mut state, allowed));
+    }
+}
+
+#[test]
+fn a_hiccup_does_not_hide_the_workflow_for_long() {
+    let mut state = state();
+    type_keys(&mut state, "m");
+
+    answer(&mut state, workflow_question(), Err(JiraError::Unexpected));
+
+    assert_eq!(state.workflows.len(), 0);
+    let tasks = wait(&mut state, 60);
+    assert!(tasks.contains(&Task::Ask(workflow_question())));
+}
+
+#[test]
+fn quits_after_a_waiting_change_is_sent_and_saved() {
+    let mut state = state();
+    let (first, _) = only_save(type_keys(&mut state, "JK"));
+    ctrl_c(&mut state);
+
+    let (second, _) = only_save(reply(&mut state, first, Ok(None)));
+
+    assert_eq!(state.count_unsaved(), 1);
+    assert!(reply(&mut state, second, Ok(None)).contains(&Task::Quit));
+}
+
+fn a_check_that_finds(state: &mut State, order: &[&str], items: Vec<Item>) -> Vec<Task> {
+    let checked = Checked {
+        started: state.now.instant,
+        sprints: board::board().sprints,
+        order: ids(order),
+        items,
+        gone: vec![],
+    };
+    let check = Question::Check {
+        known: std::collections::HashSet::new(),
+        changed_by_me: vec![],
+        minutes_back: 1,
+    };
+    answer(state, check, Ok(Answer::Checked(checked)))
+}
+
+#[test]
+fn quits_when_a_check_shows_that_an_unclear_change_arrived() {
+    let mut state = state();
+    let (id, _) = only_save(type_keys(&mut state, "J"));
+    refuse(&mut state, id, JiraError::Unexpected);
+    assert_eq!(ctrl_c(&mut state), []);
+    wait(&mut state, 11);
+
+    let tasks = a_check_that_finds(&mut state, &["2", "1", "3"], vec![]);
+
+    assert!(tasks.contains(&Task::Quit));
+}
+
+#[test]
+fn names_every_item_whose_change_was_taken_back() {
+    let mut state = state();
+    let (first, _) = only_save(type_keys(&mut state, "L"));
+    type_keys(&mut state, "h");
+    let (second, _) = only_save(type_keys(&mut state, "ggL"));
+    refuse(&mut state, first, JiraError::Unexpected);
+    refuse(&mut state, second, JiraError::Unexpected);
+    wait(&mut state, 11);
+    let elsewhere = Item {
+        updated: "2026-12-24T12:00:00Z".parse().unwrap(),
+        sprint: None,
+        ..item("1", "done")
+    };
+
+    a_check_that_finds(&mut state, &["3"], vec![elsewhere]);
+
+    let expected = "LA-1 wasn't moved. LA-2 wasn't moved. Something else happened in the meantime.";
+    assert_eq!(message(&state), expected);
 }

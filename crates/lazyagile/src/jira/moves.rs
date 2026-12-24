@@ -7,7 +7,7 @@ use serde_json::{Map, Value as Json, json};
 
 use super::error::{self, Refusal};
 use super::{ChangeError, Jira, JiraError, RawPerson};
-use crate::change::{Answer, Change, Choice, Field, FieldKind, Side, Target, Value};
+use crate::change::{Change, Choice, Field, FieldAnswer, FieldKind, Side, Target, Value};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Moves {
@@ -259,7 +259,7 @@ impl Jira {
         &self,
         item: &ItemId,
         statuses: Vec<&StatusId>,
-        answers: &[Answer],
+        answers: &[FieldAnswer],
     ) -> Result<StatusId, ChangeError> {
         let now = self.moves(item).await?;
         if statuses.contains(&&now.status) {
@@ -295,7 +295,7 @@ impl Jira {
         &self,
         item: &ItemId,
         step: &Move,
-        answers: &[Answer],
+        answers: &[FieldAnswer],
     ) -> Result<(), ChangeError> {
         let open: Vec<_> = step
             .fields
@@ -330,7 +330,7 @@ impl Jira {
         &self,
         item: &ItemId,
         step: &Move,
-        answers: &[&Answer],
+        answers: &[&FieldAnswer],
     ) -> Result<(), ChangeError> {
         let path = format!("/rest/api/3/issue/{}", item.as_str());
         let body = json!({ "fields": values(answers) });
@@ -592,14 +592,14 @@ fn is_empty(value: Option<&Json>) -> bool {
     }
 }
 
-fn values(answers: &[&Answer]) -> Map<String, Json> {
+fn values(answers: &[&FieldAnswer]) -> Map<String, Json> {
     answers
         .iter()
         .map(|answer| (answer.field.id.as_str().to_owned(), value(answer)))
         .collect()
 }
 
-fn value(answer: &Answer) -> Json {
+fn value(answer: &FieldAnswer) -> Json {
     let ids = |ids: &[String], name: &str| {
         let ids = ids.iter().map(|id| json!({ name: id }));
         ids.collect::<Vec<_>>()

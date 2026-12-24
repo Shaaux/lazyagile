@@ -10,7 +10,7 @@ use crate::board::ChangeId;
 use crate::change::Change;
 use crate::computer::{Computer, Remembered};
 use crate::jira::{Jira, JiraError};
-use crate::state::{Answer, Message, Now, Question, State, Task, Window, update};
+use crate::state::{Answer, Message, Now, Question, SentChange, State, Task, Window, update};
 
 const MAX_TIME_TO_SAVE: Duration = Duration::from_secs(3);
 
@@ -146,15 +146,15 @@ impl App {
             return;
         };
         let (board, me) = (open.board.clone(), open.me.clone());
-        let (sender, board_session) = (self.sender.clone(), self.state.asking.board_session);
+        let (sender, asking) = (self.sender.clone(), &self.state.asking);
+        let sent = SentChange {
+            id,
+            session: asking.session,
+            board_session: asking.board_session,
+        };
         tokio::spawn(async move {
             let result = jira.save(&change, &board, &me).await;
-            let message = Message::ChangeAnswered {
-                board_session,
-                id,
-                result,
-            };
-            sender.send(message).ok();
+            sender.send(Message::ChangeAnswered(sent, result)).ok();
         });
     }
 
@@ -196,9 +196,9 @@ async fn ask_jira(
             let rights = jira.rights(&project).await?;
             Answer::Rights(project, rights)
         }
-        Question::Moves(item) => {
+        Question::Moves { menu, item } => {
             let moves = jira.moves(&item).await?;
-            Answer::Moves(item, moves)
+            Answer::Moves { menu, moves }
         }
         Question::Workflow(project, kind) => {
             let workflow = jira.workflow(&project, &kind).await?;

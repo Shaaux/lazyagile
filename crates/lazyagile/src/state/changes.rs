@@ -1,9 +1,11 @@
+use std::collections::{HashMap, HashSet};
+
 use rules::{BoardId, Item, ItemId, Person, Rights, StatusId, Text};
 
-use super::form::{Form, Question};
+use super::form::{FieldQuestion, Form};
 use super::menu::{CanMove, Menu};
 use super::{Connection, State, Task, Window, asking, on_board};
-use crate::board::{ChangeId, OpenBoard, Progress};
+use crate::board::{ChangeId, Checked, OpenBoard, Progress};
 use crate::change::{Change, Field, Side, Target};
 use crate::jira::{ChangeError, JiraError};
 
@@ -11,6 +13,13 @@ use crate::jira::{ChangeError, JiraError};
 pub enum AfterSaving {
     Quit,
     Open(BoardId),
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct SentChange {
+    pub id: ChangeId,
+    pub session: u32,
+    pub board_session: u32,
 }
 
 pub fn send_waiting(state: &mut State) -> Vec<Task> {
@@ -44,6 +53,9 @@ pub fn leave_when_saved(state: &mut State) -> Vec<Task> {
         Some(AfterSaving::Open(board)) => {
             state.asking.start_over();
             state.board = None;
+            state
+                .windows
+                .retain(|window| !matches!(window, Window::Move(_)));
             state.next_board = Some(board);
         }
     }
@@ -130,27 +142,28 @@ fn neighbor(open: &OpenBoard, item: &ItemId, side: Side) -> Option<ItemId> {
 }
 
 pub fn show_menu(state: &mut State) {
-    if let Some(item) = item_to_change(state, |rights| rights.move_items)
+    if let Some(item) = item_to_change(state, |rights| rights.move_items || rights.order)
         && let Some(open) = &state.board
     {
-        let menu = Menu::new(item, &open.board);
+        state.asking.menus_opened += 1;
+        let menu = Menu::new(state.asking.menus_opened, item, &open.board);
         state.windows.push(Window::Move(Box::new(menu)));
     }
 }
 
-pub fn move_to_selected_place(state: &mut State) {
+pub fn move_to_selected_destination(state: &mut State) {
     let Some(Window::Move(menu)) = state.windows.last() else {
         return;
     };
-    let Some(place) = menu.places.get(menu.selected) else {
+    let Some(destination) = menu.destinations.get(menu.selected) else {
         return;
     };
     let number = menu.item.number.as_str();
-    let problem = match menu.can_move_to(&place.target, state.workflow_of(&menu.item)) {
+    let problem = match state.can_move_to(menu, &destination.target) {
         CanMove::Yes => {
             let change = Change::Move {
                 item: menu.item.id.clone(),
-                to: place.target.clone(),
+                to: destination.target.clone(),
                 answers: Vec::new(),
             };
             state.windows.pop();
@@ -170,10 +183,20 @@ pub fn move_to_selected_place(state: &mut State) {
 
 pub fn change_answered(
     state: &mut State,
-    id: ChangeId,
+    sent: SentChange,
     result: Result<Option<StatusId>, ChangeError>,
 ) {
+    let SentChange {
+        id,
+        session,
+        board_session,
+    } = sent;
+    if board_session != state.asking.board_session {
+        return;
+    }
     let now = state.now.instant;
+    // A sign-in since then must not suffer from what came before it.
+    let is_current = session == state.asking.session;
     let error = match result {
         Ok(status) => {
             on_board(state, |open| open.mark_saved(id, status, now));
@@ -188,16 +211,20 @@ pub fn change_answered(
     match error {
         JiraError::NoConnection => {
             on_board(state, |open| open.mark_unclear(id, now));
-            asking::handle_no_connection(state);
+            if is_current {
+                asking::handle_no_connection(state);
+            }
         }
         JiraError::Unexpected => on_board(state, |open| open.mark_unclear(id, now)),
         JiraError::SlowDown(time) => {
             on_board(state, |open| open.send_again_later(id));
-            state.connection = Connection::Slowed { until: now + time };
+            if is_current {
+                state.connection = Connection::Slowed { until: now + time };
+            }
         }
         JiraError::SignedOut => {
             on_board(state, |open| open.send_again_later(id));
-            if state.connection != Connection::SignedOut {
+            if is_current {
                 state.signed_out();
             }
         }
@@ -209,25 +236,45 @@ pub fn change_answered(
 
 fn take_back(state: &mut State, id: ChangeId, reason: &str) {
     if let Some(open) = &mut state.board {
+        let numbers = open.numbers_of_changing_items();
         let changes = open.take_back(id);
-        explain_taken_back(state, &changes, reason);
+        explain_taken_back(state, &numbers, &changes, reason);
     }
 }
 
-pub fn explain_taken_back(state: &mut State, changes: &[Change], reason: &str) {
-    let Some(first) = changes.first() else {
+pub fn apply_check(state: &mut State, checked: Checked) {
+    if let Some(open) = &mut state.board {
+        let numbers = open.numbers_of_changing_items();
+        let changes = open.apply_check(checked, state.now.instant);
+        let reason = "Something else happened in the meantime.";
+        explain_taken_back(state, &numbers, &changes, reason);
+    }
+}
+
+fn explain_taken_back(
+    state: &mut State,
+    numbers: &HashMap<ItemId, Text>,
+    changes: &[Change],
+    reason: &str,
+) {
+    if changes.is_empty() {
         return;
-    };
+    }
     state.after_saving = None;
-    let open = state.board.as_ref();
-    let item = open.and_then(|open| open.last_from_jira(first.item()));
-    let number = item.map_or("An item", |item| item.number.as_str());
-    let what = match first {
-        Change::Move { .. } => "wasn't moved",
-        Change::Rank { .. } => "keeps its place",
-        Change::AssignToMe { .. } => "was moved, but not assigned to you",
-    };
-    state.message = Some(format!("{number} {what}. {reason}"));
+    let mut explained = HashSet::new();
+    let first_of_each = changes
+        .iter()
+        .filter(|change| explained.insert(change.item()));
+    let sentences = first_of_each.map(|change| {
+        let number = numbers.get(change.item()).map_or("An item", Text::as_str);
+        let what = match change {
+            Change::Move { .. } => "wasn't moved",
+            Change::Rank { .. } => "keeps its place",
+            Change::AssignToMe { .. } => "was moved, but not assigned to you",
+        };
+        format!("{number} {what}. ")
+    });
+    state.message = Some(sentences.collect::<String>() + reason);
 }
 
 fn open_form(state: &mut State, id: ChangeId, message: Text, fields: Vec<Field>) {
@@ -242,7 +289,7 @@ fn open_form(state: &mut State, id: ChangeId, message: Text, fields: Vec<Field>)
     open.ask_for_fields(id, message.clone(), fields.clone());
     let questions = fields.into_iter().map(|field| {
         let earlier = state.earlier_answers.get(&(item.clone(), field.id.clone()));
-        let mut question = Question::new(field, &people);
+        let mut question = FieldQuestion::new(field, &people);
         if let Some(earlier) = earlier {
             question.fill_in(earlier.clone());
         }

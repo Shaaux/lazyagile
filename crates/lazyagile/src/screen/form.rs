@@ -4,6 +4,7 @@ use ratatui::text::Span;
 
 use super::text::{cut, wrap};
 use super::{bold, frame, highlight, in_the_middle, put, quiet, typing};
+use crate::list::first_visible;
 use crate::state::{Form, Input, Pick};
 use crate::theme::Role;
 
@@ -46,7 +47,7 @@ pub fn draw(form: &Form, area: Rect, buffer: &mut Buffer) {
 }
 
 fn draw_choices(pick: &Pick, area: Rect, buffer: &mut Buffer) {
-    let first = (pick.selected + 1).saturating_sub(usize::from(area.height));
+    let first = first_visible(pick.selected, usize::from(area.height));
     let visible = pick.choices.iter().enumerate().skip(first);
     for (row, (index, choice)) in (0..area.height).zip(visible) {
         let mark = match &pick.marked {

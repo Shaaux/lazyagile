@@ -21,7 +21,7 @@ pub fn press(state: &mut State, event: &KeyEvent) -> Vec<Task> {
     if let Some(Window::Move(menu)) = state.windows.last_mut()
         && menu.select_by_key(&key)
     {
-        changes::move_to_selected_place(state);
+        changes::move_to_selected_destination(state);
         return Vec::new();
     }
     if let Some(first) = state.first_of_two_keys.take()
@@ -87,6 +87,7 @@ fn active_choices(state: &mut State) -> Option<&mut Pick> {
 }
 
 fn type_text(state: &mut State, key: &str) -> bool {
+    let key = if key == "space" { " " } else { key };
     let is_letter = key.chars().count() == 1;
     match active_text_field(state) {
         Some(field) if is_letter => field.insert(key),
@@ -200,7 +201,7 @@ fn confirm(state: &mut State) -> Vec<Task> {
         }
         Some(Window::SignIn(_)) => answer_sign_in_question(state),
         Some(Window::Move(_)) => {
-            changes::move_to_selected_place(state);
+            changes::move_to_selected_destination(state);
             Vec::new()
         }
         Some(Window::Form(_)) => {

@@ -22,7 +22,7 @@ use rules::{BoardId, FieldId, Item, ItemId, KindId, Person, ProjectId, StatusId,
 
 use crate::account::{Account, Token};
 use crate::board::{ChangeId, OpenBoard};
-use crate::change::Change;
+use crate::change::{Change, Target};
 use crate::computer::Remembered;
 use crate::jira::{Address, ChangeError, Jira, JiraError, Site, SiteError};
 use crate::keys::Place;
@@ -30,9 +30,9 @@ use crate::text_field::PastedText;
 
 pub use asking::{Answer, Asking, Question};
 pub use board_list::BoardList;
-pub use changes::AfterSaving;
+pub use changes::{AfterSaving, SentChange};
 #[cfg(test)]
-pub use form::Question as FormQuestion;
+pub use form::FieldQuestion;
 pub use form::{Form, Input, Pick};
 pub use menu::{CanMove, Menu};
 pub use sign_in::{SignIn, Step};
@@ -120,11 +120,7 @@ pub enum Message {
         question: Question,
         result: Result<Answer, JiraError>,
     },
-    ChangeAnswered {
-        board_session: u32,
-        id: ChangeId,
-        result: Result<Option<StatusId>, ChangeError>,
-    },
+    ChangeAnswered(SentChange, Result<Option<StatusId>, ChangeError>),
     NoKeychain(Token, Account),
     NotSaved(String),
 }
@@ -220,9 +216,23 @@ impl State {
         self.board.as_ref().map_or(0, OpenBoard::count_unsaved)
     }
 
-    pub fn workflow_of(&self, item: &Item) -> Option<&Workflow> {
+    fn workflow_of(&self, item: &Item) -> Option<&Workflow> {
         let key = (item.project.clone(), item.kind.id.clone());
         self.workflows.get(&key)?.as_ref()
+    }
+
+    pub fn can_move_to(&self, menu: &Menu, target: &Target) -> CanMove {
+        let open = self.board.as_ref();
+        let rights = open.and_then(|open| open.rights.get(&menu.item.project));
+        let may_move = rights.is_none_or(|rights| match target {
+            Target::Column(_) | Target::Status(_) => rights.move_items,
+            Target::Sprint(_) | Target::Backlog => rights.order,
+        });
+        if may_move {
+            menu.can_move_to(target, self.workflow_of(&menu.item))
+        } else {
+            CanMove::No
+        }
     }
 
     pub fn status_name(&self, id: &StatusId) -> &str {
@@ -315,14 +325,8 @@ fn handle_message(state: &mut State, message: Message) -> Vec<Task> {
                 Vec::new()
             }
         }
-        Message::ChangeAnswered {
-            board_session,
-            id,
-            result,
-        } => {
-            if board_session == state.asking.board_session {
-                changes::change_answered(state, id, result);
-            }
+        Message::ChangeAnswered(sent, result) => {
+            changes::change_answered(state, sent, result);
             Vec::new()
         }
         Message::NoKeychain(token, account) => {
@@ -451,15 +455,11 @@ fn answered(state: &mut State, question: Question, result: Result<Answer, JiraEr
             open.rights.insert(project, rights);
         }),
         Answer::Checked(checked) => {
-            if let Some(open) = &mut state.board {
-                let taken_back = open.apply_check(checked, now);
-                let reason = "Something else happened to it in the meantime.";
-                changes::explain_taken_back(state, &taken_back, reason);
-            }
+            changes::apply_check(state, checked);
             mark_up_to_date(state);
         }
-        Answer::Moves(item, moves) => {
-            if let Some(menu) = state.menu().filter(|menu| menu.is_about(&item)) {
+        Answer::Moves { menu: id, moves } => {
+            if let Some(menu) = state.menu().filter(|menu| menu.id == id) {
                 menu.item.status = moves.status;
                 menu.allowed_now = Some(moves.moves.into_iter().map(|step| step.to).collect());
             }

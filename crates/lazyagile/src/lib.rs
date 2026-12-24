@@ -5,6 +5,7 @@ pub mod change;
 pub mod computer;
 pub mod jira;
 pub mod keys;
+mod list;
 pub mod screen;
 pub mod state;
 pub mod terminal;

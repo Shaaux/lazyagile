@@ -26,7 +26,10 @@ pub enum Question {
     Order,
     Items(Vec<ItemId>),
     Rights(ProjectId),
-    Moves(ItemId),
+    Moves {
+        menu: u32,
+        item: ItemId,
+    },
     Workflow(ProjectId, Kind),
     Check {
         known: HashSet<ItemId>,
@@ -44,7 +47,7 @@ pub enum Answer {
     Items(Vec<ItemId>, Vec<Item>),
     Rights(ProjectId, Rights),
     Checked(Checked),
-    Moves(ItemId, Moves),
+    Moves { menu: u32, moves: Moves },
     Workflow(ProjectId, KindId, Workflow),
 }
 
@@ -54,6 +57,7 @@ pub struct Asking {
     /// that are ignored.
     pub session: u32,
     pub board_session: u32,
+    pub menus_opened: u32,
     pub last_checked: Option<Instant>,
     underway: Vec<Question>,
     resting: Vec<(Question, Instant)>,
@@ -175,7 +179,10 @@ fn questions_about_menu(menu: &Menu, state: &State) -> Vec<Question> {
     let item = &menu.item;
     let is_changing = |open: &OpenBoard| open.has_unsaved_change(&item.id);
     if menu.allowed_now.is_none() && !state.board.as_ref().is_some_and(is_changing) {
-        wanted.push(Question::Moves(item.id.clone()));
+        wanted.push(Question::Moves {
+            menu: menu.id,
+            item: item.id.clone(),
+        });
     }
     let workflow = (item.project.clone(), item.kind.id.clone());
     if !state.workflows.contains_key(&workflow) {
@@ -253,10 +260,12 @@ pub fn handle_failure(state: &mut State, question: Question, error: &JiraError) 
         | JiraError::Refused(_)
         | JiraError::NotFound
         | JiraError::Unexpected => {
-            if let Question::Workflow(project, kind) = question {
+            let is_final = *error != JiraError::Unexpected;
+            if let (Question::Workflow(project, kind), true) = (&question, is_final) {
                 // Not everyone may see it, and the menu works without it too.
-                state.workflows.insert((project, kind.id), None);
-            } else if matches!(question, Question::Board(_)) && *error != JiraError::Unexpected {
+                let workflow = (project.clone(), kind.id.clone());
+                state.workflows.insert(workflow, None);
+            } else if matches!(question, Question::Board(_)) && is_final {
                 state.next_board = None;
                 state.message = Some(format!(
                     "This board can't be opened. {} Pick another one",
