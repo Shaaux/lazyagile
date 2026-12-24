@@ -4,11 +4,11 @@
 use std::collections::HashSet;
 use std::time::{Duration, Instant};
 
-use rules::{Board, BoardId, Item, ItemId, ProjectId, Rights};
+use rules::{Board, BoardId, Item, ItemId, Kind, KindId, ProjectId, Rights, Workflow};
 
-use super::{Connection, State, Task, Window};
-use crate::board::{Checked, OpenBoard};
-use crate::jira::{BoardName, JiraError};
+use super::{Connection, Menu, State, Task, Window};
+use crate::board::{Checked, OpenBoard, Progress};
+use crate::jira::{BoardName, JiraError, Moves};
 use crate::screen;
 
 const TIME_BETWEEN_CHECKS: Duration = Duration::from_secs(10);
@@ -26,8 +26,11 @@ pub enum Question {
     Order,
     Items(Vec<ItemId>),
     Rights(ProjectId),
+    Moves(ItemId),
+    Workflow(ProjectId, Kind),
     Check {
         known: HashSet<ItemId>,
+        changed_by_me: Vec<ItemId>,
         minutes_back: u32,
     },
 }
@@ -41,6 +44,8 @@ pub enum Answer {
     Items(Vec<ItemId>, Vec<Item>),
     Rights(ProjectId, Rights),
     Checked(Checked),
+    Moves(ItemId, Moves),
+    Workflow(ProjectId, KindId, Workflow),
 }
 
 #[derive(Debug, Default)]
@@ -48,6 +53,7 @@ pub struct Asking {
     /// Goes up when I sign in or open another board. Answers from before
     /// that are ignored.
     pub session: u32,
+    pub board_session: u32,
     pub last_checked: Option<Instant>,
     underway: Vec<Question>,
     resting: Vec<(Question, Instant)>,
@@ -149,6 +155,9 @@ fn wanted_questions(state: &State) -> Vec<Question> {
             let ids = list.visible_without_details(room);
             wanted.extend(ids.into_iter().map(Question::Details));
         }
+        if let Window::Move(menu) = window {
+            wanted.extend(questions_about_menu(menu, state));
+        }
     }
     wanted.extend(state.next_board.clone().map(Question::Board));
     if let Some(board) = &state.board {
@@ -157,6 +166,20 @@ fn wanted_questions(state: &State) -> Vec<Question> {
             &state.asking,
             state.now.instant,
         ));
+    }
+    wanted
+}
+
+fn questions_about_menu(menu: &Menu, state: &State) -> Vec<Question> {
+    let mut wanted = Vec::new();
+    let item = &menu.item;
+    let is_changing = |open: &OpenBoard| open.has_unsaved_change(&item.id);
+    if menu.allowed_now.is_none() && !state.board.as_ref().is_some_and(is_changing) {
+        wanted.push(Question::Moves(item.id.clone()));
+    }
+    let workflow = (item.project.clone(), item.kind.id.clone());
+    if !state.workflows.contains_key(&workflow) {
+        wanted.push(Question::Workflow(item.project.clone(), item.kind.clone()));
     }
     wanted
 }
@@ -181,6 +204,7 @@ fn questions_about_board(board: &OpenBoard, asking: &Asking, now: Instant) -> Ve
     if now >= checked + TIME_BETWEEN_CHECKS {
         wanted.push(Question::Check {
             known: board.known_item_ids(),
+            changed_by_me: changed_by_me(board),
             minutes_back: minutes_to_search_back(
                 now.saturating_duration_since(board.up_to_date_since()),
             ),
@@ -189,21 +213,38 @@ fn questions_about_board(board: &OpenBoard, asking: &Asking, now: Instant) -> Ve
     wanted
 }
 
+fn changed_by_me(board: &OpenBoard) -> Vec<ItemId> {
+    let mut items = Vec::new();
+    for pending in board.pending() {
+        let item = pending.change.item();
+        let may_have_arrived = matches!(
+            pending.progress,
+            Progress::Saved { .. } | Progress::Unclear { .. }
+        );
+        if may_have_arrived && !items.contains(item) {
+            items.push(item.clone());
+        }
+    }
+    items
+}
+
 /// Jira searches by the minute, so one more makes sure nothing is missed.
 fn minutes_to_search_back(since: Duration) -> u32 {
     u32::try_from(since.as_secs().div_ceil(60)).map_or(u32::MAX, |minutes| minutes + 1)
 }
 
+pub fn handle_no_connection(state: &mut State) {
+    // Other requests fail at the same moment. That counts once.
+    if !matches!(state.connection, Connection::Lost { .. }) {
+        let until = state.asking.next_try(state.now.instant);
+        state.connection = Connection::Lost { until };
+    }
+}
+
 pub fn handle_failure(state: &mut State, question: Question, error: &JiraError) {
     let now = state.now.instant;
     match error {
-        JiraError::NoConnection => {
-            // Other requests fail at the same moment. That counts once.
-            if !matches!(state.connection, Connection::Lost { .. }) {
-                let until = state.asking.next_try(now);
-                state.connection = Connection::Lost { until };
-            }
-        }
+        JiraError::NoConnection => handle_no_connection(state),
         JiraError::SlowDown(time) => {
             state.connection = Connection::Slowed { until: now + *time };
         }
@@ -212,7 +253,10 @@ pub fn handle_failure(state: &mut State, question: Question, error: &JiraError) 
         | JiraError::Refused(_)
         | JiraError::NotFound
         | JiraError::Unexpected => {
-            if matches!(question, Question::Board(_)) && *error != JiraError::Unexpected {
+            if let Question::Workflow(project, kind) = question {
+                // Not everyone may see it, and the menu works without it too.
+                state.workflows.insert((project, kind.id), None);
+            } else if matches!(question, Question::Board(_)) && *error != JiraError::Unexpected {
                 state.next_board = None;
                 state.message = Some(format!(
                     "This board can't be opened. {} Pick another one",

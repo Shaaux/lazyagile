@@ -4,6 +4,8 @@ mod board;
 mod boards;
 mod bottom;
 mod card;
+mod form;
+mod menu;
 mod reading;
 mod sign_in;
 #[cfg(test)]
@@ -14,10 +16,12 @@ mod top;
 use ratatui::Frame;
 use ratatui::buffer::Buffer;
 use ratatui::layout::{Rect, Size};
+use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Clear, Widget};
 
 use crate::state::{Connection, State, Window};
+use crate::text_field::TextField;
 use crate::theme::{self, Role};
 
 pub use boards::boards_that_fit;
@@ -25,6 +29,7 @@ pub use reading::hidden_lines;
 
 const SMALLEST_WINDOW: (u16, u16) = (60, 20);
 const WIDE_WINDOW: u16 = 110;
+const QUESTION_WIDTH: u16 = 72;
 
 pub fn draw(state: &State, frame: &mut Frame) {
     let area = frame.area();
@@ -56,6 +61,8 @@ pub fn draw(state: &State, frame: &mut Frame) {
                 boards::draw(list, state.board.is_some(), middle, buffer);
             }
             Window::SignIn(sign_in) => sign_in::draw(sign_in, middle, buffer),
+            Window::Move(menu) => menu::draw(state, menu, middle, buffer),
+            Window::Form(form) => form::draw(form, middle, buffer),
             Window::KeepInFile(_) => sign_in::draw_question_about_file(middle, buffer),
         }
     }
@@ -109,6 +116,33 @@ fn list_frame(
         put_right(buffer, area, 2, area.height - 1, more);
     }
     inside
+}
+
+fn in_the_middle(area: Rect, height: u16) -> Rect {
+    let width = QUESTION_WIDTH.min(area.width - 2);
+    let height = height.min(area.height);
+    Rect {
+        x: area.x + (area.width - width) / 2,
+        y: area.y + (area.height - height) / 2,
+        width,
+        height,
+    }
+}
+
+fn typing(field: &TextField, room: usize) -> Line<'static> {
+    let (before, after) = field.parts();
+    let mut before = before.to_owned();
+    while text::width(&before) + 2 > room && !before.is_empty() {
+        before.remove(0);
+    }
+    let mut after = after.chars();
+    let under = after.next().map_or(" ".into(), String::from);
+    let cursor = Style::new().add_modifier(Modifier::REVERSED);
+    Line::from(vec![
+        before.into(),
+        Span::styled(under, cursor),
+        after.collect::<String>().into(),
+    ])
 }
 
 fn middle_of_screen(screen: Size) -> Rect {

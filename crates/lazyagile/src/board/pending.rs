@@ -47,8 +47,19 @@ impl OpenBoard {
     pub fn count_unsaved(&self) -> usize {
         self.pending
             .iter()
-            .filter(|pending| !matches!(pending.progress, Progress::Saved { .. }))
+            .filter(|pending| !is_saved(pending))
             .count()
+    }
+
+    pub fn has_unsaved_change(&self, item: &ItemId) -> bool {
+        self.pending
+            .iter()
+            .any(|pending| !is_saved(pending) && pending.change.item() == item)
+    }
+
+    pub fn item_of_change(&self, id: ChangeId) -> Option<ItemId> {
+        let pending = self.pending.iter().find(|pending| pending.id == id)?;
+        Some(pending.change.item().clone())
     }
 
     pub fn add_change(&mut self, change: Change) -> ChangeId {

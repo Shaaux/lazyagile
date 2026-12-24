@@ -10,7 +10,7 @@ use crate::jira::{Address, BoardName};
 use crate::screen;
 use crate::text_field::PastedText;
 
-fn state() -> State {
+pub fn state() -> State {
     let mut state = sample::state(80, 24);
     state.jira = Some(jira());
     state.connection = Connection::Live {
@@ -27,7 +27,7 @@ fn state() -> State {
     state
 }
 
-fn type_keys(state: &mut State, keys: &str) -> Vec<Task> {
+pub fn type_keys(state: &mut State, keys: &str) -> Vec<Task> {
     let press = |state: &mut State, char| {
         let event = KeyEvent::new(KeyCode::Char(char), KeyModifiers::NONE);
         let now = state.now.clone();
@@ -41,7 +41,7 @@ fn cursor(state: &State) -> &str {
     cursor.item.as_ref().unwrap().as_str()
 }
 
-fn message(state: &State) -> &str {
+pub fn message(state: &State) -> &str {
     state.message.as_deref().unwrap_or_default()
 }
 
@@ -228,7 +228,7 @@ fn jira() -> Jira {
     Jira::signed_in_for_test(account().address.atlassian().unwrap())
 }
 
-fn account() -> Account {
+pub fn account() -> Account {
     Account {
         address: Address::read("acme.atlassian.net").unwrap(),
         email: "me@acme.test".into(),
@@ -245,24 +245,28 @@ fn attempt() -> SignInAttempt {
     }
 }
 
-fn press(state: &mut State, code: KeyCode) -> Vec<Task> {
+pub fn press(state: &mut State, code: KeyCode) -> Vec<Task> {
     let now = state.now.clone();
     let event = KeyEvent::new(code, KeyModifiers::NONE);
     update(state, Message::Key(event), now)
 }
 
-fn get(state: &mut State, message: Message) -> Vec<Task> {
+pub fn get(state: &mut State, message: Message) -> Vec<Task> {
     let now = state.now.clone();
     update(state, message, now)
 }
 
-fn wait(state: &mut State, seconds: u64) -> Vec<Task> {
+pub fn wait(state: &mut State, seconds: u64) -> Vec<Task> {
     let mut now = state.now.clone();
     now.instant += Duration::from_secs(seconds);
     update(state, Message::Tick, now)
 }
 
-fn answer(state: &mut State, question: Question, result: Result<Answer, JiraError>) -> Vec<Task> {
+pub fn answer(
+    state: &mut State,
+    question: Question,
+    result: Result<Answer, JiraError>,
+) -> Vec<Task> {
     let session = state.asking.session;
     get(
         state,
@@ -274,7 +278,7 @@ fn answer(state: &mut State, question: Question, result: Result<Answer, JiraErro
     )
 }
 
-fn sign_in(state: &mut State, result: Result<(), JiraError>) -> Vec<Task> {
+pub fn sign_in(state: &mut State, result: Result<(), JiraError>) -> Vec<Task> {
     let session = state.asking.session;
     let result = result.map(|()| Box::new((jira(), me())));
     get(state, Message::SignedIn { session, result })
@@ -315,7 +319,7 @@ fn seven() -> Question {
     Question::Board(BoardId::new("7"))
 }
 
-fn ids(ids: &[&str]) -> Vec<ItemId> {
+pub fn ids(ids: &[&str]) -> Vec<ItemId> {
     ids.iter().map(|id| ItemId::new(*id)).collect()
 }
 
@@ -388,6 +392,7 @@ fn looks_for_changes_ten_seconds_after_the_last_time() {
     let tasks = wait(&mut state, 1);
     let check = Question::Check {
         known: ids(&["1", "11", "2", "3"]).into_iter().collect(),
+        changed_by_me: vec![],
         minutes_back: 2,
     };
     assert_eq!(tasks, [Task::Ask(check.clone())]);
@@ -846,7 +851,7 @@ fn a_window_opens_once_and_comes_on_top() {
         Window::Boards(_) => "boards",
         Window::Keys { .. } => "keys",
         Window::Account { .. } => "account",
-        Window::SignIn(_) | Window::KeepInFile(_) => "other",
+        Window::SignIn(_) | Window::Move(_) | Window::Form(_) | Window::KeepInFile(_) => "other",
     });
     assert_eq!(kinds.collect::<Vec<_>>(), ["boards", "account", "keys"]);
     type_keys(&mut state, "2");

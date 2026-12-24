@@ -6,7 +6,10 @@ use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Cell;
 use ratatui::style::Color;
-use rules::{Board, BoardId, Estimate, Group, Item, Priority, ProjectId, Rights, Sprints, Text};
+use rules::{
+    Board, BoardId, Estimate, FieldId, Group, Item, ItemId, KindId, Priority, ProjectId, Rights,
+    Sprints, StatusId, Text, Workflow,
+};
 
 use super::draw;
 use crate::account::{Account, Token};
@@ -14,8 +17,12 @@ use crate::board::OpenBoard;
 use crate::board::sample::{
     board as sample_board, column, item, me, open, person, status, subtask,
 };
+use crate::change::{Change, Choice, Field, FieldKind};
 use crate::jira::{Address, BoardName};
-use crate::state::{BoardList, Connection, SignIn, State, Step, Window, sample};
+use crate::state::{
+    AfterSaving, BoardList, Connection, Form, FormQuestion, Input, Menu, SignIn, State, Step,
+    Window, sample,
+};
 use crate::text_field::TextField;
 
 fn state(board: Option<OpenBoard>, width: u16, height: u16) -> State {
@@ -404,6 +411,7 @@ fn text_on_a_color_of_ours_has_a_color_of_ours_too() {
         board.move_cursor_right(1);
     }
 }
+
 fn window(window: Window, width: u16, height: u16) -> State {
     let mut state = state(None, width, height);
     state.windows = vec![window];
@@ -557,4 +565,133 @@ fn says_what_happens_before_the_board_is_there() {
         until: state.now.instant,
     };
     assert!(screen(&state).contains("Lazyagile keeps trying"));
+}
+
+fn menu_with(statuses: usize) -> State {
+    let names = ["Review", "Deploying", "Released"];
+    let more = (0..statuses).map(|index| {
+        let name = names.get(index).copied().unwrap_or("Another status");
+        status(&format!("s{index}"), name, Group::InProgress)
+    });
+    let mut board = sample_board();
+    board.columns[1].statuses.extend(more);
+    let mut menu = Menu::new(item("1", "open"), &board);
+    menu.allowed_now = Some(vec![StatusId::new("doing")]);
+    menu.selected = 1;
+    let mut state = window(Window::Move(Box::new(menu)), 80, 24);
+    state.board = Some(open(items()));
+    let steps = [("open", "doing"), ("doing", "done")];
+    let workflow = Workflow {
+        moves: steps
+            .map(|(from, to)| (Some(StatusId::new(from)), StatusId::new(to)))
+            .to_vec(),
+    };
+    let story = (ProjectId::new("LA"), KindId::new("story"));
+    state.workflows.insert(story, Some(workflow));
+    state
+}
+
+#[test]
+fn the_menu_to_move_an_item() {
+    assert_snapshot!(picture(&menu_with(0)));
+}
+
+#[test]
+fn a_long_menu_scrolls_with_the_selection() {
+    let mut state = menu_with(20);
+    let shows = |state: &State, text: &str| screen(state).contains(text);
+    assert!(shows(&state, "In progress") && !shows(&state, "Backlog   "));
+
+    let Some(Window::Move(menu)) = state.windows.last_mut() else {
+        panic!("the menu should be open");
+    };
+    menu.move_selection(99);
+
+    let last_row = screen(&state);
+    assert!(last_row.contains("b  Backlog") && !last_row.contains("i  In progress"));
+    assert!(!last_row.contains(" more "));
+}
+
+fn question(name: &str, kind: FieldKind) -> FormQuestion {
+    let field = Field {
+        id: FieldId::new(name),
+        name: Text::clean(name),
+        kind,
+        sent_with_move: true,
+    };
+    FormQuestion::new(field, &[])
+}
+
+fn form(questions: Vec<FormQuestion>, message: &str) -> Form {
+    let mut open = open(items());
+    let change = Change::AssignToMe {
+        item: ItemId::new("1"),
+    };
+    Form {
+        change: open.add_change(change),
+        number: Text::clean("LA-1"),
+        message: Text::clean(message),
+        questions,
+        current: 0,
+        problem: None,
+    }
+}
+
+fn choices(count: usize) -> Vec<Choice> {
+    let choice = |index| Choice {
+        id: format!("{index}"),
+        name: Text::clean(&format!("Choice {index}.")),
+    };
+    (0..count).map(choice).collect()
+}
+
+#[test]
+fn a_question_before_a_move() {
+    let mut reason = question("Reason", FieldKind::Line);
+    reason.input = Input::Text(TextField::new("Because"));
+    let labels = question("Labels", FieldKind::Line);
+    let mut form = form(vec![reason, labels], "Jira wants to know why.");
+    form.problem = Some("Jira needs an answer here.");
+
+    assert_snapshot!(screen(&window(Window::Form(form), 80, 20)));
+}
+
+#[test]
+fn a_list_of_choices_scrolls_and_shows_what_is_picked() {
+    let mut question = question("Labels", FieldKind::SeveralOf(choices(30)));
+    let Input::Pick(pick) = &mut question.input else {
+        panic!("it should be a list");
+    };
+    pick.move_selection(19);
+    pick.toggle();
+    pick.move_selection(1);
+    let form = form(vec![question], &"A long message from Jira. ".repeat(30));
+
+    assert_snapshot!(screen(&window(Window::Form(form), 80, 24)));
+}
+
+#[test]
+fn a_single_choice_has_no_boxes() {
+    let form = form(vec![question("Why", FieldKind::OneOf(choices(2)))], "");
+    let screen = screen(&window(Window::Form(form), 60, 20));
+
+    assert!(screen.contains("│  Choice 0.") && !screen.contains("[ ]"));
+}
+
+#[test]
+fn says_what_it_waits_for_before_leaving() {
+    let mut state = state(Some(open(items())), 80, 24);
+    let board = state.board.as_mut().unwrap();
+    board.add_change(Change::AssignToMe {
+        item: ItemId::new("1"),
+    });
+    state.after_saving = Some(AfterSaving::Quit);
+    assert!(screen(&state).contains("Saving 1 change. ctrl-c again leaves without waiting"));
+
+    let board = state.board.as_mut().unwrap();
+    board.add_change(Change::AssignToMe {
+        item: ItemId::new("2"),
+    });
+    state.after_saving = Some(AfterSaving::Open(BoardId::new("8")));
+    assert!(screen(&state).contains("Saving 2 changes before the other board opens"));
 }

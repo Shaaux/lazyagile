@@ -12,7 +12,14 @@ pub fn hidden_lines(state: &State) -> usize {
     let lines = match state.windows.last() {
         Some(Window::Keys { .. }) => lines_of_keys().len(),
         Some(Window::Account { .. }) => lines_of_account(state).len(),
-        None | Some(Window::Boards(_) | Window::SignIn(_) | Window::KeepInFile(_)) => 0,
+        None
+        | Some(
+            Window::Boards(_)
+            | Window::SignIn(_)
+            | Window::Move(_)
+            | Window::Form(_)
+            | Window::KeepInFile(_),
+        ) => 0,
     };
     let room = middle_of_screen(state.size).height.saturating_sub(2);
     lines.saturating_sub(usize::from(room))

@@ -1,0 +1,330 @@
+use rules::{BoardId, Item, ItemId, Person, Rights, StatusId, Text};
+
+use super::form::{Form, Question};
+use super::menu::{CanMove, Menu};
+use super::{Connection, State, Task, Window, asking, on_board};
+use crate::board::{ChangeId, OpenBoard, Progress};
+use crate::change::{Change, Field, Side, Target};
+use crate::jira::{ChangeError, JiraError};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AfterSaving {
+    Quit,
+    Open(BoardId),
+}
+
+pub fn send_waiting(state: &mut State) -> Vec<Task> {
+    let can_send = match state.connection {
+        Connection::Connecting | Connection::Live { .. } => state.jira.is_some(),
+        Connection::Slowed { .. } | Connection::Lost { .. } | Connection::SignedOut => false,
+    };
+    if !can_send {
+        return Vec::new();
+    }
+    let changes = state.board.as_mut().map(OpenBoard::start_sending);
+    let changes = changes.unwrap_or_default().into_iter();
+    changes.map(|(id, change)| Task::Save(id, change)).collect()
+}
+
+pub fn quit_after_saving(state: &mut State) -> Vec<Task> {
+    if state.after_saving == Some(AfterSaving::Quit) {
+        return vec![Task::Quit];
+    }
+    state.after_saving = Some(AfterSaving::Quit);
+    Vec::new()
+}
+
+pub fn leave_when_saved(state: &mut State) -> Vec<Task> {
+    if state.count_unsaved() > 0 {
+        return Vec::new();
+    }
+    match state.after_saving.take() {
+        None => {}
+        Some(AfterSaving::Quit) => return vec![Task::Quit],
+        Some(AfterSaving::Open(board)) => {
+            state.asking.start_over();
+            state.board = None;
+            state.next_board = Some(board);
+        }
+    }
+    Vec::new()
+}
+
+fn item_to_change(state: &mut State, needed: fn(&Rights) -> bool) -> Option<Item> {
+    let open = state.board.as_ref()?;
+    let under_cursor = open.cursor().item.as_ref();
+    let item = under_cursor.and_then(|id| open.shown(id));
+    let may = |item: &Item| open.rights.get(&item.project).is_none_or(needed);
+    let problem = match (&item, state.connection) {
+        (None, _) => "There is no card here",
+        (Some(_), Connection::Lost { .. }) => "There is no connection, so nothing can change",
+        (Some(_), Connection::SignedOut) => "You are signed out, so nothing can change",
+        (Some(item), _) if !may(item) => "You don't have the right to do this in Jira",
+        (Some(_), _) => return item,
+    };
+    state.message = Some(problem.into());
+    None
+}
+
+pub fn move_to_next_column(state: &mut State, columns: isize) {
+    let Some(item) = item_to_change(state, |rights| rights.move_items) else {
+        return;
+    };
+    let Some(open) = &mut state.board else {
+        return;
+    };
+    let target = open.cursor().column.checked_add_signed(columns);
+    let column = target.and_then(|index| Some((index, open.board.columns.get(index)?)));
+    let problem = match column {
+        None => "There is no column on that side".into(),
+        Some((_, column)) if column.statuses.is_empty() => {
+            format!("{} has no status in Jira", column.name.as_str())
+        }
+        Some((index, _)) => {
+            open.add_change(Change::Move {
+                item: item.id,
+                to: Target::Column(index),
+                answers: Vec::new(),
+            });
+            return;
+        }
+    };
+    state.message = Some(problem);
+}
+
+pub fn move_past_neighbor(state: &mut State, side: Side) {
+    let Some(item) = item_to_change(state, |rights| rights.order) else {
+        return;
+    };
+    let Some(open) = &mut state.board else {
+        return;
+    };
+    let problem = if !open.board.order_can_change {
+        "This board isn't sorted by hand in Jira"
+    } else if item.is_subtask() {
+        "A subtask follows its item"
+    } else if let Some(next_to) = neighbor(open, &item.id, side) {
+        open.add_change(Change::Rank {
+            item: item.id,
+            next_to,
+            side,
+        });
+        return;
+    } else {
+        "There is no card on that side"
+    };
+    state.message = Some(problem.into());
+}
+
+fn neighbor(open: &OpenBoard, item: &ItemId, side: Side) -> Option<ItemId> {
+    let column = open.cards().into_iter().nth(open.cursor().column)?;
+    let is_subtask = |id: &ItemId| open.last_from_jira(id).is_some_and(Item::is_subtask);
+    let mut items: Vec<_> = column.into_iter().map(|card| card.item).collect();
+    items.retain(|id| !is_subtask(id));
+    let position = items.iter().position(|id| id == item)?;
+    let position = match side {
+        Side::Before => position.checked_sub(1)?,
+        Side::After => position + 1,
+    };
+    items.get(position).cloned()
+}
+
+pub fn show_menu(state: &mut State) {
+    if let Some(item) = item_to_change(state, |rights| rights.move_items)
+        && let Some(open) = &state.board
+    {
+        let menu = Menu::new(item, &open.board);
+        state.windows.push(Window::Move(Box::new(menu)));
+    }
+}
+
+pub fn move_to_selected_place(state: &mut State) {
+    let Some(Window::Move(menu)) = state.windows.last() else {
+        return;
+    };
+    let Some(place) = menu.places.get(menu.selected) else {
+        return;
+    };
+    let number = menu.item.number.as_str();
+    let problem = match menu.can_move_to(&place.target, state.workflow_of(&menu.item)) {
+        CanMove::Yes => {
+            let change = Change::Move {
+                item: menu.item.id.clone(),
+                to: place.target.clone(),
+                answers: Vec::new(),
+            };
+            state.windows.pop();
+            on_board(state, |open| {
+                open.add_change(change);
+            });
+            return;
+        }
+        CanMove::Here => format!("{number} is already there"),
+        CanMove::No => "Jira doesn't allow this move".into(),
+        CanMove::FirstTo(status) => {
+            format!("Jira wants it in {} first", state.status_name(&status))
+        }
+    };
+    state.message = Some(problem);
+}
+
+pub fn change_answered(
+    state: &mut State,
+    id: ChangeId,
+    result: Result<Option<StatusId>, ChangeError>,
+) {
+    let now = state.now.instant;
+    let error = match result {
+        Ok(status) => {
+            on_board(state, |open| open.mark_saved(id, status, now));
+            return;
+        }
+        Err(ChangeError::NeedsFields(message, fields)) => {
+            open_form(state, id, message, fields);
+            return;
+        }
+        Err(ChangeError::Jira(error)) => error,
+    };
+    match error {
+        JiraError::NoConnection => {
+            on_board(state, |open| open.mark_unclear(id, now));
+            asking::handle_no_connection(state);
+        }
+        JiraError::Unexpected => on_board(state, |open| open.mark_unclear(id, now)),
+        JiraError::SlowDown(time) => {
+            on_board(state, |open| open.send_again_later(id));
+            state.connection = Connection::Slowed { until: now + time };
+        }
+        JiraError::SignedOut => {
+            on_board(state, |open| open.send_again_later(id));
+            if state.connection != Connection::SignedOut {
+                state.signed_out();
+            }
+        }
+        JiraError::NotAllowed(_) | JiraError::Refused(_) | JiraError::NotFound => {
+            take_back(state, id, &error.explain());
+        }
+    }
+}
+
+fn take_back(state: &mut State, id: ChangeId, reason: &str) {
+    if let Some(open) = &mut state.board {
+        let changes = open.take_back(id);
+        explain_taken_back(state, &changes, reason);
+    }
+}
+
+pub fn explain_taken_back(state: &mut State, changes: &[Change], reason: &str) {
+    let Some(first) = changes.first() else {
+        return;
+    };
+    state.after_saving = None;
+    let open = state.board.as_ref();
+    let item = open.and_then(|open| open.last_from_jira(first.item()));
+    let number = item.map_or("An item", |item| item.number.as_str());
+    let what = match first {
+        Change::Move { .. } => "wasn't moved",
+        Change::Rank { .. } => "keeps its place",
+        Change::AssignToMe { .. } => "was moved, but not assigned to you",
+    };
+    state.message = Some(format!("{number} {what}. {reason}"));
+}
+
+fn open_form(state: &mut State, id: ChangeId, message: Text, fields: Vec<Field>) {
+    let Some(open) = &mut state.board else {
+        return;
+    };
+    let Some(item) = open.item_of_change(id) else {
+        return;
+    };
+    let number = open.last_from_jira(&item).map(|item| item.number.clone());
+    let people = me_and_others(open);
+    open.ask_for_fields(id, message.clone(), fields.clone());
+    let questions = fields.into_iter().map(|field| {
+        let earlier = state.earlier_answers.get(&(item.clone(), field.id.clone()));
+        let mut question = Question::new(field, &people);
+        if let Some(earlier) = earlier {
+            question.fill_in(earlier.clone());
+        }
+        question
+    });
+    let form = Form {
+        change: id,
+        number: number.unwrap_or_default(),
+        message,
+        questions: questions.collect(),
+        current: 0,
+        problem: None,
+    };
+    // Typing must not suddenly end up in another window.
+    let being_typed_in = state.windows.iter().position(|window| {
+        matches!(
+            window,
+            Window::Form(_) | Window::SignIn(_) | Window::KeepInFile(_)
+        )
+    });
+    let position = being_typed_in.unwrap_or(state.windows.len());
+    state.windows.insert(position, Window::Form(form));
+}
+
+fn me_and_others(open: &OpenBoard) -> Vec<Person> {
+    let people = open.items().filter_map(|item| item.person.clone());
+    let mut others: Vec<_> = people.filter(|person| person.id != open.me.id).collect();
+    others.sort_by(|one, other| (&one.name, &one.id).cmp(&(&other.name, &other.id)));
+    others.dedup_by(|one, other| one.id == other.id);
+    others.insert(0, open.me.clone());
+    others
+}
+
+pub fn answer_form_question(state: &mut State) {
+    let Some(Window::Form(form)) = state.windows.last_mut() else {
+        return;
+    };
+    let id = form.change;
+    if let Some(answers) = form.go_to_next() {
+        close_form(state);
+        on_board(state, |open| open.add_answers(id, answers));
+    }
+}
+
+pub fn go_back_in_form(state: &mut State) {
+    let Some(Window::Form(form)) = state.windows.last_mut() else {
+        return;
+    };
+    if form.go_to_previous() {
+        return;
+    }
+    let id = form.change;
+    close_form(state);
+    take_back(state, id, "Your answers are kept until you quit.");
+}
+
+fn close_form(state: &mut State) {
+    let Some(Window::Form(form)) = state.windows.pop() else {
+        return;
+    };
+    let open = state.board.as_ref();
+    let Some(item) = open.and_then(|open| open.item_of_change(form.change)) else {
+        return;
+    };
+    let answers = form.questions.into_iter();
+    let answers = answers.map(|question| ((item.clone(), question.field.id), question.input));
+    state.earlier_answers.extend(answers);
+}
+
+pub fn close_forms_of_gone_changes(state: &mut State) {
+    let open = state.board.as_ref();
+    let is_asking = |id: ChangeId| {
+        let mut pending = open.into_iter().flat_map(OpenBoard::pending);
+        pending.any(|pending| pending.id == id && matches!(pending.progress, Progress::Asking(..)))
+    };
+    state.windows.retain(|window| match window {
+        Window::Form(form) => is_asking(form.change),
+        Window::Keys { .. }
+        | Window::Account { .. }
+        | Window::Boards(_)
+        | Window::SignIn(_)
+        | Window::Move(_)
+        | Window::KeepInFile(_) => true,
+    });
+}

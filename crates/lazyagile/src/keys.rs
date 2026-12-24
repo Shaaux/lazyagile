@@ -19,6 +19,12 @@ pub enum Action {
     ShowAccount,
     Enter,
     Yes,
+    MoveCardLeft,
+    MoveCardRight,
+    MoveCardDown,
+    MoveCardUp,
+    ShowMoveMenu,
+    MarkChoice,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,12 +76,16 @@ pub enum Place {
     Boards,
     Text,
     Question,
+    Menu,
+    Choices,
 }
 
 impl Place {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 8] = [
         Self::Board,
         Self::Everywhere,
+        Self::Menu,
+        Self::Choices,
         Self::Boards,
         Self::Text,
         Self::Question,
@@ -90,6 +100,8 @@ impl Place {
             Self::Boards => "In the list of boards",
             Self::Text => "While typing",
             Self::Question => "At a question",
+            Self::Menu => "In the menu to move",
+            Self::Choices => "In a list of choices",
         }
     }
 }
@@ -137,9 +149,57 @@ pub const KEYS: &[Entry] = &[
     ),
     entry(
         Place::Board,
+        &[("H", Action::MoveCardLeft), ("L", Action::MoveCardRight)],
+        "move the card to the next column",
+        Some("move"),
+    ),
+    entry(
+        Place::Board,
+        &[("J", Action::MoveCardDown), ("K", Action::MoveCardUp)],
+        "move the card down or up",
+        Some("order"),
+    ),
+    entry(
+        Place::Board,
+        &[("m", Action::ShowMoveMenu)],
+        "move it to a status, sprint or backlog",
+        Some("menu"),
+    ),
+    entry(
+        Place::Board,
         &[("z", Action::FoldSubtasks)],
         "hide or show subtasks",
         Some("subtasks"),
+    ),
+    entry(
+        Place::Menu,
+        &[("j", Action::Down), ("k", Action::Up)],
+        "next place, previous place",
+        Some("place"),
+    ),
+    entry(
+        Place::Menu,
+        &[("enter", Action::Enter)],
+        "move it there",
+        Some("move"),
+    ),
+    entry(
+        Place::Choices,
+        &[("j", Action::Down), ("k", Action::Up)],
+        "next choice, previous choice",
+        Some("choice"),
+    ),
+    entry(
+        Place::Choices,
+        &[("space", Action::MarkChoice)],
+        "pick it, where you can pick several",
+        Some("pick"),
+    ),
+    entry(
+        Place::Choices,
+        &[("enter", Action::Enter)],
+        "go on",
+        Some("go on"),
     ),
     entry(
         Place::Reading,
@@ -244,12 +304,11 @@ pub enum Found {
 }
 
 pub fn find(typed: &str, place: Place) -> Found {
-    let at_question = place == Place::Question;
-    let keys = |place| {
+    let keys = |group| {
         KEYS.iter()
-            .filter(move |entry| entry.place == place)
+            .filter(move |entry| entry.place == group)
             .flat_map(|entry| entry.keys)
-            .filter(move |(_, action)| !at_question || answers_question(*action))
+            .filter(move |(_, action)| works_in(place, *action))
     };
     let found = keys(place)
         .chain(keys(Place::Everywhere))
@@ -267,8 +326,19 @@ pub fn find(typed: &str, place: Place) -> Found {
     }
 }
 
-fn answers_question(action: Action) -> bool {
-    matches!(action, Action::Yes | Action::Back | Action::Quit)
+fn works_in(place: Place, action: Action) -> bool {
+    match place {
+        Place::Question => matches!(action, Action::Yes | Action::Back | Action::Quit),
+        Place::Menu | Place::Choices => !matches!(
+            action,
+            Action::Go(_)
+                | Action::NextTab
+                | Action::PreviousTab
+                | Action::ShowBoards
+                | Action::ShowAccount
+        ),
+        Place::Everywhere | Place::Board | Place::Reading | Place::Boards | Place::Text => true,
+    }
 }
 
 fn is_two_key_sequence(key: &str) -> bool {

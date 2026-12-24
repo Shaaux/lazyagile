@@ -1,11 +1,13 @@
 use ratatui::crossterm::event::KeyEvent;
 
+use super::changes::{self, AfterSaving};
 use super::sign_in::Request;
-use super::{BoardList, Connection, State, Task, Window, on_board};
+use super::{BoardList, Connection, Input, Pick, State, Task, Window, on_board};
 use crate::board::OpenBoard;
+use crate::change::Side;
 use crate::keys::{self, Action, Found, Place, Tab};
 use crate::screen;
-use crate::text_field::PastedText;
+use crate::text_field::{PastedText, TextField};
 
 pub fn press(state: &mut State, event: &KeyEvent) -> Vec<Task> {
     let Some(key) = keys::name(event) else {
@@ -14,6 +16,12 @@ pub fn press(state: &mut State, event: &KeyEvent) -> Vec<Task> {
     state.message = None;
     let place = state.place();
     if place == Place::Text && type_text(state, &key) {
+        return Vec::new();
+    }
+    if let Some(Window::Move(menu)) = state.windows.last_mut()
+        && menu.select_by_key(&key)
+    {
+        changes::move_to_selected_place(state);
         return Vec::new();
     }
     if let Some(first) = state.first_of_two_keys.take()
@@ -31,7 +39,12 @@ pub fn press(state: &mut State, event: &KeyEvent) -> Vec<Task> {
             state.message = Some(match place {
                 Place::Text => format!("{key} does nothing here"),
                 Place::Question => "Press y for yes, or n for no".into(),
-                Place::Everywhere | Place::Board | Place::Reading | Place::Boards => {
+                Place::Everywhere
+                | Place::Board
+                | Place::Reading
+                | Place::Boards
+                | Place::Menu
+                | Place::Choices => {
                     format!("{key} does nothing here. ? shows all keys")
                 }
             });
@@ -43,19 +56,39 @@ pub fn press(state: &mut State, event: &KeyEvent) -> Vec<Task> {
 pub fn paste(state: &mut State, pasted: &PastedText) {
     if state.place() != Place::Text {
         state.message = Some("There is nothing to paste into here".into());
-    } else if let Some(sign_in) = state.sign_in_window()
-        && let Some(field) = sign_in.active_field()
-    {
+    } else if let Some(field) = active_text_field(state) {
         field.insert(&pasted.0);
+    }
+}
+
+fn active_text_field(state: &mut State) -> Option<&mut TextField> {
+    match state.windows.last_mut()? {
+        Window::SignIn(sign_in) => sign_in.active_field(),
+        Window::Form(form) => match form.input()? {
+            Input::Text(field) => Some(field),
+            Input::Pick(_) => None,
+        },
+        Window::Keys { .. }
+        | Window::Account { .. }
+        | Window::Boards(_)
+        | Window::Move(_)
+        | Window::KeepInFile(_) => None,
+    }
+}
+
+fn active_choices(state: &mut State) -> Option<&mut Pick> {
+    let Some(Window::Form(form)) = state.windows.last_mut() else {
+        return None;
+    };
+    match form.input()? {
+        Input::Pick(pick) => Some(pick),
+        Input::Text(_) => None,
     }
 }
 
 fn type_text(state: &mut State, key: &str) -> bool {
     let is_letter = key.chars().count() == 1;
-    let field = state
-        .sign_in_window()
-        .and_then(|sign_in| sign_in.active_field());
-    match field {
+    match active_text_field(state) {
         Some(field) if is_letter => field.insert(key),
         Some(field) => return field.press(key),
         None => return is_letter,
@@ -65,7 +98,7 @@ fn type_text(state: &mut State, key: &str) -> bool {
 
 fn do_action(state: &mut State, action: Action) -> Vec<Task> {
     match action {
-        Action::Quit => return vec![Task::Quit],
+        Action::Quit => return changes::quit_after_saving(state),
         Action::Enter | Action::Yes => return confirm(state),
         Action::Back => return go_back(state),
         Action::Go(tab) => go_to_tab(state, tab),
@@ -80,6 +113,16 @@ fn do_action(state: &mut State, action: Action) -> Vec<Task> {
         Action::Last => jump_to_end(state, isize::MAX, OpenBoard::move_cursor_to_last),
         Action::Left => on_board(state, |board| board.move_cursor_right(-1)),
         Action::Right => on_board(state, |board| board.move_cursor_right(1)),
+        Action::MoveCardLeft => changes::move_to_next_column(state, -1),
+        Action::MoveCardRight => changes::move_to_next_column(state, 1),
+        Action::MoveCardDown => changes::move_past_neighbor(state, Side::After),
+        Action::MoveCardUp => changes::move_past_neighbor(state, Side::Before),
+        Action::ShowMoveMenu => changes::show_menu(state),
+        Action::MarkChoice => {
+            if let Some(pick) = active_choices(state) {
+                pick.toggle();
+            }
+        }
         Action::FoldSubtasks => {
             on_board(state, |board| board.show_subtasks(!board.shows_subtasks()));
         }
@@ -111,6 +154,12 @@ fn move_down(state: &mut State, lines: isize) {
     match state.windows.last_mut() {
         None => on_board(state, |board| board.move_cursor_down(lines)),
         Some(Window::Boards(list)) => list.move_selection(lines),
+        Some(Window::Move(menu)) => menu.move_selection(lines),
+        Some(Window::Form(_)) => {
+            if let Some(pick) = active_choices(state) {
+                pick.move_selection(lines);
+            }
+        }
         Some(_) => scroll_text(state, lines),
     }
 }
@@ -134,9 +183,9 @@ fn go_to_tab(state: &mut State, tab: Tab) {
     let Some(release) = tab.coming_in_release() else {
         let has_board = state.board.is_some() || state.next_board.is_some();
         state.windows.retain(|window| match window {
-            Window::Keys { .. } | Window::Account { .. } => false,
+            Window::Keys { .. } | Window::Account { .. } | Window::Move(_) => false,
             Window::Boards(_) => !has_board,
-            Window::SignIn(_) | Window::KeepInFile(_) => true,
+            Window::SignIn(_) | Window::KeepInFile(_) | Window::Form(_) => true,
         });
         return;
     };
@@ -150,6 +199,14 @@ fn confirm(state: &mut State) -> Vec<Task> {
             Vec::new()
         }
         Some(Window::SignIn(_)) => answer_sign_in_question(state),
+        Some(Window::Move(_)) => {
+            changes::move_to_selected_place(state);
+            Vec::new()
+        }
+        Some(Window::Form(_)) => {
+            changes::answer_form_question(state);
+            Vec::new()
+        }
         Some(Window::KeepInFile(token)) => {
             let token = token.clone();
             state.windows.pop();
@@ -175,11 +232,7 @@ fn open_selected_board(state: &mut State) {
         state.message = Some("Another board can only open when Jira answers".into());
         return;
     }
-    if is_another {
-        state.asking.start_over();
-        state.board = None;
-        state.next_board = Some(id);
-    }
+    state.after_saving = is_another.then_some(AfterSaving::Open(id));
     state
         .windows
         .retain(|window| !matches!(window, Window::Boards(_)));
@@ -229,7 +282,10 @@ fn go_back(state: &mut State) -> Vec<Task> {
             let remembered = state.to_remember();
             return remembered.map(Task::KeepNowhere).into_iter().collect();
         }
-        Some(Window::Boards(_) | Window::Keys { .. } | Window::Account { .. }) => {
+        Some(Window::Form(_)) => changes::go_back_in_form(state),
+        Some(
+            Window::Boards(_) | Window::Move(_) | Window::Keys { .. } | Window::Account { .. },
+        ) => {
             state.windows.pop();
         }
     }

@@ -6,6 +6,8 @@ use rules::Board;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 use crate::account::Token;
+use crate::board::ChangeId;
+use crate::change::Change;
 use crate::computer::{Computer, Remembered};
 use crate::jira::{Jira, JiraError};
 use crate::state::{Answer, Message, Now, Question, State, Task, Window, update};
@@ -114,6 +116,7 @@ impl App {
             }
             Task::Ask(Question::SignIn) => self.sign_in(),
             Task::Ask(question) => self.ask(question),
+            Task::Save(id, change) => self.send_change(id, change),
             Task::Keep(token, remembered) => self.save(Job::Keep(token, remembered)),
             Task::KeepInFile(token, remembered) => self.save(Job::KeepInFile(token, remembered)),
             Task::KeepNowhere(remembered) => self.save(Job::KeepNowhere(remembered)),
@@ -135,6 +138,23 @@ impl App {
             let result = Jira::sign_in(attempt.site, attempt.account.email, attempt.token).await;
             let result = result.map(Box::new);
             sender.send(Message::SignedIn { session, result }).ok();
+        });
+    }
+
+    fn send_change(&self, id: ChangeId, change: Change) {
+        let (Some(jira), Some(open)) = (self.state.jira.clone(), &self.state.board) else {
+            return;
+        };
+        let (board, me) = (open.board.clone(), open.me.clone());
+        let (sender, board_session) = (self.sender.clone(), self.state.asking.board_session);
+        tokio::spawn(async move {
+            let result = jira.save(&change, &board, &me).await;
+            let message = Message::ChangeAnswered {
+                board_session,
+                id,
+                result,
+            };
+            sender.send(message).ok();
         });
     }
 
@@ -176,10 +196,23 @@ async fn ask_jira(
             let rights = jira.rights(&project).await?;
             Answer::Rights(project, rights)
         }
+        Question::Moves(item) => {
+            let moves = jira.moves(&item).await?;
+            Answer::Moves(item, moves)
+        }
+        Question::Workflow(project, kind) => {
+            let workflow = jira.workflow(&project, &kind).await?;
+            Answer::Workflow(project, kind.id, workflow)
+        }
         Question::Check {
             known,
+            changed_by_me,
             minutes_back,
-        } => Answer::Checked(jira.check(&board?, &known, &[], minutes_back).await?),
+        } => {
+            let board = board?;
+            let check = jira.check(&board, &known, &changed_by_me, minutes_back);
+            Answer::Checked(check.await?)
+        }
     })
 }
 

@@ -1,28 +1,40 @@
 mod asking;
 mod board_list;
+mod changes;
+#[cfg(test)]
+mod changes_tests;
+mod form;
 mod keys;
+mod menu;
 #[cfg(test)]
 pub mod sample;
 mod sign_in;
 #[cfg(test)]
 mod tests;
 
+use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use jiff::ZonedDateTime;
 use ratatui::crossterm::event::KeyEvent;
 use ratatui::layout::Size;
-use rules::{BoardId, Person};
+use rules::{BoardId, FieldId, Item, ItemId, KindId, Person, ProjectId, StatusId, Workflow};
 
 use crate::account::{Account, Token};
-use crate::board::OpenBoard;
+use crate::board::{ChangeId, OpenBoard};
+use crate::change::Change;
 use crate::computer::Remembered;
-use crate::jira::{Address, Jira, JiraError, Site, SiteError};
+use crate::jira::{Address, ChangeError, Jira, JiraError, Site, SiteError};
 use crate::keys::Place;
 use crate::text_field::PastedText;
 
 pub use asking::{Answer, Asking, Question};
 pub use board_list::BoardList;
+pub use changes::AfterSaving;
+#[cfg(test)]
+pub use form::Question as FormQuestion;
+pub use form::{Form, Input, Pick};
+pub use menu::{CanMove, Menu};
 pub use sign_in::{SignIn, Step};
 
 #[derive(Clone, Debug)]
@@ -54,6 +66,9 @@ pub struct State {
     pub next_board: Option<BoardId>,
     pub last_board: Option<BoardId>,
     pub asking: Asking,
+    pub workflows: HashMap<(ProjectId, KindId), Option<Workflow>>,
+    pub earlier_answers: HashMap<(ItemId, FieldId), Input>,
+    pub after_saving: Option<AfterSaving>,
     pub windows: Vec<Window>,
     pub first_of_two_keys: Option<String>,
     pub message: Option<String>,
@@ -82,6 +97,8 @@ pub enum Window {
     Account { top: usize },
     Boards(BoardList),
     SignIn(Box<SignIn>),
+    Move(Box<Menu>),
+    Form(Form),
     KeepInFile(Token),
 }
 
@@ -103,15 +120,21 @@ pub enum Message {
         question: Question,
         result: Result<Answer, JiraError>,
     },
+    ChangeAnswered {
+        board_session: u32,
+        id: ChangeId,
+        result: Result<Option<StatusId>, ChangeError>,
+    },
     NoKeychain(Token, Account),
     NotSaved(String),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Task {
     Quit,
     CheckSite(Address),
     Ask(Question),
+    Save(ChangeId, Change),
     Keep(Token, Remembered),
     KeepInFile(Token, Remembered),
     KeepNowhere(Remembered),
@@ -133,6 +156,9 @@ impl State {
             next_board: None,
             last_board: None,
             asking: Asking::default(),
+            workflows: HashMap::new(),
+            earlier_answers: HashMap::new(),
+            after_saving: None,
             windows: Vec::new(),
             first_of_two_keys: None,
             message: None,
@@ -144,6 +170,11 @@ impl State {
             None => Place::Board,
             Some(Window::Keys { .. } | Window::Account { .. }) => Place::Reading,
             Some(Window::Boards(_)) => Place::Boards,
+            Some(Window::Move(_)) => Place::Menu,
+            Some(Window::Form(form)) => match form.question().map(|question| &question.input) {
+                Some(Input::Pick(_)) => Place::Choices,
+                Some(Input::Text(_)) | None => Place::Text,
+            },
             Some(Window::KeepInFile(_)) => Place::Question,
             Some(Window::SignIn(sign_in)) if sign_in.step == Step::Trust => Place::Question,
             Some(Window::SignIn(_)) => Place::Text,
@@ -173,6 +204,30 @@ impl State {
                 None
             }
         })
+    }
+
+    fn menu(&mut self) -> Option<&mut Menu> {
+        self.windows.iter_mut().find_map(|window| {
+            if let Window::Move(menu) = window {
+                Some(&mut **menu)
+            } else {
+                None
+            }
+        })
+    }
+
+    pub fn count_unsaved(&self) -> usize {
+        self.board.as_ref().map_or(0, OpenBoard::count_unsaved)
+    }
+
+    pub fn workflow_of(&self, item: &Item) -> Option<&Workflow> {
+        let key = (item.project.clone(), item.kind.id.clone());
+        self.workflows.get(&key)?.as_ref()
+    }
+
+    pub fn status_name(&self, id: &StatusId) -> &str {
+        let status = self.board.as_ref().and_then(|open| open.board.status(id));
+        status.map_or("another status", |status| status.name.as_str())
     }
 
     fn to_remember(&self) -> Option<Remembered> {
@@ -209,7 +264,17 @@ impl State {
 
 pub fn update(state: &mut State, message: Message, now: Now) -> Vec<Task> {
     state.now = now;
-    let mut tasks = match message {
+    let mut tasks = handle_message(state, message);
+    changes::close_forms_of_gone_changes(state);
+    tasks.extend(changes::leave_when_saved(state));
+    show_board_list_if_no_board_is_open(state);
+    tasks.extend(asking::start_wanted_questions(state));
+    tasks.extend(changes::send_waiting(state));
+    tasks
+}
+
+fn handle_message(state: &mut State, message: Message) -> Vec<Task> {
+    match message {
         Message::Key(event) => keys::press(state, &event),
         Message::Paste(text) => {
             keys::paste(state, &text);
@@ -250,20 +315,31 @@ pub fn update(state: &mut State, message: Message, now: Now) -> Vec<Task> {
                 Vec::new()
             }
         }
-        Message::NoKeychain(token, account) => {
-            if state.account.as_ref() == Some(&account) {
-                state.windows.push(Window::KeepInFile(token));
+        Message::ChangeAnswered {
+            board_session,
+            id,
+            result,
+        } => {
+            if board_session == state.asking.board_session {
+                changes::change_answered(state, id, result);
             }
+            Vec::new()
+        }
+        Message::NoKeychain(token, account) => {
+            ask_to_keep_in_file(state, token, &account);
             Vec::new()
         }
         Message::NotSaved(reason) => {
             state.message = Some(format!("This computer couldn't save it. {reason}"));
             Vec::new()
         }
-    };
-    show_board_list_if_no_board_is_open(state);
-    tasks.extend(asking::start_wanted_questions(state));
-    tasks
+    }
+}
+
+fn ask_to_keep_in_file(state: &mut State, token: Token, account: &Account) {
+    if state.account.as_ref() == Some(account) {
+        state.windows.push(Window::KeepInFile(token));
+    }
 }
 
 fn start_with_remembered(state: &mut State, remembered: Option<Remembered>, token: Option<Token>) {
@@ -305,9 +381,16 @@ fn signed_in(state: &mut State, result: Result<Box<(Jira, Person)>, JiraError>) 
         old.address == attempt.account.address && old.email == attempt.account.email
     };
     if !state.account.as_ref().is_some_and(is_same) {
+        let unsaved = state.count_unsaved();
+        if unsaved > 0 {
+            let message = format!("Not saved, because this is another account: {unsaved}");
+            state.message = Some(message);
+        }
         state.board = None;
         state.next_board = None;
         state.last_board = None;
+        state.after_saving = None;
+        state.earlier_answers.clear();
         state.windows.clear();
     }
     if let Some(open) = &mut state.board {
@@ -368,10 +451,21 @@ fn answered(state: &mut State, question: Question, result: Result<Answer, JiraEr
             open.rights.insert(project, rights);
         }),
         Answer::Checked(checked) => {
-            on_board(state, |open| {
-                open.apply_check(checked, now);
-            });
+            if let Some(open) = &mut state.board {
+                let taken_back = open.apply_check(checked, now);
+                let reason = "Something else happened to it in the meantime.";
+                changes::explain_taken_back(state, &taken_back, reason);
+            }
             mark_up_to_date(state);
+        }
+        Answer::Moves(item, moves) => {
+            if let Some(menu) = state.menu().filter(|menu| menu.is_about(&item)) {
+                menu.item.status = moves.status;
+                menu.allowed_now = Some(moves.moves.into_iter().map(|step| step.to).collect());
+            }
+        }
+        Answer::Workflow(project, kind, workflow) => {
+            state.workflows.insert((project, kind), Some(workflow));
         }
     }
     Vec::new()
@@ -396,6 +490,8 @@ fn open_board(state: &mut State, board: rules::Board) -> Vec<Task> {
     state.next_board = None;
     state.last_board = Some(board.id.clone());
     state.asking.last_checked = None;
+    state.asking.board_session += 1;
+    state.workflows.clear();
     state.board = Some(OpenBoard::new(board, me, state.now.instant));
     state
         .windows

@@ -1,9 +1,10 @@
 use std::fs;
 
-use httpmock::Method::POST;
+use httpmock::Method::{GET, POST};
 use httpmock::MockServer;
 use jiff::civil::Date;
-use rules::BoardId;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use rules::{BoardId, ItemId, StatusId};
 use serde_json::{Value, json};
 use tokio::time::timeout;
 
@@ -358,4 +359,85 @@ fn a_keychain_that_keeps_waiting_does_not_hold_up_quitting() {
 
     assert_eq!(app.finish_saving(), Ok(()));
     drop(unlock);
+}
+
+async fn on_method(server: &MockServer, method: httpmock::Method, path: &str, answer: Value) {
+    server
+        .mock_async(|when, then| {
+            when.method(method).path(path);
+            then.status(200).json_body(answer);
+        })
+        .await;
+}
+
+async fn open_board_with_two_columns(folder: &TestFolder) -> (MockServer, App) {
+    let server = jira().await;
+    let mut app = app(folder, true);
+    sign_in(&mut app, &server).await;
+    until(&mut app, is_loaded).await;
+    let open = app.state.board.as_mut().unwrap();
+    open.board.columns.push(rules::Column {
+        name: rules::Text::clean("Later"),
+        statuses: vec![rules::Status {
+            id: StatusId::new("2"),
+            name: rules::Text::clean("Later"),
+            group: rules::Group::ToDo,
+        }],
+    });
+    let now = json!({ "id": "1", "fields": { "status": { "id": "1" } } });
+    on_method(&server, GET, "/rest/api/3/issue/1", now).await;
+    let moves = json!({ "transitions": [{ "id": "5", "to": { "id": "2" } }] });
+    on_method(&server, GET, "/rest/api/3/issue/1/transitions", moves).await;
+    (server, app)
+}
+
+fn press(app: &App, key: char) {
+    let event = KeyEvent::new(KeyCode::Char(key), KeyModifiers::NONE);
+    app.sender.send(Message::Key(event)).unwrap();
+}
+
+#[tokio::test]
+async fn a_key_moves_the_card_in_jira() {
+    let folder = TestFolder::new();
+    let (server, mut app) = open_board_with_two_columns(&folder).await;
+    let moved = server
+        .mock_async(|when, then| {
+            when.method(POST)
+                .path("/rest/api/3/issue/1/transitions")
+                .json_body_includes(r#"{ "transition": { "id": "5" } }"#);
+            then.status(204);
+        })
+        .await;
+
+    press(&app, 'L');
+    until(&mut app, |state| state.count_unsaved() == 1).await;
+    until(&mut app, |state| state.count_unsaved() == 0).await;
+
+    moved.assert_async().await;
+    let item = app.state.board.as_ref().unwrap().shown(&ItemId::new("1"));
+    assert_eq!(item.unwrap().status, StatusId::new("2"));
+}
+
+#[tokio::test]
+async fn the_menu_shows_what_jira_and_its_workflow_allow() {
+    let folder = TestFolder::new();
+    let (server, mut app) = open_board_with_two_columns(&folder).await;
+    let workflows = json!({
+        "statuses": [{ "id": "2", "statusReference": "a" }],
+        "workflows": [{ "transitions": [{ "type": "GLOBAL", "toStatusReference": "a" }] }]
+    });
+    on_method(&server, POST, "/rest/api/3/workflows", workflows).await;
+
+    press(&app, 'm');
+    until(&mut app, |state| state.workflows.len() == 1).await;
+    let allowed = |state: &State| match state.windows.last() {
+        Some(Window::Move(menu)) => menu.allowed_now.clone(),
+        other => panic!("{other:?}"),
+    };
+    until(&mut app, |state| allowed(state).is_some()).await;
+
+    assert_eq!(allowed(&app.state), Some(vec![StatusId::new("2")]));
+    let workflow = app.state.workflows.values().next().unwrap();
+    let moves = &workflow.as_ref().unwrap().moves;
+    assert_eq!(*moves, [(None, StatusId::new("2"))]);
 }

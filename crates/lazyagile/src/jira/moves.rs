@@ -22,6 +22,17 @@ pub struct Move {
     fields: Vec<MoveField>,
 }
 
+#[cfg(test)]
+impl Move {
+    pub fn for_test(to: StatusId) -> Self {
+        Self {
+            id: MoveId(String::new()),
+            to,
+            fields: Vec::new(),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct MoveId(String);
 

@@ -7,12 +7,12 @@ use ratatui::text::{Line, Span};
 use super::text::cut;
 use super::{bold, highlight, key, put, put_right, quiet};
 use crate::keys::{Entry, KEYS, Place};
-use crate::state::{Connection, State};
+use crate::state::{AfterSaving, Connection, State};
 use crate::theme::Role;
 
 pub fn draw(state: &State, area: Rect, buffer: &mut Buffer) {
     put(buffer, area, 2, 0, hints(state.place(), area.width));
-    if let Some(message) = &state.message {
+    if let Some(message) = what_we_wait_for(state).as_ref().or(state.message.as_ref()) {
         let text = cut(message, usize::from(area.width) - 4);
         put(buffer, area, 2, 1, Span::styled(text, Role::Review.style()));
     }
@@ -63,6 +63,17 @@ fn hints(place: Place, width: u16) -> Line<'static> {
 fn hint(entry: &Entry, short: &str) -> Vec<Span<'static>> {
     let keys: Vec<_> = entry.keys.iter().map(|(key, _)| *key).collect();
     vec![key(keys.join("/")), quiet(format!(" {short}"))]
+}
+
+fn what_we_wait_for(state: &State) -> Option<String> {
+    let changes = match state.count_unsaved() {
+        1 => "1 change".into(),
+        count => format!("{count} changes"),
+    };
+    Some(match state.after_saving.as_ref()? {
+        AfterSaving::Quit => format!("Saving {changes}. ctrl-c again leaves without waiting"),
+        AfterSaving::Open(_) => format!("Saving {changes} before the other board opens"),
+    })
 }
 
 fn under_cursor(state: &State) -> Option<String> {
