@@ -1050,3 +1050,26 @@ fn keeps_the_open_board_when_another_one_cannot_load() {
         assert!(message(&state).contains("when Jira answers"));
     }
 }
+
+#[test]
+fn does_not_ask_twice_for_items_that_are_on_their_way() {
+    let mut state = state();
+    state.board = Some(OpenBoard::new(board::board(), me(), state.now.instant));
+    let numbers: Vec<_> = (0..150).map(|id| id.to_string()).collect();
+    let numbers: Vec<_> = numbers.iter().map(String::as_str).collect();
+    state.board.as_mut().unwrap().order_loaded(ids(&numbers));
+    let (first, second) = (ids(&numbers[..100]), ids(&numbers[100..]));
+    let tasks = wait(&mut state, 0);
+    let ask = |ids: &[ItemId]| Task::Ask(Question::Items(ids.to_vec()));
+    assert_eq!(tasks, [ask(&first), ask(&second)]);
+
+    let mut items: Vec<_> = numbers[..100].iter().map(|id| item(id, "open")).collect();
+    items[0].subtasks = ids(&["500"]);
+    let loaded = Answer::Items(first.clone(), items);
+    let tasks = answer(&mut state, Question::Items(first), Ok(loaded));
+
+    let items_asked = tasks
+        .into_iter()
+        .filter(|task| matches!(task, Task::Ask(Question::Items(_))));
+    assert_eq!(items_asked.collect::<Vec<_>>(), [ask(&ids(&["500"]))]);
+}
