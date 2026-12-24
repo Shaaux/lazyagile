@@ -1,7 +1,9 @@
 use rules::{FieldId, Item, Rights, Text};
 
 use super::changes::{AfterSaving, SentChange};
-use super::tests::{account, answer, get, ids, message, press, sign_in, state, type_keys, wait};
+use super::tests::{
+    account, answer, attempt, get, ids, message, press, sign_in, state, type_keys, wait,
+};
 use super::*;
 use crate::board::Checked;
 use crate::board::sample::{self as board, item, open, person};
@@ -310,6 +312,15 @@ fn another_account_does_not_send_my_changes() {
         "Not saved, because this is another account: 1"
     );
     assert_eq!(state.count_unsaved(), 0);
+}
+
+#[test]
+fn another_account_without_changes_of_mine_hears_nothing_about_them() {
+    let mut state = state();
+    state.sign_in_attempt = Some(attempt());
+    sign_in(&mut state, Ok(()));
+
+    assert_eq!((state.board.is_none(), state.message), (true, None));
 }
 
 #[test]
@@ -750,6 +761,24 @@ fn a_form_closes_when_its_change_is_gone() {
     wait(&mut state, 0);
 
     assert_eq!(on_top(&state), "board");
+}
+
+#[test]
+fn a_form_of_a_gone_change_closes_while_another_one_stays() {
+    let mut state = state();
+    let first = only_save(type_keys(&mut state, "L")).0;
+    let second = only_save(type_keys(&mut state, "hL")).0;
+    for id in [first, second] {
+        reply(&mut state, id, needs(vec![field("Why", FieldKind::Line)]));
+    }
+
+    state.board.as_mut().unwrap().take_back(first);
+    wait(&mut state, 0);
+
+    let Some(Window::Form(form)) = state.windows.last() else {
+        panic!("the other form should be open");
+    };
+    assert_eq!((form.change, state.windows.len()), (second, 1));
 }
 
 #[test]

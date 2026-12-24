@@ -815,6 +815,25 @@ fn the_menu_to_move_an_item() {
 }
 
 #[test]
+fn a_long_name_in_the_menu_leaves_room_for_the_note() {
+    let mut state = menu_with(0);
+    let Some(Window::Move(menu)) = state.windows.last_mut() else {
+        panic!("the menu should be open");
+    };
+    menu.destinations[0].name = Text::clean(&"x".repeat(100));
+
+    let board = &mut state.board.as_mut().unwrap().board;
+    board.columns[1].statuses[0].name = Text::clean(&"y".repeat(100));
+
+    let screen = screen(&state);
+    assert!(screen.contains("x…  it is here  │"), "{screen}");
+    assert!(
+        screen.contains("Done  ") && screen.contains("y…  │"),
+        "{screen}"
+    );
+}
+
+#[test]
 fn a_long_menu_scrolls_with_the_selection() {
     let mut state = menu_with(20);
     let shows = |state: &State, text: &str| screen(state).contains(text);
@@ -886,6 +905,41 @@ fn a_list_of_choices_scrolls_and_shows_what_is_picked() {
     let form = form(vec![question], &"A long message from Jira. ".repeat(30));
 
     assert_snapshot!(screen(&window(Window::Form(form), 80, 24)));
+}
+
+#[test]
+fn a_long_name_of_a_field_leaves_room_for_the_count() {
+    let long = question(&"x".repeat(100), FieldKind::Line);
+    let screen = screen(&window(Window::Form(form(vec![long], "")), 60, 20));
+
+    assert!(screen.contains("x…  1 of 1  │"), "{screen}");
+}
+
+#[test]
+fn a_long_choice_ends_in_front_of_the_border() {
+    let mut choices = choices(2);
+    choices[0].name = Text::clean(&"x".repeat(100));
+    let form = form(vec![question("Labels", FieldKind::SeveralOf(choices))], "");
+    let screen = screen(&window(Window::Form(form), 60, 20));
+
+    assert!(
+        screen.contains("│  [ ] xxxxx") && screen.contains("x…  │"),
+        "{screen}"
+    );
+}
+
+#[test]
+fn only_the_choice_under_the_cursor_is_highlighted() {
+    let form = form(vec![question("Why", FieldKind::OneOf(choices(3)))], "");
+    let state = window(Window::Form(form), 60, 20);
+    let shown = terminal(&state).backend().buffer().clone();
+
+    let rows = shown.content.chunks(60).filter(|row| {
+        let line: String = row.iter().map(Cell::symbol).collect();
+        line.contains("Choice") && row.iter().any(|cell| cell.bg != Color::Reset)
+    });
+
+    assert_eq!(rows.count(), 1);
 }
 
 #[test]

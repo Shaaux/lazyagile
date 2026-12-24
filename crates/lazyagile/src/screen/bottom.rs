@@ -141,7 +141,7 @@ mod tests {
     #[test]
     fn a_long_message_grows_upwards_and_colors_one_line() {
         let mut state = state(60, 20);
-        state.message = Some(format!("{} {}", "x".repeat(50), "y".repeat(20)));
+        state.message = Some(format!("{} {}", "x".repeat(40), "y".repeat(20)));
         state.after_saving = Some(AfterSaving::Quit);
         let mut buffer = Buffer::filled(Rect::new(0, 0, 60, 8), Cell::new("."));
 
@@ -149,7 +149,7 @@ mod tests {
 
         let row = |y| (0..60).map(|x| buffer[(x, y)].symbol()).collect::<String>();
         assert_eq!(row(2), ".".repeat(60));
-        assert_eq!(row(3).trim_end(), format!("  {}", "x".repeat(50)));
+        assert_eq!(row(3).trim_end(), format!("  {}", "x".repeat(40)));
         assert_eq!(row(4).trim_end(), format!("  {}", "y".repeat(20)));
         let colored =
             (0..8).filter(|y| [0, 59].iter().any(|x| buffer[(*x, *y)].bg != Color::Reset));

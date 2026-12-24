@@ -236,7 +236,7 @@ pub fn account() -> Account {
     }
 }
 
-fn attempt() -> SignInAttempt {
+pub fn attempt() -> SignInAttempt {
     SignInAttempt {
         site: account().address.atlassian().unwrap(),
         account: account(),
