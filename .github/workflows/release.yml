@@ -122,11 +122,11 @@ jobs:
         with:
           path: archives
           merge-multiple: true
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # zizmor: ignore[artipacked] the last step pushes with this key
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ github.repository_owner }}/homebrew-tap
           ssh-key: ${{ secrets.HOMEBREW_TAP_KEY }}
-          path: tap
+          path: tap # zizmor: ignore[artipacked] the last step pushes with this key
       - run: |
           mkdir -p tap/Formula
           python3 tools/homebrew_formula.py "$TAG" archives > tap/Formula/lazyagile.rb
