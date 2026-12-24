@@ -47,7 +47,7 @@ struct ServerInfo {
 
 /// Asks the site what it is. This sends no email and no token.
 pub async fn check_site(site: &Url) -> Result<(), SiteError> {
-    let client = super::client(site).map_err(|_| SiteError::NoAnswer)?;
+    let client = super::client().map_err(|_| SiteError::NoAnswer)?;
     let mut address = site.clone();
     address.set_path("/rest/api/3/serverInfo");
     let response = error::send_raw(client.get(address))

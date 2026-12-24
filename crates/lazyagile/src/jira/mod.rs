@@ -39,7 +39,7 @@ impl Jira {
     /// Signs in, and says who I am there.
     pub async fn sign_in(account: &Account, token: Token) -> Result<(Self, Person), JiraError> {
         let jira = Self {
-            client: client(&account.site)?,
+            client: client()?,
             site: account.site.clone(),
             email: account.email.clone(),
             token,
@@ -101,11 +101,12 @@ impl Jira {
 
 /// A client that sends nothing without encryption, and nothing to a site
 /// that Jira points to.
-fn client(site: &Url) -> Result<Client, JiraError> {
+fn client() -> Result<Client, JiraError> {
     Client::builder()
         .timeout(LIMIT)
         .redirect(redirect::Policy::none())
-        .https_only(site.scheme() == "https")
+        // Only our own tests talk to a pretend Jira without encryption.
+        .https_only(!cfg!(test))
         .user_agent(concat!("lazyagile/", env!("CARGO_PKG_VERSION")))
         .build()
         .map_err(|_| JiraError::Unexpected)
