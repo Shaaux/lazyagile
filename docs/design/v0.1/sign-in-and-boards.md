@@ -39,9 +39,9 @@ struct Account { site: Site, email: String, expires: Date }
 
 impl Address {
     fn read(typed: &str) -> Result<Address, SiteError>;
-    async fn check(&self) -> Result<(), SiteError>;                           // sends no token
+    async fn check_is_jira_cloud(&self) -> Result<(), SiteError>;             // sends no token
     fn atlassian(&self) -> Option<Site>;
-    fn trusted_by_user(self) -> Site;
+    fn confirmed_by_user(self) -> Site;
 }
 impl Jira {
     async fn sign_in(site: Site, email: String, token: Token) -> Result<(Jira, Person), JiraError>;

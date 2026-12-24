@@ -1,5 +1,3 @@
-//! Saves my changes.
-
 use std::collections::BTreeMap;
 
 use reqwest::{Method, RequestBuilder, Response, StatusCode};
@@ -11,7 +9,6 @@ use super::error::{self, Refusal};
 use super::{ChangeError, Jira, JiraError, RawPerson};
 use crate::change::{Answer, Change, Choice, Field, FieldKind, Side, Target, Value};
 
-/// Where an item is, and where Jira lets me move it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Moves {
     pub status: StatusId,
@@ -22,7 +19,6 @@ pub struct Moves {
 pub struct Move {
     pub id: MoveId,
     pub to: StatusId,
-    /// Everything I can fill in with this move.
     fields: Vec<MoveField>,
 }
 
@@ -167,7 +163,6 @@ struct Link {
 }
 
 impl Jira {
-    /// Where an item is now, and which moves Jira allows from there.
     pub async fn moves(&self, item: &ItemId) -> Result<Moves, JiraError> {
         let path = format!("/rest/api/3/issue/{}", item.as_str());
         let list = format!("{path}/transitions");
@@ -182,18 +177,16 @@ impl Jira {
         })
     }
 
-    /// The moves of a project, for one type of item. Not everyone may see it.
     pub async fn workflow(&self, project: &ProjectId, kind: &Kind) -> Result<Workflow, JiraError> {
         let question = json!({
             "projectAndIssueTypes": [
                 { "projectId": project.as_str(), "issueTypeId": kind.id.as_str() }
             ]
         });
-        let raw: Workflows = self.ask("/rest/api/3/workflows", &question).await?;
+        let raw: Workflows = self.post_query("/rest/api/3/workflows", &question).await?;
         Ok(raw.into())
     }
 
-    /// Saves one change. For a move, this gives the status the item got.
     pub async fn save(
         &self,
         change: &Change,
@@ -210,20 +203,25 @@ impl Jira {
                 let statuses = column.map_or_default(|column| {
                     column.statuses.iter().map(|status| &status.id).collect()
                 });
-                self.save_move(item, statuses, answers).await.map(Some)
+                self.move_to_first_allowed(item, statuses, answers)
+                    .await
+                    .map(Some)
             }
             Change::Move {
                 item,
                 to: Target::Status(status),
                 answers,
-            } => self.save_move(item, vec![status], answers).await.map(Some),
+            } => self
+                .move_to_first_allowed(item, vec![status], answers)
+                .await
+                .map(Some),
             Change::Move {
                 item,
                 to: Target::Sprint(sprint),
                 ..
             } => {
                 let path = format!("/rest/agile/1.0/sprint/{}/issue", sprint.as_str());
-                self.put_somewhere(&path, item).await
+                self.send_to_sprint_or_backlog(&path, item).await
             }
             Change::Move {
                 item,
@@ -235,7 +233,7 @@ impl Jira {
                 } else {
                     format!("/rest/agile/1.0/backlog/{}/issue", board.id.as_str())
                 };
-                self.put_somewhere(&path, item).await
+                self.send_to_sprint_or_backlog(&path, item).await
             }
             Change::Rank {
                 item,
@@ -246,8 +244,7 @@ impl Jira {
         }
     }
 
-    /// Moves to the first of these statuses that Jira allows.
-    async fn save_move(
+    async fn move_to_first_allowed(
         &self,
         item: &ItemId,
         statuses: Vec<&StatusId>,
@@ -255,7 +252,7 @@ impl Jira {
     ) -> Result<StatusId, ChangeError> {
         let now = self.moves(item).await?;
         if statuses.contains(&&now.status) {
-            return Ok(now.status); // Someone else was first.
+            return Ok(now.status);
         }
         let step = statuses
             .iter()
@@ -264,16 +261,17 @@ impl Jira {
             let reason = Text::clean("Jira doesn't allow this move");
             return Err(JiraError::Refused(reason).into());
         };
-        self.ask_for_what_is_missing(item, step, answers).await?;
+        self.ask_for_empty_required_fields(item, step, answers)
+            .await?;
         let (on_move, first): (Vec<_>, Vec<_>) = answers
             .iter()
             .partition(|answer| step.has(&answer.field.id));
         if !first.is_empty() {
-            self.save_fields(item, step, &first).await?;
+            self.save_answers_on_item(item, step, &first).await?;
         }
         let path = format!("/rest/api/3/issue/{}/transitions", item.as_str());
         let body = json!({ "transition": { "id": step.id.0 }, "fields": values(&on_move) });
-        self.write(
+        self.send_change(
             self.request(Method::POST, &path).json(&body),
             item,
             Some(step),
@@ -282,8 +280,7 @@ impl Jira {
         Ok(step.to.clone())
     }
 
-    /// Finds the required fields that are empty and that I didn't answer yet.
-    async fn ask_for_what_is_missing(
+    async fn ask_for_empty_required_fields(
         &self,
         item: &ItemId,
         step: &Move,
@@ -318,8 +315,7 @@ impl Jira {
         }
     }
 
-    /// Saves answers on the item, because they don't belong to the move.
-    async fn save_fields(
+    async fn save_answers_on_item(
         &self,
         item: &ItemId,
         step: &Move,
@@ -327,7 +323,7 @@ impl Jira {
     ) -> Result<(), ChangeError> {
         let path = format!("/rest/api/3/issue/{}", item.as_str());
         let body = json!({ "fields": values(answers) });
-        self.write(
+        self.send_change(
             self.request(Method::PUT, &path).json(&body),
             item,
             Some(step),
@@ -335,33 +331,31 @@ impl Jira {
         .await
     }
 
-    /// Sends a change. If Jira refuses it because of a field, this says which.
-    async fn write(
+    async fn send_change(
         &self,
         request: RequestBuilder,
         item: &ItemId,
         step: Option<&Move>,
     ) -> Result<(), ChangeError> {
         let request = request.query(&[("preferFieldAssociatedErrors", "true")]);
-        let response = error::send_raw(request).await?;
+        let response = error::send_accepting_any_status(request).await?;
         if response.status() == StatusCode::MULTI_STATUS {
             return refused_inside(response).await;
         }
         if response.status().is_success() {
             return Ok(());
         }
-        let (error, refusal) = error::refusal(response).await;
+        let (error, refusal) = error::read_refusal(response).await;
         match (error, step) {
             (JiraError::SignedOut, _) => Err(self.signed_out_or_not_allowed().await.into()),
-            (JiraError::Refused(reason), Some(step)) => {
-                Err(self.named_fields(&reason, &refusal, item, step).await)
-            }
+            (JiraError::Refused(reason), Some(step)) => Err(self
+                .ask_for_named_fields(&reason, &refusal, item, step)
+                .await),
             (error, _) => Err(error.into()),
         }
     }
 
-    /// Turns the fields that Jira named into questions.
-    async fn named_fields(
+    async fn ask_for_named_fields(
         &self,
         reason: &Text,
         refusal: &Refusal,
@@ -391,13 +385,13 @@ impl Jira {
         }
     }
 
-    async fn put_somewhere(
+    async fn send_to_sprint_or_backlog(
         &self,
         path: &str,
         item: &ItemId,
     ) -> Result<Option<StatusId>, ChangeError> {
         let body = json!({ "issues": [item.as_str()] });
-        self.write(self.request(Method::POST, path).json(&body), item, None)
+        self.send_change(self.request(Method::POST, path).json(&body), item, None)
             .await?;
         Ok(None)
     }
@@ -416,7 +410,7 @@ impl Jira {
         let request = self
             .request(Method::PUT, "/rest/agile/1.0/issue/rank")
             .json(&body);
-        self.write(request, item, None).await?;
+        self.send_change(request, item, None).await?;
         Ok(None)
     }
 
@@ -436,7 +430,7 @@ impl Jira {
             None => {
                 let body = json!({ "accountId": me.id.as_str() });
                 let path = format!("{path}/assignee");
-                self.write(self.request(Method::PUT, &path).json(&body), item, None)
+                self.send_change(self.request(Method::PUT, &path).json(&body), item, None)
                     .await?;
                 Ok(None)
             }
@@ -445,7 +439,6 @@ impl Jira {
 }
 
 impl Move {
-    /// What I can fill in with this move.
     pub fn fields(&self) -> impl Iterator<Item = &Field> {
         self.fields.iter().map(|field| &field.field)
     }
@@ -491,7 +484,7 @@ impl From<Workflows> for Workflow {
                     let from = from.filter_map(|link| status(link.from_status_reference.as_ref()?));
                     moves.extend(from.map(|from| (Some(from), to.clone())));
                 }
-                _ => {} // The first status of a new item.
+                _ => {}
             }
         }
         Self { moves }
@@ -504,20 +497,18 @@ async fn refused_inside(response: Response) -> Result<(), ChangeError> {
     match results.entries.iter().find(|entry| entry.status >= 400) {
         None => Ok(()),
         Some(entry) => {
-            let reason = error::reason(entry.errors.iter());
+            let reason = error::join_messages(entry.errors.iter());
             Err(JiraError::Refused(reason).into())
         }
     }
 }
 
-/// Jira refused a move without a field that we could ask for.
 fn nothing_to_ask(reason: &Text) -> ChangeError {
     let hint = "If something has to be filled in first, do that in Jira";
-    refused_with(reason, hint)
+    refused_with_hint(reason, hint)
 }
 
-/// Jira's reason as a sentence, and what to do about it.
-fn refused_with(reason: &Text, hint: &str) -> ChangeError {
+fn refused_with_hint(reason: &Text, hint: &str) -> ChangeError {
     let reason = reason.as_str();
     let text = match reason.chars().last() {
         None => hint.to_owned(),
@@ -527,7 +518,6 @@ fn refused_with(reason: &Text, hint: &str) -> ChangeError {
     JiraError::Refused(Text::clean(&text)).into()
 }
 
-/// Questions for these fields, unless one of them can't be asked.
 fn askable(reason: Text, fields: Vec<Field>) -> ChangeError {
     let hard = fields
         .iter()
@@ -536,7 +526,7 @@ fn askable(reason: Text, fields: Vec<Field>) -> ChangeError {
         None => ChangeError::NeedsFields(reason, fields),
         Some(field) => {
             let hint = format!("Fill in {} in Jira first", field.name);
-            refused_with(&reason, &hint)
+            refused_with_hint(&reason, &hint)
         }
     }
 }
@@ -598,7 +588,6 @@ fn values(answers: &[&Answer]) -> Map<String, Json> {
         .collect()
 }
 
-/// The way Jira wants to get an answer.
 fn value(answer: &Answer) -> Json {
     let ids = |ids: &[String], name: &str| {
         let ids = ids.iter().map(|id| json!({ name: id }));

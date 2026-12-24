@@ -1,5 +1,3 @@
-//! What can go wrong with a request, and how Jira says so.
-
 use std::collections::BTreeMap;
 use std::time::Duration;
 
@@ -11,30 +9,22 @@ use serde::de::DeserializeOwned;
 
 use crate::change::Field;
 
-/// How long to wait if Jira doesn't say it.
-const PAUSE: Duration = Duration::from_secs(10);
-/// The longest we wait before asking again, whatever Jira says.
-const LONGEST_PAUSE: Duration = Duration::from_hours(1);
+const DEFAULT_PAUSE: Duration = Duration::from_secs(10);
+const MAX_PAUSE: Duration = Duration::from_hours(1);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum JiraError {
     NoConnection,
     SignedOut,
-    /// With Jira's reason.
     NotAllowed(Text),
-    /// With Jira's reason.
     Refused(Text),
     NotFound,
-    /// Jira asks us to wait this long.
     SlowDown(Duration),
-    /// An answer that we can't read.
     Unexpected,
 }
 
-/// Why a change wasn't saved.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ChangeError {
-    /// Jira wants to know these first. With its message, if it refused.
     NeedsFields(Text, Vec<Field>),
     Jira(JiraError),
 }
@@ -45,12 +35,10 @@ impl From<JiraError> for ChangeError {
     }
 }
 
-/// What Jira says when it refuses something.
 #[derive(Debug, Default, Deserialize)]
 pub(super) struct Refusal {
     #[serde(default, rename = "errorMessages")]
     messages: Vec<String>,
-    /// By the id of a field.
     #[serde(default)]
     pub errors: BTreeMap<String, String>,
     /// Some of Jira's newer addresses only send this.
@@ -60,12 +48,11 @@ pub(super) struct Refusal {
 impl Refusal {
     pub fn text(&self) -> Text {
         let messages = self.messages.iter().chain(self.errors.values());
-        reason(messages.chain(&self.detail))
+        join_messages(messages.chain(&self.detail))
     }
 }
 
-/// Puts Jira's messages together.
-pub(super) fn reason<'a>(messages: impl Iterator<Item = &'a String>) -> Text {
+pub(super) fn join_messages<'a>(messages: impl Iterator<Item = &'a String>) -> Text {
     let messages: Vec<_> = messages.map(|message| message.trim()).collect();
     let text = Text::clean(messages.join(" ").trim());
     if text.as_str().is_empty() {
@@ -76,31 +63,31 @@ pub(super) fn reason<'a>(messages: impl Iterator<Item = &'a String>) -> Text {
 }
 
 pub(super) async fn send(request: RequestBuilder) -> Result<Response, JiraError> {
-    let response = send_raw(request).await?;
+    let response = send_accepting_any_status(request).await?;
     if response.status().is_success() {
         Ok(response)
     } else {
-        Err(refusal(response).await.0)
+        Err(read_refusal(response).await.0)
     }
 }
 
-/// Sends a request, and also gives an answer that says no.
-pub(super) async fn send_raw(request: RequestBuilder) -> Result<Response, JiraError> {
+pub(super) async fn send_accepting_any_status(
+    request: RequestBuilder,
+) -> Result<Response, JiraError> {
     request.send().await.map_err(|_| JiraError::NoConnection)
 }
 
-/// Why Jira said no, with the fields it named.
-pub(super) async fn refusal(response: Response) -> (JiraError, Refusal) {
+pub(super) async fn read_refusal(response: Response) -> (JiraError, Refusal) {
     let status = response.status();
-    let wait = wait(&response);
+    let wait = retry_after(&response);
     let refusal: Refusal = response.json().await.unwrap_or_default();
     let error = match status {
         StatusCode::UNAUTHORIZED => JiraError::SignedOut,
         StatusCode::FORBIDDEN => JiraError::NotAllowed(refusal.text()),
         StatusCode::NOT_FOUND => JiraError::NotFound,
-        StatusCode::TOO_MANY_REQUESTS => JiraError::SlowDown(wait.unwrap_or(PAUSE)),
+        StatusCode::TOO_MANY_REQUESTS => JiraError::SlowDown(wait.unwrap_or(DEFAULT_PAUSE)),
         StatusCode::SERVICE_UNAVAILABLE if wait.is_some() => {
-            JiraError::SlowDown(wait.unwrap_or(PAUSE))
+            JiraError::SlowDown(wait.unwrap_or(DEFAULT_PAUSE))
         }
         status if status.is_client_error() => JiraError::Refused(refusal.text()),
         _ => JiraError::Unexpected,
@@ -108,13 +95,12 @@ pub(super) async fn refusal(response: Response) -> (JiraError, Refusal) {
     (error, refusal)
 }
 
-fn wait(response: &Response) -> Option<Duration> {
+fn retry_after(response: &Response) -> Option<Duration> {
     let seconds = response.headers().get(RETRY_AFTER)?.to_str().ok()?;
     let wait = Duration::from_secs(seconds.trim().parse().ok()?);
-    Some(wait.min(LONGEST_PAUSE))
+    Some(wait.min(MAX_PAUSE))
 }
 
-/// Reads an answer. If it stops halfway, the connection was lost.
 pub(super) async fn read<T: DeserializeOwned>(response: Response) -> Result<T, JiraError> {
     let body = response
         .bytes()

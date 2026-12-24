@@ -32,7 +32,6 @@ fn numbers(ids: &[&str]) -> Value {
     json!({ "issues": issues, "isLast": true })
 }
 
-/// An item as Jira sends it, with nothing that can be left out.
 fn raw(id: &str) -> Value {
     json!({
         "id": id,
@@ -54,7 +53,6 @@ fn with(mut item: Value, fields: &Value) -> Value {
     item
 }
 
-/// Gives these items if someone asks for exactly these.
 async fn on_items<'a>(server: &'a MockServer, items: &[Value]) -> Mock<'a> {
     let ids: Vec<_> = items.iter().map(|item| item["id"].clone()).collect();
     let answer = json!({ "issues": items });
@@ -72,7 +70,6 @@ async fn on_items<'a>(server: &'a MockServer, items: &[Value]) -> Mock<'a> {
         .await
 }
 
-/// The bare numbers, and what changed lately.
 async fn on_sprint(server: &MockServer, all: &[&str], changed: &[&str]) {
     server
         .mock_async(|when, then| {
@@ -89,7 +86,6 @@ async fn on_sprint(server: &MockServer, all: &[&str], changed: &[&str]) {
     on_subtasks(server, &[]).await;
 }
 
-/// The subtasks that changed lately, on the whole site.
 async fn on_subtasks(server: &MockServer, changed: &[&str]) {
     server
         .mock_async(|when, then| {
@@ -128,7 +124,7 @@ async fn asks_for_all_pages_of_numbers() {
         })
         .await;
 
-    let order = jira(&server).numbers(&sample::board()).await.unwrap();
+    let order = jira(&server).item_ids(&sample::board()).await.unwrap();
 
     assert_eq!(found(&order), ["2", "1", "3"]);
 }
@@ -139,7 +135,7 @@ async fn an_empty_page_ends_the_numbers() {
     let endless = json!({ "issues": [], "nextPageToken": "again" });
     on_get(&server, SPRINT, endless).await;
 
-    let order = jira(&server).numbers(&sample::board()).await;
+    let order = jira(&server).item_ids(&sample::board()).await;
 
     assert_eq!(order, Ok(vec![]));
 }
@@ -152,7 +148,7 @@ async fn nothing_to_show_without_a_running_sprint() {
         ..sample::board()
     };
 
-    assert_eq!(jira(&server).numbers(&board).await, Ok(vec![]));
+    assert_eq!(jira(&server).item_ids(&board).await, Ok(vec![]));
 }
 
 #[tokio::test]
@@ -166,7 +162,7 @@ async fn leaves_out_the_backlog_and_epics() {
         .await;
     let backlog = on_get(&server, BACKLOG, numbers(&["2"])).await;
 
-    let order = jira(&server).numbers(&without_sprints()).await.unwrap();
+    let order = jira(&server).item_ids(&without_sprints()).await.unwrap();
     assert_eq!(found(&order), ["1", "3"]);
     assert_eq!(backlog.calls_async().await, 1);
 
@@ -174,7 +170,7 @@ async fn leaves_out_the_backlog_and_epics() {
         backlog: false,
         ..without_sprints()
     };
-    let order = jira(&server).numbers(&no_backlog).await.unwrap();
+    let order = jira(&server).item_ids(&no_backlog).await.unwrap();
     assert_eq!(found(&order), ["1", "2", "3"]);
     assert_eq!(backlog.calls_async().await, 1);
 }
@@ -379,13 +375,14 @@ async fn asks_to_bring_at_most_fifty_items_up_to_date() {
         .await;
     let many: Vec<_> = (0..60).map(|id| ItemId::new(id.to_string())).collect();
 
-    let order = jira(&server).numbers_now(&sample::board(), &many).await;
+    let order = jira(&server)
+        .up_to_date_item_ids(&sample::board(), &many)
+        .await;
 
     assert_eq!(order, Ok(ids(&["1"])));
     fifty.assert_async().await;
 }
 
-/// Item 2 came from the old sprint and changed since.
 #[tokio::test]
 async fn a_check_follows_to_the_next_sprint() {
     let server = MockServer::start_async().await;
@@ -445,11 +442,11 @@ async fn follows_the_filter_of_a_board_without_sprints() {
         .await;
     let board = Board {
         backlog: false,
-        filter: Some("fixVersion is EMPTY OR status != done".into()),
+        filter_jql: Some("fixVersion is EMPTY OR status != done".into()),
         ..without_sprints()
     };
 
-    let order = jira(&server).numbers(&board).await.unwrap();
+    let order = jira(&server).item_ids(&board).await.unwrap();
 
     assert_eq!(found(&order), ["1"]);
 }

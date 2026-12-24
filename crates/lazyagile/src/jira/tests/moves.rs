@@ -9,7 +9,6 @@ use crate::jira::{ChangeError, JiraError};
 const ITEM: &str = "/rest/api/3/issue/1";
 const MOVES: &str = "/rest/api/3/issue/1/transitions";
 
-/// Item 1 is open, and Jira allows these moves.
 async fn on_item(server: &MockServer, moves: Value) {
     on_status(server, "open").await;
     on_get(server, MOVES, json!({ "transitions": moves })).await;
@@ -504,7 +503,6 @@ async fn reads_the_workflow() {
     assert_eq!(first, Some(status("doing")));
 }
 
-/// Sends an answer that belongs to the item first, then moves it.
 fn move_with_date() -> Change {
     let answer = Answer {
         field: date(false),
@@ -531,7 +529,6 @@ async fn does_not_move_an_item_that_refused_my_answer() {
     assert_eq!(moved.calls_async().await, 0);
 }
 
-/// Without knowing the fields, a refusal would look final.
 #[tokio::test]
 async fn waits_when_jira_asks_for_it_between_a_refusal_and_its_fields() {
     let server = MockServer::start_async().await;
@@ -551,7 +548,6 @@ async fn waits_when_jira_asks_for_it_between_a_refusal_and_its_fields() {
     assert_eq!(error, Err(ChangeError::Jira(wait)));
 }
 
-/// Then the app doesn't know whether the change arrived, and must find out.
 #[tokio::test]
 async fn a_broken_answer_is_never_a_refusal() {
     let assign = Change::AssignToMe {
@@ -595,7 +591,6 @@ async fn a_broken_answer_is_never_a_refusal() {
     }
 }
 
-/// The first request finds what is missing, and the second what it needs.
 #[tokio::test]
 async fn a_broken_answer_about_fields_is_never_a_refusal() {
     let reason = required("Reason", &json!({ "type": "string" }));

@@ -7,7 +7,6 @@ const SPRINTS: &str = "/rest/agile/1.0/board/7/sprint";
 const FEATURES: &str = "/rest/agile/1.0/board/7/features";
 const BACKLOG: &str = "/rest/software/1.0/board/7/backlog";
 
-/// Everything about board 7 that is the same for every kind of board.
 async fn set_up(server: &MockServer, estimation: Value, jql: &str) {
     set_up_with_filter(server, estimation, jql, Value::Null).await;
 }
@@ -143,7 +142,7 @@ async fn reads_a_board_with_sprints() {
         board.estimate,
         Estimate::Points(FieldId::new("customfield_36"))
     );
-    assert_eq!(board.filter, None);
+    assert_eq!(board.filter_jql, None);
     assert_eq!(board.flag, Some(FieldId::new("customfield_21")));
     assert!(board.backlog && board.ranked);
     let sprints = board.sprints.unwrap();
@@ -265,6 +264,6 @@ async fn reads_which_old_items_a_board_hides() {
 
         let board = jira(&server).board(&BoardId::new("7")).await.unwrap();
 
-        assert_eq!(board.filter.as_deref(), expected);
+        assert_eq!(board.filter_jql.as_deref(), expected);
     }
 }

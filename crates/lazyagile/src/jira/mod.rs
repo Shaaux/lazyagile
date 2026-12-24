@@ -23,10 +23,8 @@ pub use error::{ChangeError, JiraError};
 pub use moves::{Move, MoveId, Moves};
 pub use site::{Address, Site, SiteError};
 
-/// No request may take longer than this.
-const LIMIT: Duration = Duration::from_secs(10);
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// Signed in to one site as one person.
 #[derive(Clone, Debug)]
 pub struct Jira {
     client: Client,
@@ -36,14 +34,13 @@ pub struct Jira {
 }
 
 impl Jira {
-    /// Signs in, and says who I am there.
     pub async fn sign_in(
         site: Site,
         email: String,
         token: Token,
     ) -> Result<(Self, Person), JiraError> {
         let jira = Self {
-            client: client(LIMIT)?,
+            client: client(REQUEST_TIMEOUT)?,
             site,
             email,
             token,
@@ -58,7 +55,6 @@ impl Jira {
         Ok(error::read::<RawPerson>(response).await?.into())
     }
 
-    /// Asks for something. `path` starts with `/rest/`.
     async fn get<T: DeserializeOwned>(
         &self,
         path: &str,
@@ -68,8 +64,7 @@ impl Jira {
         error::read(self.send(request).await?).await
     }
 
-    /// Asks for something that needs a longer question.
-    async fn ask<T: DeserializeOwned>(
+    async fn post_query<T: DeserializeOwned>(
         &self,
         path: &str,
         question: &serde_json::Value,
@@ -101,8 +96,6 @@ impl Jira {
     }
 }
 
-/// A client that sends nothing without encryption, and nothing to a site
-/// that Jira points to.
 fn client(limit: Duration) -> Result<Client, JiraError> {
     Client::builder()
         .timeout(limit)
