@@ -3,7 +3,6 @@
 use std::collections::HashMap;
 
 use jiff::Timestamp;
-use reqwest::Url;
 use rules::{
     Board, BoardId, Column, Estimate, FieldId, Group, ProjectId, Rights, Sprint, SprintId, Sprints,
     Status, StatusId, Text,
@@ -11,7 +10,7 @@ use rules::{
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
-use super::{Jira, JiraError};
+use super::{Jira, JiraError, Site};
 
 /// The field Jira uses when a board counts hours.
 const HOURS: &str = "timeoriginalestimate";
@@ -145,7 +144,7 @@ struct Permission {
 }
 
 impl Jira {
-    pub fn site(&self) -> &Url {
+    pub fn site(&self) -> &Site {
         &self.site
     }
 

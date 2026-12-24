@@ -33,11 +33,18 @@ If Jira doesn't answer, or refuses the token, the app follows the connection dia
 ### Interfaces
 ```rust
 struct Token(/* can't be printed */);
-struct Account { site: Url, email: String, expires: Date }
+struct Address(Url);                         // always https, and can still be anyone's
+struct Site(Address);                        // may get my token: Atlassian's, or one I said yes to
+struct Account { site: Site, email: String, expires: Date }
 
+impl Address {
+    fn read(typed: &str) -> Result<Address, SiteError>;
+    async fn check(&self) -> Result<(), SiteError>;                           // sends no token
+    fn atlassian(&self) -> Option<Site>;
+    fn trusted_by_user(self) -> Site;
+}
 impl Jira {
-    async fn check_site(address: &str) -> Result<Url, SiteError>;             // sends no token
-    async fn sign_in(account: &Account, token: Token) -> Result<(Jira, Person), JiraError>;
+    async fn sign_in(site: Site, email: String, token: Token) -> Result<(Jira, Person), JiraError>;
     async fn boards(&self) -> Result<Vec<BoardName>, JiraError>;
     async fn board(&self, id: BoardId) -> Result<Board, JiraError>;
     async fn rights(&self, project: ProjectId) -> Result<Rights, JiraError>;
