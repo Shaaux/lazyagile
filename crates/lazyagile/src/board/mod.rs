@@ -7,6 +7,7 @@ mod pending;
 #[cfg(test)]
 pub(crate) mod sample;
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
@@ -35,7 +36,7 @@ pub struct OpenBoard {
     pub me: Person,
     pub rights: HashMap<ProjectId, Rights>,
     /// Whether subtasks have their own cards.
-    pub subtasks: bool,
+    subtasks: bool,
     numbers_known: bool,
     order: Vec<ItemId>,
     saved: HashMap<ItemId, Item>,
@@ -69,27 +70,52 @@ impl OpenBoard {
 
     /// An item as I should see it, my unsaved changes included.
     pub fn shown(&self, id: &ItemId) -> Option<Item> {
-        let mut item = self.saved.get(id)?.clone();
-        for change in self.changes_of(id) {
-            self.apply(change, &mut item);
+        self.item(id).map(Cow::into_owned)
+    }
+
+    /// The same, but only copied if I changed it. A board can have thousands.
+    fn item(&self, id: &ItemId) -> Option<Cow<'_, Item>> {
+        self.item_with(id, &self.pending)
+    }
+
+    /// An item with only these changes.
+    fn item_with(&self, id: &ItemId, pending: &[Pending]) -> Option<Cow<'_, Item>> {
+        let mut item = Cow::Borrowed(self.saved.get(id)?);
+        for pending in pending.iter().filter(|other| other.change.item() == id) {
+            self.apply(&pending.change, item.to_mut());
         }
         Some(item)
     }
 
     /// The order of the board as I should see it.
     pub fn shown_order(&self) -> Vec<ItemId> {
+        self.order_with(&self.pending)
+    }
+
+    /// The order with only these changes.
+    fn order_with(&self, pending: &[Pending]) -> Vec<ItemId> {
         let mut order = self.order.clone();
-        for pending in &self.pending {
-            if let Change::Rank {
-                item,
-                next_to,
-                side,
-            } = &pending.change
-            {
-                place(&mut order, item, next_to, *side);
+        let mut away = HashSet::new();
+        for pending in pending {
+            match &pending.change {
+                Change::Rank {
+                    item,
+                    next_to,
+                    side,
+                } => place(&mut order, item, next_to, *side),
+                Change::Move { item, to, .. } if self.leads_away(to) => {
+                    away.insert(item);
+                }
+                Change::Move { .. } | Change::AssignToMe { .. } => {}
             }
         }
-        order.retain(|id| !self.left_the_board(id));
+        // A subtask goes along with its item.
+        let with_its_item = |id: &ItemId| {
+            let subtask = self.saved.get(id).filter(|item| item.is_subtask());
+            let parent = subtask.and_then(|item| item.parent.as_ref());
+            parent.is_some_and(|parent| away.contains(&parent.id))
+        };
+        order.retain(|id| !away.contains(id) && !with_its_item(id));
         order
     }
 
@@ -102,6 +128,7 @@ impl OpenBoard {
     pub fn numbers_loaded(&mut self, order: Vec<ItemId>) {
         self.numbers_known = true;
         self.order = order;
+        self.follow();
     }
 
     pub fn loading(&self) -> Loading {
@@ -119,13 +146,21 @@ impl OpenBoard {
         for item in items {
             self.save(item);
         }
-        let gone = |id: &ItemId| asked.contains(id) && !arrived.contains(id);
-        self.order.retain(|id| !gone(id));
-        self.saved.retain(|id, _| !gone(id));
-        for item in self.saved.values_mut() {
-            item.subtasks.retain(|id| !gone(id));
-        }
+        let gone = asked.iter().filter(|id| !arrived.contains(id));
+        self.remove(&gone.cloned().collect());
         self.follow();
+    }
+
+    /// Forgets items that don't exist any more.
+    fn remove(&mut self, gone: &HashSet<ItemId>) {
+        if gone.is_empty() {
+            return;
+        }
+        self.order.retain(|id| !gone.contains(id));
+        self.saved.retain(|id, _| !gone.contains(id));
+        for item in self.saved.values_mut() {
+            item.subtasks.retain(|id| !gone.contains(id));
+        }
     }
 
     /// The items that belong on the board but didn't arrive yet.
@@ -166,13 +201,6 @@ impl OpenBoard {
         }
     }
 
-    fn changes_of(&self, id: &ItemId) -> impl Iterator<Item = &Change> {
-        self.pending
-            .iter()
-            .map(|pending| &pending.change)
-            .filter(move |change| change.item() == id)
-    }
-
     fn apply(&self, change: &Change, item: &mut Item) {
         match change {
             Change::Move {
@@ -201,19 +229,6 @@ impl OpenBoard {
             }
             | Change::Rank { .. } => {}
         }
-    }
-
-    /// Whether I moved the item to another sprint or the backlog.
-    fn left_the_board(&self, id: &ItemId) -> bool {
-        let gone = |id: &ItemId| {
-            self.changes_of(id)
-                .any(|change| matches!(change, Change::Move { to, .. } if self.leads_away(to)))
-        };
-        let parent = self.saved.get(id).filter(|item| item.is_subtask());
-        gone(id)
-            || parent
-                .and_then(|item| item.parent.as_ref())
-                .is_some_and(|parent| gone(&parent.id))
     }
 
     fn leads_away(&self, to: &Target) -> bool {

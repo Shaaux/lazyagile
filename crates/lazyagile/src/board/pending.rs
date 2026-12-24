@@ -2,7 +2,7 @@
 
 use std::time::Instant;
 
-use rules::{Group, ItemId, Person, StatusId, Text};
+use rules::{Group, ItemId, Person, SprintId, StatusId, Text};
 
 use super::OpenBoard;
 use crate::change::{Answer, Change, Field, Side, Target};
@@ -41,6 +41,7 @@ pub enum Before {
     Status(StatusId),
     Place { after: Option<ItemId> },
     Person(Option<Person>),
+    Sprint(Option<SprintId>),
     OnBoard,
 }
 
@@ -61,7 +62,7 @@ impl OpenBoard {
     pub fn change(&mut self, change: Change) -> ChangeId {
         let id = ChangeId(self.next_change);
         self.next_change += 1;
-        let before = self.before(&change);
+        let before = self.before(&change, &self.pending);
         self.pending.push(Pending {
             id,
             change,
@@ -76,14 +77,20 @@ impl OpenBoard {
     pub fn take_turn(&mut self) -> Vec<(ChangeId, Change)> {
         let mut turn = Vec::new();
         for index in 0..self.pending.len() {
-            let (earlier, rest) = self.pending.split_at_mut(index);
-            let Some(pending) = rest.first_mut() else {
+            let (earlier, rest) = self.pending.split_at(index);
+            let Some(pending) = rest.first() else {
                 break;
             };
             let blocked = earlier
                 .iter()
                 .any(|first| !is_saved(first) && in_same_queue(&first.change, &pending.change));
-            if pending.progress == Progress::Waiting && !blocked {
+            if pending.progress != Progress::Waiting || blocked {
+                continue;
+            }
+            // By now it is known what the earlier changes became.
+            let before = self.before(&pending.change, earlier);
+            if let Some(pending) = self.pending.get_mut(index) {
+                pending.before = before;
                 pending.progress = Progress::Sending;
                 turn.push((pending.id, pending.change.clone()));
             }
@@ -105,7 +112,8 @@ impl OpenBoard {
     }
 
     /// Takes a change back, and the later ones for the same item too, because
-    /// they were made on top of it. Gives back what was taken back.
+    /// they were made on top of it. Assigning stays, because it belongs to a
+    /// move that Jira has. Gives back what was taken back.
     pub fn take_back(&mut self, id: ChangeId) -> Vec<Change> {
         let Some(refused) = self.find(id).map(|pending| pending.change.clone()) else {
             return Vec::new();
@@ -115,6 +123,7 @@ impl OpenBoard {
             pending.id == id
                 || (!alone
                     && pending.change.item() == refused.item()
+                    && !matches!(pending.change, Change::AssignToMe { .. })
                     && pending.progress == Progress::Waiting)
         };
         let (gone, stay) = self.pending.drain(..).partition(goes);
@@ -175,27 +184,29 @@ impl OpenBoard {
     /// The status a move led to, without the changes made after it.
     fn status_after(&self, id: ChangeId) -> Option<StatusId> {
         let position = self.pending.iter().position(|pending| pending.id == id)?;
-        let (done, _) = self.pending.split_at(position + 1);
+        let done = self.pending.get(..=position)?;
         let moved = done.last()?.change.item();
-        let mut item = self.saved.get(moved)?.clone();
-        for pending in done.iter().filter(|other| other.change.item() == moved) {
-            self.apply(&pending.change, &mut item);
-        }
-        Some(item.status)
+        Some(self.item_with(moved, done)?.status.clone())
     }
 
-    fn before(&self, change: &Change) -> Before {
-        let shown = self.shown(change.item());
+    /// What this change replaces, after the ones that came earlier.
+    fn before(&self, change: &Change, earlier: &[Pending]) -> Before {
+        let Some(item) = self.item_with(change.item(), earlier) else {
+            return Before::OnBoard;
+        };
         match change {
             Change::Move {
                 to: Target::Column(_) | Target::Status(_),
                 ..
-            } => shown.map_or(Before::OnBoard, |item| Before::Status(item.status)),
+            } => Before::Status(item.status.clone()),
+            Change::Move { .. } if self.board.sprints.is_some() => {
+                Before::Sprint(item.sprint.clone())
+            }
             Change::Move { .. } => Before::OnBoard,
             Change::Rank { item, .. } => Before::Place {
-                after: neighbor(&self.shown_order(), item, Side::Before),
+                after: neighbor(&self.order_with(earlier), item, Side::Before),
             },
-            Change::AssignToMe { .. } => Before::Person(shown.and_then(|item| item.person)),
+            Change::AssignToMe { .. } => Before::Person(item.person.clone()),
         }
     }
 
@@ -217,7 +228,7 @@ fn in_same_queue(first: &Change, second: &Change) -> bool {
     both_rank || first.item() == second.item()
 }
 
-fn is_saved(pending: &Pending) -> bool {
+pub(super) fn is_saved(pending: &Pending) -> bool {
     matches!(pending.progress, Progress::Saved { .. })
 }
 
@@ -427,6 +438,22 @@ mod tests {
 
         assert_eq!(shown_status(&open, "1"), "done");
         assert_eq!(open.shown(&ItemId::new("1")).unwrap().person, None);
+    }
+
+    #[test]
+    fn a_refused_second_move_leaves_the_item_mine() {
+        let mut open = open(vec![item("1", "open")]);
+        let first = open.change(to_column("1", 1));
+        let second = open.change(to_column("1", 2));
+        open.take_turn();
+        open.sent(first, Some(StatusId::new("doing")), Instant::now());
+        open.take_turn();
+
+        open.take_back(second);
+
+        let shown = open.shown(&ItemId::new("1")).unwrap();
+        assert_eq!((shown.status.as_str(), shown.person), ("doing", Some(me())));
+        assert_eq!(open.unsaved(), 1);
     }
 
     #[test]

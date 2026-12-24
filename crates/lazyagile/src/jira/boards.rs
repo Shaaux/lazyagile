@@ -173,13 +173,14 @@ impl Jira {
     /// How a board is set up, with its running and planned sprints.
     pub async fn board(&self, id: &BoardId) -> Result<Board, JiraError> {
         let path = format!("/rest/agile/1.0/board/{}/configuration", id.as_str());
-        let (configuration, statuses, features, flag) = tokio::join!(
+        let (configuration, statuses, features, own_fields) = tokio::join!(
             self.get::<Configuration>(&path, &[]),
             self.get::<Vec<RawStatus>>("/rest/api/3/status", &[]),
             self.features(id),
-            self.flag(),
+            self.own_fields(),
         );
         let (configuration, features) = (configuration?, features?);
+        let (flag, sprint_field) = own_fields?;
         let (sprints, backlog, ranked) = tokio::join!(
             self.sprints_if_used(id, features.as_ref()),
             self.has_backlog(id, features.as_ref()),
@@ -191,7 +192,8 @@ impl Jira {
             name: Text::clean(&configuration.name),
             columns: columns(&configuration.column_config, &statuses?),
             estimate: estimate(configuration.estimation),
-            flag: flag?,
+            flag,
+            sprint_field,
             filter: filter.filter(|filter: &String| !filter.is_empty()),
             sprints: sprints?,
             backlog: backlog?,
@@ -242,13 +244,17 @@ impl Jira {
         })
     }
 
-    /// The field that marks an item as blocked. Its id differs per site.
-    async fn flag(&self) -> Result<Option<FieldId>, JiraError> {
+    /// The fields that mark an item as blocked, and that hold its sprint.
+    /// Their ids differ per site.
+    async fn own_fields(&self) -> Result<(Option<FieldId>, Option<FieldId>), JiraError> {
         let fields: Vec<SiteField> = self.get("/rest/api/3/field", &[]).await?;
-        let flag = fields
-            .into_iter()
-            .find(|field| field.untranslated_name.as_ref().unwrap_or(&field.name) == "Flagged");
-        Ok(flag.map(|field| FieldId::new(field.id)))
+        let named = |name: &str| {
+            let field = fields
+                .iter()
+                .find(|field| field.untranslated_name.as_ref().unwrap_or(&field.name) == name)?;
+            Some(FieldId::new(&field.id))
+        };
+        Ok((named("Flagged"), named("Sprint")))
     }
 
     /// What is turned on. Only boards that a team manages itself have this.

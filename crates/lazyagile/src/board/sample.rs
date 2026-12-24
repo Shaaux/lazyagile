@@ -63,6 +63,7 @@ pub fn board() -> Board {
         ],
         estimate: Estimate::Points(rules::FieldId::new("points")),
         flag: None,
+        sprint_field: None,
         filter: None,
         sprints: Some(Sprints {
             running: vec![sprint("14", "Sprint 14")],
@@ -87,6 +88,7 @@ pub fn item(id: &str, status: &str) -> Item {
         status: StatusId::new(status),
         person: None,
         parent: None,
+        sprint: Some(SprintId::new("14")),
         subtasks: vec![],
         priority: None,
         due: None,
@@ -116,7 +118,12 @@ pub fn subtask(id: &str, parent: &str, status: &str) -> Item {
 
 /// The board with these items loaded, in this order.
 pub fn open(items: Vec<Item>) -> OpenBoard {
-    let mut open = OpenBoard::new(board(), me(), Instant::now());
+    open_at(Instant::now(), items)
+}
+
+/// The same, loaded at this moment.
+pub fn open_at(now: Instant, items: Vec<Item>) -> OpenBoard {
+    let mut open = OpenBoard::new(board(), me(), now);
     let order: Vec<_> = items.iter().map(|item| item.id.clone()).collect();
     open.numbers_loaded(order.clone());
     open.items_loaded(&order, items);

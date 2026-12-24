@@ -31,7 +31,8 @@ tags: [design, design-note]
 - **Required fields**: the app asks for those that have no value yet. Jira sometimes only names a field when it refuses, and that field may not belong to the move. The app then reads which fields the item has, saves the answer on the item and tries the move again. If Jira names no field, or one we can't ask for, its message shows and says to fill it in in Jira.
 - **Queue**: changes to one item are sent one after another, and so are all changes of place on the board, because each one depends on the order before it. If one is refused, the later ones for that item are taken back too.
 - **Assigning**: when an item goes from Jira's group To do to In progress and nobody has it, the app adds a second change that makes it mine, also if the answer to the move got lost and a check shows that it arrived. Before sending that, it reads the item again, in case someone else took it.
-- **Lost answers**: a change keeps the value from before, such as the old status. The next check then shows whether the change arrived. If everything is still as before, the app sends it again, which does no harm: it reads the item first. If something else happened, for example because the item is gone, the change is taken back.
+- **Lost answers**: a change keeps the value from before, such as the old status or sprint, as it was when the change was sent. The next check then shows whether the change arrived. If everything is still as before, the app sends it again, which does no harm: it reads the item first. If something else happened, for example because the item is gone, the change is taken back.
+- **Several saved changes** of the same kind to one item: once a check shows the last one, the earlier ones have arrived too. The same goes for all changes of place.
 - **Quitting** waits until everything is saved, and shows how much is left. Pressing the key again quits anyway.
 
 ### Interfaces
@@ -44,7 +45,7 @@ enum Change {
 enum Target { Column(usize), Status(StatusId), Sprint(SprintId), Backlog }
 enum Side { Before, After }
 enum Progress { Waiting, Sending, Asking(Text, Vec<Field>), Saved { at: Instant }, Unclear { since: Instant } }
-enum Before { Status(StatusId), Place { after: Option<ItemId> }, Person(Option<Person>), OnBoard }
+enum Before { Status(StatusId), Place { after: Option<ItemId> }, Person(Option<Person>), Sprint(Option<SprintId>), OnBoard }
 
 impl Jira {
     async fn moves(&self, item: &ItemId) -> Result<Moves, JiraError>;

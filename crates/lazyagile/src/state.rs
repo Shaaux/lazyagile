@@ -156,7 +156,9 @@ fn act(state: &mut State, action: Action) -> Vec<Task> {
         Action::Right => on_board(state, |board| board.step_aside(1)),
         Action::First => on_board(state, OpenBoard::go_to_first),
         Action::Last => on_board(state, OpenBoard::go_to_last),
-        Action::FoldSubtasks => on_board(state, |board| board.show_subtasks(!board.subtasks)),
+        Action::FoldSubtasks => {
+            on_board(state, |board| board.show_subtasks(!board.shows_subtasks()));
+        }
     }
     Vec::new()
 }

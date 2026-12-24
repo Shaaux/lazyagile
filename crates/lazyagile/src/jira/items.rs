@@ -7,7 +7,7 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use rules::{
     Board, Estimate, FieldId, Item, ItemId, Kind, KindId, Level, Parent, Priority, ProjectId,
-    StatusId, Text,
+    SprintId, StatusId, Text,
 };
 use serde::{Deserialize, Deserializer};
 use serde_json::{Map, Value, json};
@@ -179,6 +179,9 @@ impl Jira {
             self.all_items(mine, board),
         );
         let ((board, order), mut items) = (now?, own?);
+        let have: HashSet<_> = items.iter().map(|item| &item.id).collect();
+        let gone = mine.iter().filter(|id| !have.contains(id));
+        let gone = gone.cloned().collect();
         items.extend(self.changed(&board, known, minutes).await?);
         let have: HashSet<_> = items.iter().map(|item| item.id.clone()).collect();
         let new = missing(order.iter(), known, &have);
@@ -196,6 +199,7 @@ impl Jira {
             sprints: board.sprints,
             order,
             items,
+            gone,
         })
     }
 
@@ -344,7 +348,8 @@ fn fields(board: &Board) -> Vec<&str> {
     if let Estimate::Points(field) = &board.estimate {
         fields.push(field.as_str());
     }
-    fields.extend(board.flag.as_ref().map(FieldId::as_str));
+    let own = [&board.flag, &board.sprint_field];
+    fields.extend(own.into_iter().flatten().map(FieldId::as_str));
     fields
 }
 
@@ -367,6 +372,11 @@ fn to_item(raw: RawItem, board: &Board) -> Item {
         .as_ref()
         .and_then(|flag| fields.other.get(flag.as_str())?.as_array())
         .is_some_and(|boxes| !boxes.is_empty());
+    let sprint = board
+        .sprint_field
+        .as_ref()
+        .and_then(|field| fields.other.get(field.as_str()))
+        .and_then(sprint);
     Item {
         id: ItemId::new(raw.id),
         number: Text::clean(&raw.key),
@@ -380,6 +390,7 @@ fn to_item(raw: RawItem, board: &Board) -> Item {
             number: Text::clean(&parent.key),
             title: Text::clean(&parent.fields.summary),
         }),
+        sprint,
         subtasks: fields
             .subtasks
             .into_iter()
@@ -399,6 +410,15 @@ fn to_item(raw: RawItem, board: &Board) -> Item {
         comments: fields.comment.map_or(0, |comments| comments.total),
         updated: fields.updated,
     }
+}
+
+/// Jira lists every sprint an item was ever in.
+fn sprint(all: &Value) -> Option<SprintId> {
+    let open = all
+        .as_array()?
+        .iter()
+        .find(|sprint| sprint["state"] != "closed")?;
+    Some(SprintId::new(open["id"].as_u64()?.to_string()))
 }
 
 fn kind(raw: &RawKind) -> Kind {

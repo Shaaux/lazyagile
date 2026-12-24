@@ -1,7 +1,7 @@
 use jiff::Timestamp;
 use jiff::civil::Date;
 
-use crate::{ItemId, KindId, PersonId, ProjectId, StatusId, Text};
+use crate::{ItemId, KindId, PersonId, ProjectId, SprintId, StatusId, Text};
 
 /// A story, task, bug or subtask, with what a card on the board shows.
 #[derive(Clone, Debug, PartialEq)]
@@ -15,6 +15,8 @@ pub struct Item {
     pub status: StatusId,
     pub person: Option<Person>,
     pub parent: Option<Parent>,
+    /// The running or planned sprint it is in.
+    pub sprint: Option<SprintId>,
     pub subtasks: Vec<ItemId>,
     pub priority: Option<Priority>,
     pub due: Option<Date>,
@@ -86,6 +88,7 @@ mod tests {
             status: StatusId::new("1"),
             person: None,
             parent: None,
+            sprint: None,
             subtasks: vec![],
             priority: None,
             due: None,

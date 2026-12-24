@@ -1,6 +1,7 @@
 //! Which cards are in which column.
 
-use std::collections::HashSet;
+use std::borrow::Cow;
+use std::collections::{HashMap, HashSet};
 
 use rules::{Estimate, Item, ItemId};
 
@@ -25,25 +26,62 @@ impl OpenBoard {
     /// One list of cards per column, in order. A subtask follows its item if
     /// both are in the same column. Otherwise it stands below the other cards.
     pub fn cards(&self) -> Vec<Vec<Card>> {
-        self.cards_with(self.subtasks)
-    }
-
-    fn cards_with(&self, subtasks: bool) -> Vec<Vec<Card>> {
         let items = self.items_on_board();
-        let subtasks = if subtasks {
+        let subtasks = if self.subtasks {
             self.subtasks_on_board(&items)
         } else {
             Vec::new()
         };
-        (0..self.board.columns.len())
-            .map(|column| self.cards_in(column, &items, &subtasks))
-            .collect()
+        let mut columns = vec![Vec::new(); self.board.columns.len()];
+        let places: HashMap<_, _> = items
+            .iter()
+            .map(|item| (&item.id, self.column_of(item)))
+            .collect();
+        let mut below: HashMap<&ItemId, Vec<Card>> = HashMap::new();
+        let mut apart = Vec::new();
+        for subtask in &subtasks {
+            let column = self.column_of(subtask);
+            let parent = subtask.parent.as_ref().map(|parent| &parent.id);
+            let beside = parent.filter(|parent| places.get(parent) == Some(&column));
+            let card = Card {
+                item: subtask.id.clone(),
+                under: beside.cloned(),
+            };
+            match beside {
+                Some(parent) => below.entry(parent).or_default().push(card),
+                None => apart.push((column, card)),
+            }
+        }
+        let mut add = |column: Option<usize>, card| {
+            if let Some(cards) = column.and_then(|column| columns.get_mut(column)) {
+                cards.push(card);
+            }
+        };
+        for item in &items {
+            let column = self.column_of(item);
+            let card = Card {
+                item: item.id.clone(),
+                under: None,
+            };
+            add(column, card);
+            for card in below.remove(&item.id).unwrap_or_default() {
+                add(column, card);
+            }
+        }
+        for (column, card) in apart {
+            add(column, card);
+        }
+        columns
     }
 
     pub fn total(&self, column: usize) -> Total {
         let items = self.items_on_board();
-        let here = items.iter().filter(|item| self.is_in(item, column));
-        let estimate = here.clone().filter_map(|item| item.estimate).sum();
+        let here = items
+            .iter()
+            .filter(|item| self.column_of(item) == Some(column));
+        let estimates = here.clone().filter_map(|item| item.estimate);
+        // `sum` would start with -0, and the screen would show the minus.
+        let estimate = estimates.fold(0.0, |sum, estimate| sum + estimate);
         Total {
             items: here.count(),
             estimate: (self.board.estimate != Estimate::None).then_some(estimate),
@@ -53,14 +91,12 @@ impl OpenBoard {
     /// How many cards are blocked and not done. Hiding the subtasks doesn't
     /// change that.
     pub fn blocked(&self) -> usize {
-        let cards = self.cards_with(true);
-        let shown = cards
-            .iter()
-            .flatten()
-            .filter_map(|card| self.shown(&card.item));
-        shown
-            .filter(|item| item.blocked && !self.is_done(item))
-            .count()
+        let items = self.items_on_board();
+        let subtasks = self.subtasks_on_board(&items);
+        let stuck = |item: &&Cow<'_, Item>| {
+            item.blocked && !self.is_done(item) && self.column_of(item).is_some()
+        };
+        items.iter().chain(&subtasks).filter(stuck).count()
     }
 
     /// How many subtasks of an item are done, and how many it has.
@@ -68,7 +104,7 @@ impl OpenBoard {
         let done = item
             .subtasks
             .iter()
-            .filter_map(|id| self.shown(id))
+            .filter_map(|id| self.item(id))
             .filter(|subtask| self.is_done(subtask))
             .count();
         (done, item.subtasks.len())
@@ -80,65 +116,31 @@ impl OpenBoard {
             .is_some_and(|status| status.group == rules::Group::Done)
     }
 
-    fn items_on_board(&self) -> Vec<Item> {
+    fn items_on_board(&self) -> Vec<Cow<'_, Item>> {
         self.shown_order()
             .iter()
-            .filter_map(|id| self.shown(id))
+            .filter_map(|id| self.item(id))
             .filter(|item| !item.is_subtask())
             .collect()
     }
 
     /// First those an item lists, in its own order. Then those whose item
     /// isn't on the board.
-    fn subtasks_on_board(&self, items: &[Item]) -> Vec<Item> {
+    fn subtasks_on_board(&self, items: &[Cow<'_, Item>]) -> Vec<Cow<'_, Item>> {
+        let order = self.shown_order();
         let mut seen = HashSet::new();
-        let listed = items.iter().flat_map(|item| item.subtasks.clone());
+        let listed = items.iter().flat_map(|item| &item.subtasks);
         listed
-            .chain(self.shown_order())
-            .filter(|id| seen.insert(id.clone()))
-            .filter_map(|id| self.shown(&id))
-            .filter(Item::is_subtask)
+            .chain(&order)
+            .filter(|id| seen.insert(*id))
+            .filter_map(|id| self.item(id))
+            .filter(|item| item.is_subtask())
             .collect()
     }
 
-    fn cards_in(&self, column: usize, items: &[Item], subtasks: &[Item]) -> Vec<Card> {
-        let mut follow = Vec::new();
-        for item in items.iter().filter(|item| self.is_in(item, column)) {
-            follow.push(Card {
-                item: item.id.clone(),
-                under: None,
-            });
-            let own = subtasks
-                .iter()
-                .filter(|subtask| self.is_in(subtask, column) && belongs_to(subtask, item));
-            follow.extend(own.map(|subtask| Card {
-                item: subtask.id.clone(),
-                under: Some(item.id.clone()),
-            }));
-        }
-        let alone = subtasks
-            .iter()
-            .filter(|subtask| self.is_in(subtask, column))
-            .filter(|subtask| !follow.iter().any(|card| card.item == subtask.id))
-            .map(|subtask| Card {
-                item: subtask.id.clone(),
-                under: None,
-            })
-            .collect::<Vec<_>>();
-        follow.extend(alone);
-        follow
+    fn column_of(&self, item: &Item) -> Option<usize> {
+        self.board.column_of(&item.status)
     }
-
-    fn is_in(&self, item: &Item, column: usize) -> bool {
-        self.board.column_of(&item.status) == Some(column)
-    }
-}
-
-fn belongs_to(subtask: &Item, item: &Item) -> bool {
-    subtask
-        .parent
-        .as_ref()
-        .is_some_and(|parent| parent.id == item.id)
 }
 
 #[cfg(test)]
@@ -207,7 +209,7 @@ mod tests {
             subtask("2", "1", "doing"),
             subtask("3", "elsewhere", "done"),
         ]);
-        open.subtasks = false;
+        open.show_subtasks(false);
 
         assert_eq!(columns(&open), ["", "1", ""]);
     }
@@ -230,6 +232,10 @@ mod tests {
             estimate: Some(3.5),
         };
         assert_eq!(open.total(1), total);
+
+        // Otherwise the column would show "-0 pts".
+        let nothing = open.total(0).estimate.unwrap();
+        assert!(nothing == 0.0 && nothing.is_sign_positive());
 
         open.board.estimate = Estimate::None;
         assert_eq!(open.total(1).estimate, None);

@@ -38,6 +38,7 @@ struct Text(String);          // text from others, without control characters
 struct Board {
     id: BoardId, name: Text, columns: Vec<Column>, estimate: Estimate,
     flag: Option<FieldId>,        // the field that marks an item as blocked
+    sprint_field: Option<FieldId>,    // the field that holds the sprint of an item
     filter: Option<String>,       // what a board without sprints shows, as a search in Jira's words
     sprints: Option<Sprints>, backlog: bool, ranked: bool,
 }
@@ -50,7 +51,7 @@ struct Rights { move_items: bool, assign: bool, order: bool }
 
 struct Item {
     id: ItemId, number: Text, title: Text, kind: Kind, project: ProjectId, status: StatusId,
-    person: Option<Person>, parent: Option<Parent>, subtasks: Vec<ItemId>,
+    person: Option<Person>, parent: Option<Parent>, sprint: Option<SprintId>, subtasks: Vec<ItemId>,
     priority: Option<Priority>, due: Option<Date>, estimate: Option<f64>, labels: Vec<Text>,
     blocked: bool, comments: u32, updated: Timestamp,
 }

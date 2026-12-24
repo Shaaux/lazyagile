@@ -66,6 +66,10 @@ impl OpenBoard {
         };
     }
 
+    pub fn shows_subtasks(&self) -> bool {
+        self.subtasks
+    }
+
     pub fn show_subtasks(&mut self, show: bool) {
         self.subtasks = show;
         self.follow();
@@ -133,7 +137,6 @@ mod tests {
         open.step(1);
 
         open.numbers_loaded(vec![ItemId::new("2"), ItemId::new("1")]);
-        open.follow();
         assert_eq!(at(&open), ("2", 0, 0));
 
         open.items_loaded(&[ItemId::new("2")], vec![item("2", "done")]);
@@ -150,11 +153,9 @@ mod tests {
         open.step(1);
 
         open.numbers_loaded(vec![ItemId::new("1"), ItemId::new("3")]);
-        open.follow();
         assert_eq!(at(&open), ("3", 0, 1));
 
         open.numbers_loaded(vec![ItemId::new("1")]);
-        open.follow();
         assert_eq!(at(&open), ("1", 0, 0));
     }
 
@@ -167,6 +168,6 @@ mod tests {
         open.show_subtasks(false);
 
         assert_eq!(at(&open), ("1", 0, 0));
-        assert!(!open.subtasks);
+        assert!(!open.shows_subtasks());
     }
 }

@@ -11,6 +11,8 @@ pub struct Board {
     pub estimate: Estimate,
     /// The field that marks an item as blocked.
     pub flag: Option<FieldId>,
+    /// The field that holds the sprint of an item.
+    pub sprint_field: Option<FieldId>,
     /// Which items a board without sprints shows, as a search in Jira's words.
     /// Empty if it shows all of them.
     pub filter: Option<String>,
@@ -141,6 +143,7 @@ mod tests {
             ],
             estimate: Estimate::None,
             flag: None,
+            sprint_field: None,
             filter: None,
             sprints,
             backlog: true,

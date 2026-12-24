@@ -253,13 +253,15 @@ async fn asks_for_the_fields_of_this_site() {
         .mock_async(|when, then| {
             when.path(ITEMS)
                 .body_includes("customfield_36")
-                .body_includes("customfield_21");
+                .body_includes("customfield_21")
+                .body_includes("customfield_20");
             then.status(200).json_body(json!({ "issues": [] }));
         })
         .await;
     let board = Board {
         estimate: Estimate::Points(FieldId::new("customfield_36")),
         flag: Some(FieldId::new("customfield_21")),
+        sprint_field: Some(FieldId::new("customfield_20")),
         ..sample::board()
     };
 
@@ -267,6 +269,27 @@ async fn asks_for_the_fields_of_this_site() {
 
     assert_eq!(items, Ok(vec![]));
     asked.assert_async().await;
+}
+
+/// Jira also lists the sprints that ended.
+#[tokio::test]
+async fn an_item_is_in_the_sprint_that_is_not_closed() {
+    let server = MockServer::start_async().await;
+    let sprints = json!({ "customfield_20": [
+        { "id": 13, "name": "Sprint 13", "state": "closed" },
+        { "id": 14, "name": "Sprint 14", "state": "active" }
+    ]});
+    on_items(&server, &[with(raw("1"), &sprints), raw("2")]).await;
+    let board = Board {
+        sprint_field: Some(FieldId::new("customfield_20")),
+        ..sample::board()
+    };
+
+    let items = jira(&server).items(&ids(&["1", "2"]), &board).await;
+
+    let items = items.unwrap();
+    let sprints: Vec<_> = items.iter().map(|item| item.sprint.as_ref()).collect();
+    assert_eq!(sprints, [Some(&rules::SprintId::new("14")), None]);
 }
 
 #[tokio::test]
@@ -277,6 +300,7 @@ async fn an_item_can_have_empty_fields() {
         &json!({
             "summary": null, "assignee": null, "subtasks": null, "priority": null,
             "duedate": null, "labels": null, "customfield_21": null,
+            "customfield_20": [{ "id": 13, "state": "closed" }],
             "updated": "2026-12-24T12:00:00Z"
         }),
     );
@@ -289,6 +313,7 @@ async fn an_item_can_have_empty_fields() {
     on_items(&server, &[empty, level("2", 1), level("3", -1)]).await;
     let board = Board {
         flag: Some(FieldId::new("customfield_21")),
+        sprint_field: Some(FieldId::new("customfield_20")),
         ..sample::board()
     };
 
@@ -301,6 +326,7 @@ async fn an_item_can_have_empty_fields() {
     assert_eq!(levels, [Level::Item, Level::Epic, Level::Subtask]);
     let item = items.first().unwrap();
     assert_eq!((item.title.as_str(), item.comments), ("", 0));
+    assert_eq!(item.sprint, None);
     assert!(!item.blocked && item.labels.is_empty() && item.subtasks.is_empty());
 }
 
@@ -354,17 +380,26 @@ async fn a_check_reads_my_own_changes_directly() {
         })
         .await;
     on_sprint(&server, &[], &[]).await;
-    let mine = on_items(&server, &[raw("1"), raw("2")]).await;
+    // Jira leaves out number 3, because it was deleted.
+    let mine = server
+        .mock_async(|when, then| {
+            when.path(ITEMS)
+                .json_body_includes(json!({ "issueIdsOrKeys": ["1", "2", "3"] }).to_string());
+            then.status(200)
+                .json_body(json!({ "issues": [raw("1"), raw("2")] }));
+        })
+        .await;
     let known: HashSet<_> = ids(&["1", "2"]).into_iter().collect();
 
     let checked = jira(&server)
-        .check(&sample::board(), &known, &ids(&["1", "2"]), 3)
+        .check(&sample::board(), &known, &ids(&["1", "2", "3"]), 3)
         .await
         .unwrap();
 
     up_to_date.assert_async().await;
     mine.assert_async().await;
     assert_eq!(checked.items.len(), 2);
+    assert_eq!(checked.gone, ids(&["3"]));
 }
 
 #[tokio::test]

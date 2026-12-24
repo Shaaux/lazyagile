@@ -40,7 +40,8 @@ async fn set_up_with_filter(server: &MockServer, estimation: Value, jql: &str, s
     on_get(server, "/rest/api/3/status", statuses).await;
     let fields = json!([
         { "id": "summary", "name": "Summary" },
-        { "id": "customfield_21", "name": "Gemarkeerd", "untranslatedName": "Flagged" }
+        { "id": "customfield_21", "name": "Gemarkeerd", "untranslatedName": "Flagged" },
+        { "id": "customfield_20", "name": "Sprint" }
     ]);
     on_get(server, "/rest/api/3/field", fields).await;
     on_get(server, "/rest/api/3/filter/31", json!({ "jql": jql })).await;
@@ -145,6 +146,7 @@ async fn reads_a_board_with_sprints() {
     );
     assert_eq!(board.filter, None);
     assert_eq!(board.flag, Some(FieldId::new("customfield_21")));
+    assert_eq!(board.sprint_field, Some(FieldId::new("customfield_20")));
     assert!(board.backlog && board.ranked);
     let sprints = board.sprints.unwrap();
     let running = sprints.running.first().unwrap();

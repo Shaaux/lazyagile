@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use rules::{Item, ItemId, Sprints, StatusId};
 
-use super::pending::{Before, ChangeId, Pending, Progress, neighbor};
+use super::pending::{Before, ChangeId, Pending, Progress, is_saved, neighbor};
 use super::{OpenBoard, place};
 use crate::change::{Change, Target};
 
@@ -19,6 +19,8 @@ pub struct Checked {
     pub sprints: Option<Sprints>,
     pub order: Vec<ItemId>,
     pub items: Vec<Item>,
+    /// Items with a change of mine that were deleted, or hidden from me.
+    pub gone: Vec<ItemId>,
 }
 
 /// What a check says about a change.
@@ -39,6 +41,7 @@ impl OpenBoard {
         self.current_since = checked.started;
         self.board.sprints = checked.sprints;
         self.order = checked.order;
+        self.remove(&checked.gone.into_iter().collect());
         for item in checked.items {
             self.save(item);
         }
@@ -80,13 +83,13 @@ impl OpenBoard {
             (Progress::Saved { at }, _)
                 if verdict == Verdict::Arrived || now.duration_since(at) >= PATIENCE =>
             {
-                self.pending.retain(|pending| pending.id != id);
+                self.drop_with_earlier(id);
             }
             // A check that started before the answer got lost can't know.
             (Progress::Unclear { since }, _) if started < since => {}
             (Progress::Unclear { .. }, Verdict::Arrived) => {
                 self.sent(id, None, now);
-                self.pending.retain(|pending| pending.id != id);
+                self.drop_with_earlier(id);
             }
             (Progress::Unclear { .. }, Verdict::AsBefore) => self.wait_again(id),
             (Progress::Unclear { .. }, Verdict::SomethingElse) => return self.take_back(id),
@@ -101,20 +104,24 @@ impl OpenBoard {
         Vec::new()
     }
 
+    /// Jira's answer now includes this change. It then also includes the
+    /// earlier ones that this one builds on, although they no longer show.
+    fn drop_with_earlier(&mut self, id: ChangeId) {
+        let Some(last) = self.pending.iter().find(|pending| pending.id == id) else {
+            return;
+        };
+        let last = last.change.clone();
+        self.pending.retain(|pending| {
+            let earlier = pending.id < id && is_saved(pending);
+            pending.id != id && !(earlier && replaces(&last, &pending.change))
+        });
+    }
+
     fn verdict(&self, pending: &Pending) -> Verdict {
         let id = pending.change.item();
         let on_board = self.is_on_board(id);
         let (arrived, as_before) = match (&pending.change, &pending.before) {
-            (Change::Move { to, .. }, before) if !self.leads_away(to) => {
-                let status = self.saved.get(id).map(|item| &item.status);
-                let arrived = status.is_some_and(|status| self.is_there(status, to));
-                (
-                    on_board && arrived,
-                    on_board
-                        && matches!((before, status), (Before::Status(old), Some(new)) if old == new),
-                )
-            }
-            (Change::Move { .. }, _) => (!on_board, on_board),
+            (Change::Move { to, .. }, before) => self.compare_move(id, to, before),
             (
                 Change::Rank {
                     item,
@@ -150,6 +157,26 @@ impl OpenBoard {
         }
     }
 
+    /// Whether a move arrived, and whether everything is still as before.
+    fn compare_move(&self, id: &ItemId, to: &Target, before: &Before) -> (bool, bool) {
+        let Some(item) = self.saved.get(id) else {
+            return (false, false);
+        };
+        let on_board = self.is_on_board(id);
+        let sprint = match to {
+            Target::Column(_) | Target::Status(_) => {
+                let arrived = self.is_there(&item.status, to);
+                let as_before = *before == Before::Status(item.status.clone());
+                return (on_board && arrived, on_board && as_before);
+            }
+            Target::Backlog if self.board.sprints.is_none() => return (!on_board, on_board),
+            Target::Backlog => None,
+            Target::Sprint(sprint) => Some(sprint),
+        };
+        let as_before = *before == Before::Sprint(item.sprint.clone());
+        (item.sprint.as_ref() == sprint, as_before)
+    }
+
     fn is_there(&self, status: &StatusId, to: &Target) -> bool {
         match to {
             Target::Column(column) => self.board.column_of(status) == Some(*column),
@@ -180,9 +207,28 @@ impl OpenBoard {
     }
 }
 
+/// Whether only the last of these two changes still shows, once Jira has both.
+fn replaces(last: &Change, earlier: &Change) -> bool {
+    let changes_status = |to: &Target| matches!(to, Target::Column(_) | Target::Status(_));
+    match (last, earlier) {
+        (Change::Rank { .. }, Change::Rank { .. }) => true,
+        (
+            Change::Move { item, to, .. },
+            Change::Move {
+                item: other,
+                to: before,
+                ..
+            },
+        ) => item == other && changes_status(to) == changes_status(before),
+        _ => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::super::sample::{board, item, open, person, subtask};
+    use rules::SprintId;
+
+    use super::super::sample::{board, item, open, open_at, person, sprint, subtask};
     use super::*;
     use crate::change::Side;
 
@@ -198,6 +244,7 @@ mod tests {
             sprints: board().sprints,
             order: ids(order),
             items,
+            gone: vec![],
         }
     }
 
@@ -288,8 +335,7 @@ mod tests {
     }
 
     /// Each kind of change, and what Jira sends before and after it arrived.
-    fn kinds() -> Vec<(Change, Checked, Checked)> {
-        let now = Instant::now() + SECOND;
+    fn kinds(now: Instant) -> Vec<(Change, Checked, Checked)> {
         let start = || vec![item("1", "doing"), item("2", "doing")];
         let mine = Item {
             person: Some(super::super::sample::me()),
@@ -304,7 +350,11 @@ mod tests {
             item: ItemId::new("1"),
         };
         let old = || found(now, &["1", "2"], start());
-        let next_sprint = Target::Sprint(rules::SprintId::new("15"));
+        let in_sprint = |sprint: Option<&str>| Item {
+            sprint: sprint.map(SprintId::new),
+            ..item("1", "doing")
+        };
+        let next_sprint = Target::Sprint(SprintId::new("15"));
         vec![
             (
                 moved("1", Target::Column(2)),
@@ -316,19 +366,23 @@ mod tests {
                 old(),
                 found(now, &["1", "2"], vec![item("1", "testing")]),
             ),
-            (moved("1", next_sprint), old(), found(now, &["2"], vec![])),
+            (
+                moved("1", next_sprint),
+                old(),
+                found(now, &["2"], vec![in_sprint(Some("15"))]),
+            ),
             (
                 moved("1", Target::Backlog),
                 old(),
-                found(now, &["2"], vec![]),
+                found(now, &["2"], vec![in_sprint(None)]),
             ),
             (rank, old(), found(now, &["2", "1"], vec![])),
             (assign, old(), found(now, &["1", "2"], vec![mine])),
         ]
     }
 
-    fn opened(change: &Change) -> (OpenBoard, ChangeId) {
-        let mut open = open(vec![item("1", "doing"), item("2", "doing")]);
+    fn opened(now: Instant, change: &Change) -> (OpenBoard, ChangeId) {
+        let mut open = open_at(now, vec![item("1", "doing"), item("2", "doing")]);
         let id = open.change(change.clone());
         open.take_turn();
         (open, id)
@@ -342,9 +396,9 @@ mod tests {
 
     #[test]
     fn a_saved_change_stays_until_a_check_shows_it() {
-        for (change, old, new) in kinds() {
-            let (mut open, id) = opened(&change);
-            let now = old.started;
+        let now = Instant::now();
+        for (change, old, new) in kinds(now) {
+            let (mut open, id) = opened(now, &change);
             open.sent(id, None, now);
             let mine = screen(&open);
 
@@ -361,9 +415,9 @@ mod tests {
 
     #[test]
     fn a_saved_change_that_never_shows_goes_after_a_minute() {
-        for (change, old, _) in kinds() {
-            let (mut open, id) = opened(&change);
-            let now = old.started;
+        let now = Instant::now();
+        for (change, old, _) in kinds(now) {
+            let (mut open, id) = opened(now, &change);
             open.sent(id, None, now);
 
             open.checked(old, now + 60 * SECOND);
@@ -375,8 +429,9 @@ mod tests {
 
     #[test]
     fn a_lost_change_that_arrived_counts_as_saved() {
-        for (change, old, new) in kinds() {
-            let (mut open, id) = opened(&change);
+        let now = Instant::now();
+        for (change, old, new) in kinds(now) {
+            let (mut open, id) = opened(now, &change);
             let mine = screen(&open);
             open.lost_answer(id, old.started);
 
@@ -389,8 +444,9 @@ mod tests {
 
     #[test]
     fn a_lost_change_that_did_not_arrive_is_sent_again() {
-        for (change, old, _) in kinds() {
-            let (mut open, id) = opened(&change);
+        let now = Instant::now();
+        for (change, old, _) in kinds(now) {
+            let (mut open, id) = opened(now, &change);
             open.lost_answer(id, old.started);
 
             assert_eq!(open.checked(old.clone(), old.started), []);
@@ -401,11 +457,12 @@ mod tests {
 
     #[test]
     fn a_check_that_started_earlier_says_nothing_about_a_lost_change() {
-        for (change, old, _) in kinds() {
-            let (mut open, id) = opened(&change);
+        let now = Instant::now();
+        for (change, old, _) in kinds(now) {
+            let (mut open, id) = opened(now, &change);
             open.lost_answer(id, old.started + SECOND);
 
-            open.checked(old, Instant::now() + 2 * SECOND);
+            open.checked(old, now + 2 * SECOND);
 
             assert_eq!(open.take_turn(), [], "{change:?}");
             assert_eq!(open.unsaved(), 1, "{change:?}");
@@ -419,15 +476,13 @@ mod tests {
             ..item("1", "doing")
         };
         let others = [vec![item("1", "open")], vec![], vec![sam]];
-        let now = Instant::now() + SECOND;
-        let gone = found(now, &["2"], vec![]);
-        for (change, _, _) in kinds() {
-            if let Change::Move { to, .. } = &change
-                && matches!(to, Target::Sprint(_) | Target::Backlog)
-            {
-                continue; // An item that is gone has left the board as well.
-            }
-            let (mut open, id) = opened(&change);
+        let now = Instant::now();
+        let gone = Checked {
+            gone: ids(&["1"]),
+            ..found(now, &["2"], vec![])
+        };
+        for (change, _, _) in kinds(now) {
+            let (mut open, id) = opened(now, &change);
             open.lost_answer(id, now);
             assert_eq!(open.checked(gone.clone(), now), [change]);
         }
@@ -443,7 +498,7 @@ mod tests {
             },
         ];
         for (change, items) in changes.into_iter().zip(others) {
-            let (mut open, id) = opened(&change);
+            let (mut open, id) = opened(now, &change);
             open.lost_answer(id, now);
             let order = ["3", "1", "2"];
             assert_eq!(open.checked(found(now, &order, items), now), [change]);
@@ -470,5 +525,140 @@ mod tests {
             open.take_turn().pop().map(|(_, change)| change),
             Some(assign)
         );
+    }
+
+    /// Saves these changes one after another.
+    fn save_all(open: &mut OpenBoard, changes: Vec<Change>, now: Instant) {
+        for change in changes {
+            let id = open.change(change);
+            open.take_turn();
+            open.sent(id, None, now);
+        }
+    }
+
+    /// Jira only shows the last of them, so waiting for the first would bring
+    /// back an old place.
+    #[test]
+    fn the_last_of_several_changes_settles_the_earlier_ones() {
+        let now = Instant::now();
+        let to = |status| moved("1", Target::Status(StatusId::new(status)));
+        let rank = |item, next_to| Change::Rank {
+            item: ItemId::new(item),
+            next_to: ItemId::new(next_to),
+            side: Side::After,
+        };
+        for (changes, order, last) in [
+            (vec![to("testing"), to("done")], ["1", "2", "3"], "done"),
+            (vec![to("done"), to("doing")], ["1", "2", "3"], "doing"),
+            (
+                vec![rank("1", "2"), rank("3", "2")],
+                ["2", "3", "1"],
+                "doing",
+            ),
+        ] {
+            let mut open = open_at(now, ["1", "2", "3"].map(|id| item(id, "doing")).into());
+            save_all(&mut open, changes, now);
+
+            open.checked(found(now, &order, vec![item("1", last)]), now + SECOND);
+
+            assert_eq!(open.pending(), []);
+            assert_eq!(status(&open, "1"), last);
+            assert_eq!(open.shown_order(), ids(&order));
+        }
+    }
+
+    #[test]
+    fn an_arrived_change_settles_only_its_own_kind_and_item() {
+        let now = Instant::now();
+        let mut open = open_at(now, vec![item("1", "doing"), item("2", "doing")]);
+        let assign = Change::AssignToMe {
+            item: ItemId::new("1"),
+        };
+        let other = moved("2", Target::Column(2));
+        save_all(&mut open, vec![assign.clone(), other.clone()], now);
+        save_all(&mut open, vec![moved("1", Target::Column(2))], now);
+
+        open.checked(found(now, &["1", "2"], vec![item("1", "done")]), now);
+
+        let left: Vec<_> = open.pending().iter().map(|left| &left.change).collect();
+        assert_eq!(left, [&assign, &moved("2", Target::Column(2))]);
+        assert_eq!(status(&open, "2"), "done");
+    }
+
+    /// The first move ended in the second status of its column.
+    #[test]
+    fn a_lost_second_move_is_compared_with_where_the_first_one_ended() {
+        let now = Instant::now();
+        let mut open = open_at(now, vec![item("1", "done")]);
+        let first = open.change(moved("1", Target::Column(1)));
+        let second = open.change(moved("1", Target::Column(0)));
+        open.take_turn();
+        open.sent(first, Some(StatusId::new("testing")), now);
+        open.take_turn();
+        open.lost_answer(second, now);
+
+        let taken_back = open.checked(found(now, &["1"], vec![item("1", "testing")]), now);
+
+        assert_eq!(taken_back, []);
+        let again = (second, moved("1", Target::Column(0)));
+        assert_eq!(open.take_turn(), [again]);
+    }
+
+    #[test]
+    fn a_new_sprint_does_not_hide_that_a_move_to_the_backlog_got_lost() {
+        let now = Instant::now();
+        let change = moved("1", Target::Backlog);
+        let (mut open, id) = opened(now, &change);
+        open.lost_answer(id, now);
+        let moved_on = Item {
+            sprint: Some(SprintId::new("15")),
+            ..item("1", "doing")
+        };
+
+        let taken_back = open.checked(found(now, &["2"], vec![moved_on]), now);
+
+        assert_eq!(taken_back, [change]);
+    }
+
+    #[test]
+    fn a_move_to_a_sprint_that_started_since_has_arrived() {
+        let now = Instant::now();
+        let (mut open, id) = opened(now, &moved("1", Target::Sprint(SprintId::new("15"))));
+        open.lost_answer(id, now);
+        let there = Item {
+            sprint: Some(SprintId::new("15")),
+            ..item("1", "doing")
+        };
+        let mut checked = found(now, &["1"], vec![there]);
+        checked.sprints = Some(Sprints {
+            running: vec![sprint("15", "Sprint 15")],
+            planned: vec![],
+        });
+
+        assert_eq!(open.checked(checked, now), []);
+
+        assert_eq!(open.pending(), []);
+        assert_eq!(open.shown_order(), ids(&["1"]));
+    }
+
+    /// Such a board has a backlog, but no sprint that says where an item is.
+    #[test]
+    fn a_board_without_sprints_knows_a_lost_move_by_its_list() {
+        let now = Instant::now();
+        for (order, arrived) in [(vec!["2"], true), (vec!["1", "2"], false)] {
+            let change = moved("1", Target::Backlog);
+            let mut open = open_at(now, vec![item("1", "doing"), item("2", "doing")]);
+            open.board.sprints = None;
+            let id = open.change(change.clone());
+            open.take_turn();
+            open.lost_answer(id, now);
+            let mut checked = found(now, &order, vec![item("1", "doing")]);
+            checked.sprints = None;
+
+            assert_eq!(open.checked(checked, now), []);
+
+            let again = if arrived { vec![] } else { vec![(id, change)] };
+            assert_eq!(open.take_turn(), again);
+        }
     }
 }
