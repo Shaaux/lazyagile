@@ -138,6 +138,12 @@ pub const KEYS: &[Entry] = &[
         Some("down, up"),
     ),
     entry(
+        Place::Keys,
+        &[("gg", Action::First), ("G", Action::Last)],
+        "to the top, to the end",
+        None,
+    ),
+    entry(
         Place::Everywhere,
         &[
             ("1", Action::Go(Tab::Home)),
@@ -208,10 +214,11 @@ fn is_two_keys(key: &str) -> bool {
     key.chars().count() == 2
 }
 
-/// What a key is called in the list, or nothing if we never use it.
+/// What a key is called, also if we don't use it. Nothing if it was let go,
+/// or if it only changes other keys.
 #[allow(
     clippy::wildcard_enum_match_arm,
-    reason = "we never use most of the keys that exist"
+    reason = "most keys only need the name that crossterm gives them"
 )]
 pub fn name(event: &KeyEvent) -> Option<String> {
     if event.kind == KeyEventKind::Release {
@@ -221,10 +228,15 @@ pub fn name(event: &KeyEvent) -> Option<String> {
         KeyCode::Char(char) if event.modifiers.contains(KeyModifiers::CONTROL) => {
             format!("ctrl-{}", char.to_lowercase())
         }
+        KeyCode::Char(' ') => "space".into(),
         KeyCode::Char(char) => char.to_string(),
         KeyCode::Enter => "enter".into(),
-        KeyCode::Esc => "esc".into(),
-        _ => return None,
+        KeyCode::Null
+        | KeyCode::CapsLock
+        | KeyCode::ScrollLock
+        | KeyCode::NumLock
+        | KeyCode::Modifier(_) => return None,
+        other => other.to_string().to_lowercase(),
     };
     Some(name)
 }
@@ -232,6 +244,8 @@ pub fn name(event: &KeyEvent) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use std::collections::HashSet;
+
+    use ratatui::crossterm::event::ModifierKeyCode;
 
     use super::*;
 
@@ -269,6 +283,14 @@ mod tests {
         assert_eq!(find("x", Place::Board), Found::Nothing);
     }
 
+    /// Otherwise a second `g` would only start waiting again.
+    #[test]
+    fn a_repeated_first_key_always_does_something() {
+        for place in [Place::Board, Place::Keys] {
+            assert_eq!(find("gg", place), Found::Action(Action::First));
+        }
+    }
+
     #[test]
     fn names_the_keys_we_use() {
         let named = |code, modifiers| name(&KeyEvent::new(code, modifiers));
@@ -285,7 +307,17 @@ mod tests {
         );
         assert_eq!(named(KeyCode::Enter, none).as_deref(), Some("enter"));
         assert_eq!(named(KeyCode::Esc, none).as_deref(), Some("esc"));
-        assert_eq!(named(KeyCode::F(1), none), None);
+        for (code, name) in [
+            (KeyCode::Down, "down"),
+            (KeyCode::Tab, "tab"),
+            (KeyCode::F(1), "f1"),
+            (KeyCode::Char(' '), "space"),
+        ] {
+            assert_eq!(named(code, none).as_deref(), Some(name));
+        }
+        assert_eq!(named(KeyCode::CapsLock, none), None);
+        let shift = KeyCode::Modifier(ModifierKeyCode::LeftShift);
+        assert_eq!(named(shift, KeyModifiers::SHIFT), None);
         let mut released = KeyEvent::new(KeyCode::Char('j'), none);
         released.kind = KeyEventKind::Release;
         assert_eq!(name(&released), None);

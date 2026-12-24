@@ -96,11 +96,29 @@ pub fn days(from: Date, to: Date) -> i32 {
     from.until(to).map_or(0, |span| span.get_days())
 }
 
+/// The number of an item, such as `LA-142`. If it is too long, its project is
+/// cut, because without its last digits it would be another item.
+pub fn item_number(number: &str, cells: usize) -> String {
+    let (project, digits) = number.split_at(number.rfind('-').unwrap_or(0));
+    format!(
+        "{}{digits}",
+        cut(project, cells.saturating_sub(width(digits)))
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use jiff::civil::date;
 
     use super::*;
+
+    #[test]
+    fn a_long_number_keeps_its_digits() {
+        assert_eq!(item_number("LA-142", 6), "LA-142");
+        assert_eq!(item_number("PLATFORM-142", 12), "PLATFORM-142");
+        assert_eq!(item_number("PLATFORM-142", 11), "PLATFO…-142");
+        assert_eq!(item_number("142", 3), "142");
+    }
 
     #[test]
     fn cuts_text_that_is_too_long() {

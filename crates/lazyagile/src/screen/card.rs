@@ -4,7 +4,7 @@ use jiff::civil::Date;
 use ratatui::text::{Line, Span};
 use rules::{Estimate, Item};
 
-use super::text::{cut, day, days, number, width, wrap};
+use super::text::{cut, day, days, item_number, number, width, wrap};
 use super::{bold, quiet};
 use crate::board::{Card, OpenBoard};
 use crate::theme::{Role, icon, kind_icon, priority_icon};
@@ -30,19 +30,20 @@ impl Row {
 /// A finished card is short, until the cursor is on it.
 pub fn rows(board: &OpenBoard, card: &Card, today: Date, cells: usize, selected: bool) -> Vec<Row> {
     let Some(item) = board.shown(&card.item) else {
-        return vec![Row::left(quiet("loading"))];
+        return Vec::new();
     };
     let done = board.is_done(&item);
     let right = match &item.parent {
         Some(parent) if item.is_subtask() && card.under.is_none() => {
-            quiet(parent.number.as_str()).into()
+            quiet(item_number(parent.number.as_str(), cells)).into()
         }
         _ => estimate(board, &item),
     };
-    let mut first = first_line(&item, done);
+    let mut first = first_line(&item, done, cells);
     if done && !selected {
-        let title = quiet(cut(item.title.as_str(), cells));
-        return vec![Row { left: first, right }, Row::left(title)];
+        let mut rows = beside_or_below(first, right, cells);
+        rows.push(Row::left(quiet(cut(item.title.as_str(), cells))));
+        return rows;
     }
     let blocked = Span::styled(format!("{} blocked", icon::BLOCKED), Role::Blocked.style());
     let beside = item.blocked && first.width() + blocked.width() + right.width() + 3 <= cells;
@@ -50,7 +51,7 @@ pub fn rows(board: &OpenBoard, card: &Card, today: Date, cells: usize, selected:
         first.push_span("  ");
         first.push_span(blocked.clone());
     }
-    let mut rows = vec![Row { left: first, right }];
+    let mut rows = beside_or_below(first, right, cells);
     rows.extend(title(&item, cells, selected).into_iter().map(Row::left));
     if item.blocked && !beside {
         rows.push(Row::left(blocked));
@@ -65,14 +66,24 @@ pub fn rows(board: &OpenBoard, card: &Card, today: Date, cells: usize, selected:
     rows
 }
 
-fn first_line(item: &Item, done: bool) -> Line<'static> {
+/// On a narrow card, what stands on the right may need a line of its own.
+fn beside_or_below(left: Line<'static>, right: Line<'static>, cells: usize) -> Vec<Row> {
+    if right.width() == 0 || left.width() + right.width() < cells {
+        vec![Row { left, right }]
+    } else {
+        vec![Row::left(left), Row::left(right)]
+    }
+}
+
+fn first_line(item: &Item, done: bool, cells: usize) -> Line<'static> {
     let (kind, role) = kind_icon(&item.kind);
     let finished = done && !item.is_subtask();
     let icon = if finished { icon::DONE } else { kind };
     let role = if done { Role::Done } else { role };
+    let number = item_number(item.number.as_str(), cells - 2);
     Line::from(vec![
         Span::styled(format!("{icon} "), role.style()),
-        quiet(item.number.as_str()),
+        quiet(number),
     ])
 }
 

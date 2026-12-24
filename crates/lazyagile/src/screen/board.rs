@@ -4,17 +4,16 @@ use jiff::ZonedDateTime;
 use jiff::civil::Date;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
-use ratatui::style::Style;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Widget};
 use rules::{Column, Estimate, Sprint};
 
 use super::card::{self, Row};
 use super::text::{cut, day, days, number, width};
-use super::{WIDE, bold, key, put, put_right, quiet};
-use crate::board::{Card, OpenBoard};
+use super::{WIDE, bold, highlight, key, put, put_right, quiet};
+use crate::board::{Card, Loading, OpenBoard};
 use crate::state::State;
-use crate::theme::{Role, UNDER_CURSOR, icon};
+use crate::theme::{Role, icon};
 
 /// Room for the line about the sprint, and the names of hidden columns.
 const ABOVE: u16 = 4;
@@ -66,7 +65,14 @@ fn head(board: &OpenBoard, now: &ZonedDateTime, area: Rect, buffer: &mut Buffer)
         }
     };
     put(buffer, area, 2, 1, line);
-    let blocked = blocked(board);
+    let text = match board.loading() {
+        Loading::Done => String::new(),
+        Loading::Numbers => "Loading the board".into(),
+        Loading::Items(1) => "Loading the board, 1 item to go".into(),
+        Loading::Items(many) => format!("Loading the board, {many} items to go"),
+    };
+    put(buffer, area, 2, 2, quiet(text));
+    let blocked = board.blocked();
     if blocked > 0 {
         let text = format!("{} {blocked} blocked", icon::BLOCKED);
         let text = Span::styled(text, Role::Blocked.style());
@@ -93,15 +99,6 @@ fn ends(sprint: &Sprint, now: &ZonedDateTime) -> String {
         0..=1 => format!("ends {}", day(end, today)),
         left => format!("{left} days left, ends {}", day(end, today)),
     }
-}
-
-fn blocked(board: &OpenBoard) -> usize {
-    let cards = board.cards();
-    let items = cards.iter().flatten().filter_map(|card| {
-        let item = board.shown(&card.item)?;
-        Some(item.blocked && !board.is_done(&item))
-    });
-    items.filter(|blocked| *blocked).count()
 }
 
 fn no_sprint(area: Rect, buffer: &mut Buffer) {
@@ -166,7 +163,9 @@ impl ColumnPicture<'_> {
             height: area.height - 2,
         };
         if self.cards.is_empty() {
-            put(buffer, inside, 2, 0, quiet("empty"));
+            if self.board.loading() == Loading::Done {
+                put(buffer, inside, 2, 0, quiet("empty"));
+            }
             return;
         }
         let selected = here.then(|| self.board.cursor().position);
@@ -251,28 +250,17 @@ fn put_row(row: Row, y: u16, selected: bool, area: Rect, buffer: &mut Buffer) {
     if y >= area.height {
         return;
     }
-    if selected {
-        let line = Rect {
-            y: area.y + y,
-            height: 1,
-            ..area
-        };
-        buffer.set_style(line, Style::new().bg(UNDER_CURSOR));
-        put(buffer, area, 0, y, Span::styled("▌", Role::Focus.style()));
-    }
-    let fits = row.left.width() + row.right.width() + 4 <= usize::from(area.width);
     put(buffer, area, 2, y, row.left);
-    if fits {
-        put_right(buffer, area, 1, y, row.right);
+    put_right(buffer, area, 1, y, row.right);
+    if selected {
+        put(buffer, area, 0, y, Span::styled("▌", Role::Focus.style()));
+        highlight(buffer, area, y);
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use rules::Item;
-
     use super::*;
-    use crate::board::sample::{item, open};
 
     #[test]
     fn shows_as_many_columns_as_fit() {
@@ -324,21 +312,5 @@ mod tests {
         assert_eq!(fitting(&heights, 3, 11), (1, 4));
         assert_eq!(fitting(&heights, 1, 2), (1, 2));
         assert_eq!(fitting(&heights, 0, 100), (0, 4));
-    }
-
-    #[test]
-    fn counts_blocked_items_that_are_not_done() {
-        let blocked_in = |status| Item {
-            blocked: true,
-            ..item(status, status)
-        };
-        let board = open(vec![
-            blocked_in("open"),
-            blocked_in("doing"),
-            blocked_in("done"),
-            item("9", "open"),
-        ]);
-
-        assert_eq!(blocked(&board), 2);
     }
 }

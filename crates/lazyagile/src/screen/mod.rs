@@ -15,7 +15,7 @@ use ratatui::layout::Rect;
 use ratatui::text::{Line, Span};
 
 use crate::state::{State, Window};
-use crate::theme::Role;
+use crate::theme::{self, Role};
 
 pub use keys::below as keys_below;
 
@@ -92,6 +92,13 @@ fn put_right(buffer: &mut Buffer, area: Rect, from_right: u16, y: u16, line: Lin
     let width = u16::try_from(line.width()).unwrap_or(u16::MAX);
     let x = area.width.saturating_sub(width.saturating_add(from_right));
     put(buffer, area, x, y, line);
+}
+
+/// Marks a line that was already written as the one with the cursor.
+fn highlight(buffer: &mut Buffer, area: Rect, y: u16) {
+    for x in area.left()..area.right() {
+        theme::highlight(&mut buffer[(x, area.y + y)]);
+    }
 }
 
 fn quiet(text: impl Into<String>) -> Span<'static> {

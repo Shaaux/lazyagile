@@ -148,6 +148,8 @@ fn act(state: &mut State, action: Action) -> Vec<Task> {
         }
         Action::Down if state.place() == Place::Keys => scroll_keys(state, 1),
         Action::Up if state.place() == Place::Keys => scroll_keys(state, -1),
+        Action::First if state.place() == Place::Keys => scroll_keys(state, isize::MIN),
+        Action::Last if state.place() == Place::Keys => scroll_keys(state, isize::MAX),
         Action::Down => on_board(state, |board| board.step(1)),
         Action::Up => on_board(state, |board| board.step(-1)),
         Action::Left => on_board(state, |board| board.step_aside(-1)),
@@ -264,6 +266,20 @@ mod tests {
     }
 
     #[test]
+    fn a_key_without_a_letter_does_nothing_and_says_so() {
+        let mut state = state();
+        type_keys(&mut state, "Gg");
+        let down = KeyEvent::new(KeyCode::Down, KeyModifiers::NONE);
+        let now = state.now.clone();
+
+        update(&mut state, Message::Key(down), now);
+
+        assert_eq!(message(&state), "down does nothing here. ? shows all keys");
+        type_keys(&mut state, "g");
+        assert_eq!((cursor(&state), state.begun.as_deref()), ("2", Some("g")));
+    }
+
+    #[test]
     fn says_so_when_a_key_does_nothing() {
         let mut state = state();
 
@@ -325,6 +341,10 @@ mod tests {
         assert_eq!(top(&state), last);
         type_keys(&mut state, "k");
         assert_eq!(top(&state), last - 1);
+        type_keys(&mut state, "gg");
+        assert_eq!(top(&state), 0);
+        type_keys(&mut state, "G");
+        assert_eq!(top(&state), last);
         resize(&mut state, 60);
 
         assert_eq!((top(&state), cursor(&state)), (0, "1"));

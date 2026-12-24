@@ -4,14 +4,13 @@ use std::time::Duration;
 
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
-use ratatui::style::Style;
 use ratatui::text::{Line, Span};
 
 use super::text::cut;
-use super::{bold, key, put, put_right, quiet};
+use super::{bold, highlight, key, put, put_right, quiet};
 use crate::keys::{Entry, KEYS, Place};
 use crate::state::{Connection, State};
-use crate::theme::{Role, UNDER_CURSOR};
+use crate::theme::Role;
 
 pub fn draw(state: &State, area: Rect, buffer: &mut Buffer) {
     put(buffer, area, 2, 0, hints(state.place(), area.width));
@@ -24,7 +23,6 @@ pub fn draw(state: &State, area: Rect, buffer: &mut Buffer) {
         height: 1,
         ..area
     };
-    buffer.set_style(last, Style::new().bg(UNDER_CURSOR));
     let mut line = Line::from(vec![
         Span::styled(" NORMAL ", Role::Focus.label()),
         "  ".into(),
@@ -37,6 +35,7 @@ pub fn draw(state: &State, area: Rect, buffer: &mut Buffer) {
     }
     put(buffer, last, 0, 0, line);
     put_right(buffer, last, 1, 0, connection(state));
+    highlight(buffer, last, 0);
 }
 
 /// As many of the main keys as fit. How to see all of them always does.
@@ -97,6 +96,7 @@ mod tests {
     use std::time::Instant;
 
     use ratatui::layout::Size;
+    use ratatui::style::Color;
 
     use super::*;
     use crate::state::Now;
@@ -135,8 +135,8 @@ mod tests {
 
         let row = |y| (0..60).map(|x| buffer[(x, y)].symbol()).collect::<String>();
         assert_eq!(row(2), format!("  {}…  ", "x".repeat(55)));
-        let colored = (0..8)
-            .filter(|y| buffer[(0, *y)].bg == UNDER_CURSOR || buffer[(59, *y)].bg == UNDER_CURSOR);
+        let colored =
+            (0..8).filter(|y| [0, 59].iter().any(|x| buffer[(*x, *y)].bg != Color::Reset));
         assert_eq!(colored.collect::<Vec<_>>(), [3]);
     }
 }

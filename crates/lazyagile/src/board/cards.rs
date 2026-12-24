@@ -25,8 +25,12 @@ impl OpenBoard {
     /// One list of cards per column, in order. A subtask follows its item if
     /// both are in the same column. Otherwise it stands below the other cards.
     pub fn cards(&self) -> Vec<Vec<Card>> {
+        self.cards_with(self.subtasks)
+    }
+
+    fn cards_with(&self, subtasks: bool) -> Vec<Vec<Card>> {
         let items = self.items_on_board();
-        let subtasks = if self.subtasks {
+        let subtasks = if subtasks {
             self.subtasks_on_board(&items)
         } else {
             Vec::new()
@@ -44,6 +48,19 @@ impl OpenBoard {
             items: here.count(),
             estimate: (self.board.estimate != Estimate::None).then_some(estimate),
         }
+    }
+
+    /// How many cards are blocked and not done. Hiding the subtasks doesn't
+    /// change that.
+    pub fn blocked(&self) -> usize {
+        let cards = self.cards_with(true);
+        let shown = cards
+            .iter()
+            .flatten()
+            .filter_map(|card| self.shown(&card.item));
+        shown
+            .filter(|item| item.blocked && !self.is_done(item))
+            .count()
     }
 
     /// How many subtasks of an item are done, and how many it has.
@@ -216,6 +233,26 @@ mod tests {
 
         open.board.estimate = Estimate::None;
         assert_eq!(open.total(1).estimate, None);
+    }
+
+    #[test]
+    fn counts_what_is_blocked_also_when_subtasks_are_hidden() {
+        let blocked = |item| Item {
+            blocked: true,
+            ..item
+        };
+        let mut open = open(vec![
+            blocked(item("1", "open")),
+            blocked(subtask("2", "3", "doing")),
+            item("3", "doing"),
+            blocked(item("4", "done")),
+            blocked(item("5", "hidden")),
+        ]);
+        assert_eq!(open.blocked(), 2);
+
+        open.show_subtasks(false);
+
+        assert_eq!(open.blocked(), 2);
     }
 
     #[test]

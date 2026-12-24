@@ -1,5 +1,6 @@
 //! Colors and icons. Screens ask for a role, so every color is chosen here.
 
+use ratatui::buffer::Cell;
 use ratatui::style::{Color, Modifier, Style};
 use rules::{Group, Kind, Level};
 
@@ -65,6 +66,17 @@ impl Role {
 
 /// Behind what the cursor is on.
 pub const UNDER_CURSOR: Color = Color::Black;
+
+/// Shows that the cursor is on this. The terminal's own text color can be
+/// black as well, so text without a color gets one.
+pub fn highlight(cell: &mut Cell) {
+    if cell.bg == Color::Reset {
+        cell.bg = UNDER_CURSOR;
+        if cell.fg == Color::Reset {
+            cell.fg = Color::White;
+        }
+    }
+}
 
 /// Icons from Nerd Fonts. Each stands beside a word or a number.
 pub mod icon {

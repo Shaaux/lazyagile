@@ -11,8 +11,8 @@ use ratatui::style::Color;
 use rules::{Estimate, Group, Item, Priority, Sprints, Text};
 
 use super::draw;
-use crate::board::OpenBoard;
 use crate::board::sample::{column, item, me, open, person, status, subtask};
+use crate::board::{OpenBoard, sample};
 use crate::state::{Connection, Now, State, Window};
 
 fn state(board: Option<OpenBoard>, width: u16, height: u16) -> State {
@@ -314,4 +314,99 @@ fn a_day_that_comes_close_changes_color() {
     assert_eq!(shown("2026-12-24", "\u{f00ed} due today"), Color::Yellow);
     assert_eq!(shown("2026-12-27", "\u{f00ed} due 27 Dec"), Color::Yellow);
     assert_eq!(shown("2026-12-28", "\u{f00ed} due 28 Dec"), Color::DarkGray);
+}
+
+/// The number of its item is the only sign of where it belongs.
+#[test]
+fn a_subtask_that_stands_apart_names_its_item_on_the_narrowest_column() {
+    let mut board = open(items());
+    board.step_aside(1);
+    let screen = screen(&state(Some(board), 60, 20));
+
+    let done: Vec<_> = screen
+        .lines()
+        .filter(|line| line.contains("LA-144"))
+        .collect();
+    assert_eq!(done.len(), 1);
+    assert_eq!(screen.matches("LA-142").count(), 3, "{screen}");
+}
+
+#[test]
+fn an_estimate_beside_a_long_number_gets_a_line_of_its_own() {
+    let long = Item {
+        number: Text::clean("PLATFORM-1234"),
+        estimate: Some(5.5),
+        ..item("1", "open")
+    };
+    let screen = screen(&state(Some(open(vec![long])), 60, 20));
+
+    assert!(screen.contains("▌ 5.5"), "{screen}");
+}
+
+#[test]
+fn a_board_without_items_is_empty() {
+    let mut board = OpenBoard::new(sample::board(), me(), Instant::now());
+    board.numbers_loaded(vec![]);
+
+    let screen = screen(&state(Some(board), 80, 20));
+
+    assert_eq!(screen.matches("empty").count(), 3);
+}
+
+/// Without its last digits it would be the number of another item.
+#[test]
+fn a_long_number_without_an_estimate_leaves_no_empty_line() {
+    let long = Item {
+        number: Text::clean("PLATFORM-123456"),
+        ..item("1", "open")
+    };
+    let screen = screen(&state(Some(open(vec![long])), 60, 20));
+
+    let number = screen
+        .lines()
+        .position(|line| line.contains("PLATF…-123456"));
+    let title = screen.lines().position(|line| line.contains("Item 1"));
+    assert_eq!(title, number.map(|line| line + 1), "{screen}");
+}
+
+#[test]
+fn a_board_that_is_still_loading_is_not_empty() {
+    let board = OpenBoard::new(sample::board(), me(), Instant::now());
+    let numbers: Vec<_> = ["1", "2", "3"].map(rules::ItemId::new).into();
+    let before = screen(&state(Some(board), 80, 20));
+    assert!(before.contains("Loading the board"), "{before}");
+    assert!(!before.contains("empty") && !before.contains("to go"));
+
+    let mut board = OpenBoard::new(sample::board(), me(), Instant::now());
+    board.numbers_loaded(numbers.clone());
+    let mut state = state(Some(board), 80, 20);
+
+    let nothing_yet = screen(&state);
+    assert!(nothing_yet.contains("Loading the board, 3 items to go"));
+    assert!(!nothing_yet.contains("empty"));
+
+    let mut load = |ids: &[rules::ItemId]| {
+        let items = ids.iter().map(|id| item(id.as_str(), "open")).collect();
+        state.board.as_mut().unwrap().items_loaded(ids, items);
+        screen(&state)
+    };
+    assert!(load(&numbers[..2]).contains("Loading the board, 1 item to go"));
+    let all = load(&numbers[2..]);
+    assert!(!all.contains("Loading"));
+    assert!(all.contains("empty"));
+}
+
+/// The terminal's own text color can be the same as a background of ours.
+#[test]
+fn text_on_a_color_of_ours_has_a_color_of_ours_too() {
+    let mut board = open(items());
+    for column in 0..3 {
+        let state = state(Some(board), 80, 24);
+        let buffer = terminal(&state).backend().buffer().clone();
+        let mut colored = buffer.content.iter().filter(|cell| cell.bg != Color::Reset);
+        assert!(colored.clone().count() > 80);
+        assert!(colored.all(|cell| cell.fg != Color::Reset), "{column}");
+        board = state.board.unwrap();
+        board.step_aside(1);
+    }
 }

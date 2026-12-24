@@ -278,9 +278,9 @@ Buffer {
         x: 40, y: 17, fg: DarkGray, bg: Reset, underline: Reset, modifier: NONE,
         x: 49, y: 17, fg: Reset, bg: Reset, underline: Reset, modifier: NONE,
         x: 0, y: 19, fg: Black, bg: Magenta, underline: Reset, modifier: BOLD,
-        x: 8, y: 19, fg: Reset, bg: Black, underline: Reset, modifier: NONE,
+        x: 8, y: 19, fg: White, bg: Black, underline: Reset, modifier: NONE,
         x: 145, y: 19, fg: Green, bg: Black, underline: Reset, modifier: NONE,
         x: 147, y: 19, fg: DarkGray, bg: Black, underline: Reset, modifier: NONE,
-        x: 159, y: 19, fg: Reset, bg: Black, underline: Reset, modifier: NONE,
+        x: 159, y: 19, fg: White, bg: Black, underline: Reset, modifier: NONE,
     ]
 }
