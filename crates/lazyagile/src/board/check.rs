@@ -1,9 +1,10 @@
+use std::cmp::Ordering;
 use std::collections::HashSet;
 use std::time::{Duration, Instant};
 
 use rules::{Item, ItemId, Sprints, StatusId};
 
-use super::pending::{Before, ChangeId, Pending, Progress, is_saved};
+use super::pending::{Before, ChangeId, Pending, Progress};
 use super::{OpenBoard, place_next_to};
 use crate::change::{Change, Target};
 
@@ -101,9 +102,10 @@ impl OpenBoard {
             return;
         };
         let last = last.change.clone();
-        self.pending.retain(|pending| {
-            let earlier = pending.id < id && is_saved(pending);
-            pending.id != id && !(earlier && makes_invisible(&last, &pending.change))
+        self.pending.retain(|pending| match pending.id.cmp(&id) {
+            Ordering::Less => !makes_invisible(&last, &pending.change),
+            Ordering::Equal => false,
+            Ordering::Greater => true,
         });
     }
 
