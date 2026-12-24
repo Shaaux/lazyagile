@@ -11,8 +11,13 @@ updates:
         update-types: [minor, patch]
   - package-ecosystem: rust-toolchain
     directory: /
+    # Dependabot can't see when a Rust version came out, so the cooldown does nothing here.
+    # New versions come out on Thursday afternoon. Checking before that finds them almost a week later.
     schedule:
       interval: weekly
+      day: thursday
+      time: "03:00"
+      timezone: Etc/UTC
     cooldown:
       default-days: 7
   - package-ecosystem: github-actions
