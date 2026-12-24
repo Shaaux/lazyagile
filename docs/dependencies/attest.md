@@ -6,6 +6,6 @@ why: "Proves where a release comes from, see [[0039-lock-releases-and-prove-thei
 license: MIT
 packages: 0
 instead_of: "cosign"
-approved:
+approved: 2026-12-24
 tags: [dependency]
 ---

@@ -6,6 +6,6 @@ why: "Every workflow starts with it"
 license: MIT
 packages: 0
 instead_of: "Our own git commands"
-approved:
+approved: 2026-12-24
 tags: [dependency]
 ---
