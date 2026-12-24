@@ -2,6 +2,10 @@
 docs/.obsidian/workspace*.json
 docs/.trash/
 
+# Notes in progress stay on your own computer
+docs/+/*
+!docs/+/.gitkeep
+
 # Secrets
 .env
 .env.*

@@ -1,0 +1,19 @@
+stateDiagram-v2
+    accTitle: What happens to one change until Jira shows it?
+    direction LR
+    state c <<choice>>
+    [*] --> Waiting
+    Waiting --> Sending : its turn [connected] / send
+    Waiting --> [*] : earlier change refused / take back
+    Sending --> Waiting : slow down, signed out
+    Sending --> Asking : fields needed / ask
+    Asking --> Waiting : answered / keep answers
+    Asking --> [*] : question left / take back
+    Sending --> [*] : refused / take back, show reason
+    Sending --> Saved : done
+    Sending --> Unclear : no clear answer
+    Saved --> [*] : check [shows it], after(1 min)
+    Unclear --> c : check
+    c --> Saved : [arrived]
+    c --> Waiting : [still as before]
+    c --> [*] : [else] / take back, show reason

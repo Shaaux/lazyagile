@@ -1,0 +1,14 @@
+stateDiagram-v2
+    accTitle: What can I do when the connection changes?
+    direction LR
+    [*] --> Connecting
+    Connecting --> Live : Jira answers / load or check
+    Connecting --> Lost : no answer / refuse changes
+    Connecting --> SignedOut : account refused / ask for a token
+    Live --> Lost : no answer / refuse changes
+    Live --> Slowed : Jira asks to wait / show how long
+    Slowed --> Connecting : wait is over
+    Lost --> Connecting : after(10 to 60 s)
+    Live --> SignedOut : account refused / ask for a token
+    Connecting --> Slowed : Jira asks to wait / show how long
+    SignedOut --> Connecting : signed in

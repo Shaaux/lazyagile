@@ -7,11 +7,19 @@ tags: [design]
 
 # Design
 
-The whole design is in one working prototype. To try it, download the repository and open [prototype.html](prototype.html) in a browser. Press `?` to see every key.
+The prototype shows how the screens look and what the keys do. The design notes say how the stories work underneath, on top of the [[architecture]].
+
+## Design notes
+We design one release at a time, and build it before we design the next. One note covers the stories that share the same parts. Start with [[app-structure]], because the others use its types.
+
+![[Designs.base#All]]
+
+## Prototype
+All screens are in one working prototype. To try it, download the repository and open [prototype.html](prototype.html) in a browser. Press `?` to see every key.
 
 The prototype uses sample data, doesn't connect to anything and resets when you reload.
 
-## Files
+### Files
 
 - `prototype.html`: the page. It has no build step.
 - `app.js`: the sample data, screens and keys. Most changes go here.

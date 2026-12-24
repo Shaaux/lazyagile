@@ -1,0 +1,39 @@
+flowchart TB
+    accTitle: Which screen opens when I start Lazyagile?
+    start@{ shape: sm-circ, label: " " }
+    read@{ shape: rounded, label: "Read site, email, token and board" }
+    known@{ shape: diam, label: " " }
+    sign@{ shape: rounded, label: "Sign in to Jira" }
+    merge1@{ shape: diam, label: " " }
+    board@{ shape: diam, label: " " }
+    ask@{ shape: rounded, label: "Ask Jira for that board" }
+    found@{ shape: diam, label: " " }
+    merge2@{ shape: diam, label: " " }
+    list@{ shape: rounded, label: "Ask Jira for the list of boards" }
+    many@{ shape: diam, label: " " }
+    pick@{ shape: rounded, label: "Pick a board" }
+    none@{ shape: rounded, label: "Say that Jira shows no board" }
+    merge3@{ shape: diam, label: " " }
+    open@{ shape: rounded, label: "Remember and open the board" }
+    done@{ shape: fr-circ, label: " " }
+    stop@{ shape: fr-circ, label: " " }
+    start --> read
+    read --> known
+    known -->|"[no token]"| sign
+    known -->|"[else]"| merge1
+    sign --> merge1
+    merge1 --> board
+    board -->|"[board remembered]"| ask
+    board -->|"[else]"| merge2
+    ask --> found
+    found -->|"[found]"| merge3
+    found -->|"[gone]"| merge2
+    merge2 --> list
+    list --> many
+    many -->|"[one]"| merge3
+    many -->|"[several]"| pick
+    many -->|"[none]"| none
+    none --> stop
+    pick --> merge3
+    merge3 --> open
+    open --> done

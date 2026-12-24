@@ -10,7 +10,7 @@ tags: [requirements]
 These notes say what Lazyagile 1.0 must do. The [prototype](../design/prototype.html) shows the screens and keys. If a note and the prototype differ, ask.
 
 - Each epic and each story has its own note. A story's number, such as `E04-2`, never changes. If a number is missing, we dropped that story.
-- To add a story, use `Templates/Story.md` and save it in `stories/`. The property `epic` puts it in the lists.
+- To add a story, use `x/Templates/Story.md` and save it in `stories/`. The property `epic` puts it in the lists.
 - `applies_to` says where a story applies: Both, Jira or Own server. We build Jira first.
 - *(suggested)* marks an undecided addition that isn't in the prototype.
 - Commands that only simulate something in the prototype, such as `:notify`, `:offline` and `:jira`, aren't requirements.

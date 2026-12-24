@@ -1,0 +1,50 @@
+sequenceDiagram
+    accTitle: How does someone sign in to Jira?
+    actor M as : TeamMember
+    participant S as : State
+    participant T as : Tasks
+    participant J as : JiraCloud
+    participant C as : Computer
+    M-)S: address
+    activate S
+    S-)T: checkSite(address)
+    deactivate S
+    activate T
+    T->>+J: serverInfo, without signing in
+    alt it is Jira Cloud
+        J--)T: site
+        T-)S: siteFound
+        S-)M: ask for email, token and expiry date
+    else no answer, or something else
+        J--)-T: error, or no Jira Cloud
+        T-)S: siteRefused
+        S-)M: ask for the address again, and keep it
+    end
+    deactivate T
+    M-)S: email, token, date
+    activate S
+    S-)T: signIn(site, email, token, date)
+    deactivate S
+    activate T
+    T->>+J: who am I?
+    alt accepted
+        J--)T: person
+        T->>+C: save the token, then the site, email and date
+        C--)-T: saved, or no keychain
+        T-)S: signedIn(person, saved or not)
+        opt not saved
+            S-)M: may the token go in a private file?
+            M-)S: yes, or no
+            S-)T: save in a file, or only keep it until quitting
+        end
+        S-)M: list of boards
+    else refused
+        J--)T: not signed in
+        T-)S: signInRefused
+        S-)M: the email or the token is wrong
+    else no answer
+        J--)-T: error, or nothing in 10 s
+        T-)S: connectionLost
+        S-)M: no connection, enter tries again
+    end
+    deactivate T

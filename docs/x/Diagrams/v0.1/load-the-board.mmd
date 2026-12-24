@@ -1,0 +1,44 @@
+sequenceDiagram
+    accTitle: Which requests bring the board on screen?
+    participant S as : State
+    participant T as : Tasks
+    participant J as : JiraCloud
+    S-)T: load(board)
+    activate T
+    par
+        T->>+J: columns and estimate
+        J--)-T: configuration
+    and
+        T->>+J: names of the statuses
+        J--)-T: statuses
+    and
+        T->>+J: running and planned sprints
+        J--)-T: sprints
+    end
+    break a request fails, here or below
+        T-)S: loadFailed(reason)
+        Note over S,J: What arrived stays. State asks again for the rest
+    end
+    T-)S: boardLoaded
+    alt a sprint is running
+        T->>+J: numbers of its items, in order
+        J--)-T: numbers
+    else the board has no sprints
+        T->>+J: numbers on the board, and in the backlog
+        J--)-T: numbers
+        T->>T: leave out the backlog
+    else no sprint is running
+        T->>T: there are no numbers
+    end
+    T-)S: numbersLoaded
+    loop for every 100 numbers, a few at the same time
+        T->>+J: items
+        J--)-T: items
+        T-)S: itemsLoaded
+    end
+    opt an item has subtasks that were not in the numbers
+        T->>+J: those subtasks
+        J--)-T: items
+        T-)S: itemsLoaded
+    end
+    deactivate T

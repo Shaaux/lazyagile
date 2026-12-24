@@ -1,6 +1,6 @@
 # Lazyagile: Architecture Decision Records
 
-Each file has one decision, why we made it and what we rejected. Template: `Templates/ADR.md`.
+Each file has one decision, why we made it and what we rejected. Template: `x/Templates/ADR.md`.
 
 **Rules**
 - Numbered in order, never renumbered.
