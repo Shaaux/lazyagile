@@ -38,7 +38,7 @@ tags: [design, design-note]
 ```rust
 impl Jira {
     async fn numbers(&self, board: &Board) -> Result<Vec<ItemId>, JiraError>;
-    async fn items(&self, ids: &[ItemId], estimate: &Estimate) -> Result<Vec<Item>, JiraError>;    // up to 100
+    async fn items(&self, ids: &[ItemId], board: &Board) -> Result<Vec<Item>, JiraError>;    // up to 100
     async fn check(&self, board: &Board, known: &HashSet<ItemId>, mine: &[ItemId], minutes: u32) -> Result<Checked, JiraError>;
 }
 struct Checked { started: Instant, sprints: Option<Sprints>, order: Vec<ItemId>, items: Vec<Item> }
@@ -78,6 +78,7 @@ Load the whole board again every 10 seconds. For a board of 1,000 items that is 
 | An old answer can't undo a new one | Answers in the wrong order | unit |
 
 ## Questions and assumptions
-1. **Tried on the test site:** one answer holds up to 5,000 bare numbers, in the order of the board. A new rank shows after 0 to 2.3 seconds, and at once if the app asks Jira to bring its search up to date for that item.
+1. **Tried on the test site:** one answer holds up to 5,000 bare numbers, in the order of the board. A new rank shows after 0 to 2.3 seconds, and at once if the app asks Jira to bring its search up to date for that item. Jira can leave out epics itself, with `hierarchyLevel < 1`.
 2. **With several running sprints**, v0.1 shows the one that started first. Switching comes in v0.3 (E02-8).
 3. **Not tried:** whether the numbers include items in a status without a column. If they do, the app leaves those out, as Jira's own board does.
+4. **Not tried:** what Jira gives as the backlog of a company-managed board that only has a Backlog column. The app expects a refusal there. If Jira gives the items of that column instead, the app would wrongly leave them out.
