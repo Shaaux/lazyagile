@@ -1,0 +1,19 @@
+# https://embarkstudios.github.io/cargo-deny/
+
+[advisories]
+yanked = "deny"
+
+[licenses]
+# Fit a program under the AGPL. Anything else is a question for the owner.
+unused-allowed-license = "allow"
+allow = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib", "Unicode-3.0", "MPL-2.0", "AGPL-3.0-only", "AGPL-3.0-or-later"]
+
+[bans]
+# Our own crates need "publish = false" or a version for this.
+wildcards = "deny"
+allow-wildcard-paths = true
+multiple-versions = "warn"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

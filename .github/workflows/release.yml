@@ -1,0 +1,138 @@
+name: Release
+
+# Runs when a version tag is pushed. How to release: docs/releasing.md
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+env:
+  TAG: ${{ github.ref_name }}
+
+jobs:
+  check:
+    name: Check the tag
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: The tag is on main, has our version and has notes
+        run: |
+          git merge-base --is-ancestor HEAD origin/main
+          grep -Fx "version = \"${TAG#v}\"" Cargo.toml
+          test -s "docs/release-notes/$TAG.md"
+
+  build:
+    name: Build for ${{ matrix.target }}
+    needs: check
+    strategy:
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-musl
+            runner: ubuntu-26.04
+          - target: aarch64-unknown-linux-musl
+            runner: ubuntu-26.04-arm
+          - target: x86_64-apple-darwin
+            runner: macos-26-intel
+          - target: aarch64-apple-darwin
+            runner: macos-26
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install && rustup target add "$TARGET"
+      - run: cargo build --release --locked --package lazyagile --target "$TARGET"
+      - name: Pack
+        run: |
+          mkdir "$RUNNER_TEMP/pack"
+          cp "target/$TARGET/release/lazyagile" LICENSE README.md "$RUNNER_TEMP/pack"
+          tar -czf "lazyagile-$TAG-$TARGET.tar.gz" -C "$RUNNER_TEMP/pack" lazyagile LICENSE README.md
+      - name: Start it from the archive
+        run: |
+          mkdir "$RUNNER_TEMP/try"
+          tar -xzf "lazyagile-$TAG-$TARGET.tar.gz" -C "$RUNNER_TEMP/try"
+          test "$("$RUNNER_TEMP/try/lazyagile" --version)" = "lazyagile ${TAG#v}"
+      - name: Start it on an empty Linux
+        if: runner.os == 'Linux'
+        run: |
+          printf 'FROM scratch\nCOPY lazyagile /\nENTRYPOINT ["/lazyagile"]\n' > "$RUNNER_TEMP/Dockerfile"
+          docker build --quiet --tag try --file "$RUNNER_TEMP/Dockerfile" "$RUNNER_TEMP/try"
+          test "$(docker run --rm try --version)" = "lazyagile ${TAG#v}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.target }}
+          path: lazyagile-*.tar.gz
+          if-no-files-found: error
+
+  publish:
+    name: Publish on GitHub
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    environment: release # waits until Shaaux approves
+    permissions:
+      contents: write # to make the release
+      id-token: write # to sign the attestation
+      attestations: write # to save the attestation
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: archives
+          merge-multiple: true
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: archives/*.tar.gz
+      - name: Publish, as a draft first because a published release is locked
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          options=(--draft --verify-tag --title "$TAG" --notes-file "docs/release-notes/$TAG.md")
+          case "$TAG" in *-*) options+=(--prerelease) ;; esac
+          gh release create "$TAG" archives/*.tar.gz "${options[@]}"
+          gh release edit "$TAG" --draft=false
+
+  homebrew:
+    name: Update Homebrew
+    needs: publish
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    environment: homebrew
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: archives
+          merge-multiple: true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository_owner }}/homebrew-tap
+          ssh-key: ${{ secrets.HOMEBREW_TAP_KEY }}
+          path: tap # zizmor: ignore[artipacked] the last step pushes with this key
+      - run: |
+          mkdir -p tap/Formula
+          python3 tools/homebrew_formula.py "$TAG" archives > tap/Formula/lazyagile.rb
+          cd tap
+          git config user.name "Shaaux"
+          git config user.email "142783397+Shaaux@users.noreply.github.com"
+          git add Formula/lazyagile.rb
+          git diff --cached --quiet || git commit -m "lazyagile ${TAG#v}"
+          git push
