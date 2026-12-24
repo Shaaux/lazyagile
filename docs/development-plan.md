@@ -52,8 +52,8 @@ This is our analysis step, and the most important one.
 We need these first:
 - [ ] Stages 1 and 2, and the architecture
 - [ ] An approved design for the stories of the release
-- [ ] GitHub Actions
-- [ ] The release method
+- [x] GitHub Actions
+- [x] The release method
 
 ## 4. Implementation
 - We build one release at a time, story by story, following [[agent-workflow]]. The Jira connection comes before our own server.
