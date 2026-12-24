@@ -17,8 +17,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: What changed
+    uses: $/.github/workflows/changes.yml
+
   mutants:
     name: cargo-mutants
+    needs: changes
+    # A skipped job counts as passed, so it only skips on a clear "false".
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     steps:
