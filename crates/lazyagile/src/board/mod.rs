@@ -19,6 +19,16 @@ use rules::{Board, Item, ItemId, Person, ProjectId, Rights};
 
 use crate::change::{Change, Side, Target};
 
+/// What still has to arrive before the whole board is there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Loading {
+    /// Nobody knows yet what is on the board.
+    Numbers,
+    /// This many items.
+    Items(usize),
+    Done,
+}
+
 #[derive(Debug)]
 pub struct OpenBoard {
     pub board: Board,
@@ -26,6 +36,7 @@ pub struct OpenBoard {
     pub rights: HashMap<ProjectId, Rights>,
     /// Whether subtasks have their own cards.
     pub subtasks: bool,
+    numbers_known: bool,
     order: Vec<ItemId>,
     saved: HashMap<ItemId, Item>,
     pending: Vec<Pending>,
@@ -42,6 +53,7 @@ impl OpenBoard {
             me,
             rights: HashMap::new(),
             subtasks: true,
+            numbers_known: false,
             order: Vec::new(),
             saved: HashMap::new(),
             pending: Vec::new(),
@@ -88,7 +100,16 @@ impl OpenBoard {
 
     /// Takes the numbers of everything on the board, before the items arrive.
     pub fn numbers_loaded(&mut self, order: Vec<ItemId>) {
+        self.numbers_known = true;
         self.order = order;
+    }
+
+    pub fn loading(&self) -> Loading {
+        match self.missing().len() {
+            _ if !self.numbers_known => Loading::Numbers,
+            0 => Loading::Done,
+            items => Loading::Items(items),
+        }
     }
 
     /// Takes the items that were asked for. An item that didn't come was
