@@ -1,7 +1,3 @@
-//! The ids that Jira or our server gives to things. Each is its own type, so
-//! that the id of a sprint can't be used for a board.
-
-/// Makes an id type around the text the service uses.
 macro_rules! id {
     ($($(#[$doc:meta])* $name:ident),+ $(,)?) => {$(
         $(#[$doc])*
@@ -21,7 +17,6 @@ macro_rules! id {
 }
 
 id! {
-    /// Stays the same if the item gets another number.
     ItemId,
     BoardId,
     SprintId,

@@ -2,26 +2,21 @@ use jiff::Timestamp;
 
 use crate::{BoardId, FieldId, SprintId, StatusId, Text};
 
-/// A board as it is set up in Jira, without its items.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Board {
     pub id: BoardId,
     pub name: Text,
     pub columns: Vec<Column>,
     pub estimate: Estimate,
-    /// The field that marks an item as blocked.
-    pub flag: Option<FieldId>,
+    pub flag_field: Option<FieldId>,
+    pub sprint_field: Option<FieldId>,
     pub filter_jql: Option<String>,
-    /// Empty if the board doesn't use sprints.
     pub sprints: Option<Sprints>,
     pub backlog: bool,
-    /// Whether people can change the order. A board can also be sorted by
-    /// something else, such as the priority.
-    pub ranked: bool,
+    pub order_can_change: bool,
 }
 
 impl Board {
-    /// The column that shows this status. Jira can leave a status out.
     pub fn column_of(&self, status: &StatusId) -> Option<usize> {
         self.columns
             .iter()
@@ -35,7 +30,6 @@ impl Board {
             .find(|status| status.id == *id)
     }
 
-    /// The sprint on screen. Of several, it is the one that started first.
     pub fn running_sprint(&self) -> Option<&Sprint> {
         self.sprints
             .as_ref()?
@@ -58,7 +52,6 @@ pub struct Status {
     pub group: Group,
 }
 
-/// Jira puts every status in one of these, whatever its name is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Group {
     ToDo,
@@ -66,11 +59,9 @@ pub enum Group {
     Done,
 }
 
-/// What the board counts.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Estimate {
     None,
-    /// Jira keeps points in a field that differs per site.
     Points(FieldId),
     Hours,
 }
@@ -90,7 +81,6 @@ pub struct Sprint {
     pub end: Option<Timestamp>,
 }
 
-/// What I may do in a project.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rights {
     pub move_items: bool,
@@ -138,11 +128,12 @@ mod tests {
                 },
             ],
             estimate: Estimate::None,
-            flag: None,
+            flag_field: None,
+            sprint_field: None,
             filter_jql: None,
             sprints,
             backlog: true,
-            ranked: true,
+            order_can_change: true,
         }
     }
 

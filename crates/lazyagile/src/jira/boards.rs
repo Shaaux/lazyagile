@@ -126,6 +126,25 @@ struct SiteField {
     #[serde(default)]
     name: String,
     untranslated_name: Option<String>,
+    #[serde(default)]
+    schema: FieldSchema,
+}
+
+#[derive(Default, Deserialize)]
+struct FieldSchema {
+    #[serde(default)]
+    custom: String,
+}
+
+impl SiteField {
+    fn is_flag(&self) -> bool {
+        self.untranslated_name.as_ref().unwrap_or(&self.name) == "Flagged"
+    }
+
+    /// A site can have a field of its own that is also called "Sprint".
+    fn is_sprint(&self) -> bool {
+        self.schema.custom == "com.pyxis.greenhopper.jira:gh-sprint"
+    }
 }
 
 #[derive(Deserialize)]
@@ -165,13 +184,14 @@ impl Jira {
 
     pub async fn board(&self, id: &BoardId) -> Result<Board, JiraError> {
         let path = format!("/rest/agile/1.0/board/{}/configuration", id.as_str());
-        let (configuration, statuses, features, flag) = tokio::join!(
+        let (configuration, statuses, features, special_fields) = tokio::join!(
             self.get::<Configuration>(&path, &[]),
             self.get::<Vec<RawStatus>>("/rest/api/3/status", &[]),
             self.features(id),
-            self.flag(),
+            self.flag_and_sprint_fields(),
         );
         let (configuration, features) = (configuration?, features?);
+        let (flag, sprint_field) = special_fields?;
         let (sprints, backlog, ranked) = tokio::join!(
             self.sprints_if_used(id, features.as_ref()),
             self.has_backlog(id, features.as_ref()),
@@ -183,11 +203,12 @@ impl Jira {
             name: Text::clean(&configuration.name),
             columns: columns(&configuration.column_config, &statuses?),
             estimate: estimate(configuration.estimation),
-            flag: flag?,
+            flag_field: flag,
+            sprint_field,
             filter_jql: filter.filter(|filter: &String| !filter.is_empty()),
             sprints: sprints?,
             backlog: backlog?,
-            ranked: ranked?,
+            order_can_change: ranked?,
         })
     }
 
@@ -232,12 +253,15 @@ impl Jira {
         })
     }
 
-    async fn flag(&self) -> Result<Option<FieldId>, JiraError> {
+    async fn flag_and_sprint_fields(
+        &self,
+    ) -> Result<(Option<FieldId>, Option<FieldId>), JiraError> {
         let fields: Vec<SiteField> = self.get("/rest/api/3/field", &[]).await?;
-        let flag = fields
-            .into_iter()
-            .find(|field| field.untranslated_name.as_ref().unwrap_or(&field.name) == "Flagged");
-        Ok(flag.map(|field| FieldId::new(field.id)))
+        let find = |is_wanted: fn(&SiteField) -> bool| {
+            let field = fields.iter().find(|field| is_wanted(field))?;
+            Some(FieldId::new(&field.id))
+        };
+        Ok((find(SiteField::is_flag), find(SiteField::is_sprint)))
     }
 
     /// Jira only answers this for boards that a team manages itself.

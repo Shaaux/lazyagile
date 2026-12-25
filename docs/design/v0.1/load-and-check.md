@@ -41,14 +41,14 @@ impl Jira {
     async fn items(&self, ids: &[ItemId], board: &Board) -> Result<Vec<Item>, JiraError>;    // up to 100
     async fn check(&self, board: &Board, known: &HashSet<ItemId>, changed_by_me: &[ItemId], minutes_back: u32) -> Result<Checked, JiraError>;
 }
-struct Checked { started: Instant, sprints: Option<Sprints>, order: Vec<ItemId>, items: Vec<Item> }
+struct Checked { started: Instant, sprints: Option<Sprints>, order: Vec<ItemId>, items: Vec<Item>, gone: Vec<ItemId> }
 
 enum Connection { Connecting, Live { checked: Instant }, Slowed { until: Instant }, Lost { since: Instant }, SignedOut }
 struct Cursor { item: Option<ItemId>, position: usize }
 ```
 
 - `minutes_back` goes back to the start of the last check that was used, or of loading, plus one. After ten minutes without a connection, it is therefore eleven or more. It counts back from now, because Jira searches in the time zone of my account and only to the minute.
-- `changed_by_me` are the items with a change that is saved or unclear. The app reads those directly, and asks Jira to bring its search up to date for them.
+- `changed_by_me` are the items with a change that is saved or unclear. The app reads those directly, and asks Jira to bring its search up to date for them. Those that Jira no longer gives are `gone`.
 - `known` includes the items that are still loading, so a check doesn't ask for them again.
 - An item only replaces a saved one if its `updated` isn't older.
 - The bottom line shows `Jira, 4s ago`, `Jira asked us to wait 20s` or `no connection, trying again`.

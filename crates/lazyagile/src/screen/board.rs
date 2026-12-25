@@ -63,12 +63,12 @@ fn head(board: &OpenBoard, now: &ZonedDateTime, area: Rect, buffer: &mut Buffer)
     put(buffer, area, 2, 1, line);
     let text = match board.loading() {
         Loading::Done => String::new(),
-        Loading::Numbers => "Loading the board".into(),
+        Loading::Order => "Loading the board".into(),
         Loading::Items(1) => "Loading the board, 1 item to go".into(),
         Loading::Items(many) => format!("Loading the board, {many} items to go"),
     };
     put(buffer, area, 2, 2, quiet(text));
-    let blocked = board.blocked();
+    let blocked = board.count_blocked();
     if blocked > 0 {
         let text = format!("{} {blocked} blocked", icon::BLOCKED);
         let text = Span::styled(text, Role::Blocked.style());
@@ -163,18 +163,22 @@ impl ColumnPicture<'_> {
         }
         let selected = here.then(|| self.board.cursor().position);
         let cells = usize::from(inside.width) - 3;
-        let cards: Vec<_> = (0..)
-            .zip(self.cards)
-            .map(|(place, card)| {
-                let selected = selected == Some(place);
-                card::rows(self.board, card, self.today, cells, selected)
+        let rows = |place| {
+            let card = self.cards.get(place);
+            card.map_or_default(|card| {
+                card::rows(self.board, card, self.today, cells, selected == Some(place))
             })
-            .collect();
-        let heights: Vec<_> = cards.iter().map(Vec::len).collect();
-        let (from, to) = cards_in_view(&heights, selected.unwrap_or(0), inside.height.into());
+        };
+        let height = |place| rows(place).len();
+        let (from, to) = cards_in_view(
+            self.cards.len(),
+            selected.unwrap_or(0),
+            inside.height.into(),
+            height,
+        );
         let mut y = 0;
-        for (place, rows) in cards.into_iter().enumerate().take(to).skip(from) {
-            for row in rows {
+        for place in from..to {
+            for row in rows(place) {
                 put_row(row, y, selected == Some(place), inside, buffer);
                 y += 1;
             }
@@ -209,7 +213,7 @@ impl ColumnPicture<'_> {
     }
 
     fn total(&self, short: bool) -> String {
-        let total = self.board.total(self.index);
+        let total = self.board.column_total(self.index);
         let items = total.items;
         match (total.estimate, &self.board.board.estimate) {
             _ if short => items.to_string(),
@@ -222,21 +226,25 @@ impl ColumnPicture<'_> {
     }
 }
 
-fn cards_in_view(heights: &[usize], selected: usize, room: usize) -> (usize, usize) {
-    let tall = |from: usize, to: usize| {
-        let cards = heights.get(from..to).unwrap_or_default();
-        cards.iter().map(|height| height + 1).sum::<usize>()
-    };
-    let end = selected + 1;
+/// Which cards to show, from one up to another. The selected one always
+/// fits, or at least its first lines do. Only the cards close to it are
+/// measured, because there can be thousands.
+fn cards_in_view(
+    count: usize,
+    selected: usize,
+    room: usize,
+    height: impl Fn(usize) -> usize,
+) -> (usize, usize) {
     // The empty line below the last card may fall off.
-    let from = (0..selected)
-        .find(|from| tall(*from, end) <= room + 1)
-        .unwrap_or(selected);
-    let to = (end..=heights.len())
-        .rev()
-        .find(|to| tall(from, *to) <= room + 1)
-        .unwrap_or(end);
-    (from, to)
+    let mut left = (room + 1).saturating_sub(height(selected) + 1);
+    let mut fits = |place: &usize| {
+        let rest = left.checked_sub(height(*place) + 1);
+        left = rest.unwrap_or(left);
+        rest.is_some()
+    };
+    let above = (0..selected).rev().take_while(&mut fits).count();
+    let below = (selected + 1..count).take_while(&mut fits).count();
+    (selected - above, selected + 1 + below)
 }
 
 fn put_row(row: Row, y: u16, selected: bool, area: Rect, buffer: &mut Buffer) {
@@ -297,13 +305,23 @@ mod tests {
 
     #[test]
     fn scrolls_only_as_far_as_needed() {
-        let heights = [3, 3, 3, 3];
+        let cards_in_view = |selected, room| cards_in_view(4, selected, room, |_| 3);
 
-        assert_eq!(cards_in_view(&heights, 0, 11), (0, 3));
-        assert_eq!(cards_in_view(&heights, 2, 11), (0, 3));
-        assert_eq!(cards_in_view(&heights, 2, 10), (1, 3));
-        assert_eq!(cards_in_view(&heights, 3, 11), (1, 4));
-        assert_eq!(cards_in_view(&heights, 1, 2), (1, 2));
-        assert_eq!(cards_in_view(&heights, 0, 100), (0, 4));
+        assert_eq!(cards_in_view(0, 11), (0, 3));
+        assert_eq!(cards_in_view(2, 11), (0, 3));
+        assert_eq!(cards_in_view(2, 10), (1, 3));
+        assert_eq!(cards_in_view(3, 11), (1, 4));
+        assert_eq!(cards_in_view(1, 2), (1, 2));
+        assert_eq!(cards_in_view(0, 100), (0, 4));
+    }
+
+    #[test]
+    fn a_tall_card_above_leaves_the_room_to_the_card_below() {
+        let heights = [5, 3, 2];
+
+        assert_eq!(
+            super::cards_in_view(3, 1, 8, |place| heights[place]),
+            (1, 3)
+        );
     }
 }

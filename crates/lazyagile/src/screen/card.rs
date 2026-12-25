@@ -29,7 +29,7 @@ pub fn rows(board: &OpenBoard, card: &Card, today: Date, cells: usize, selected:
     };
     let done = board.is_done(&item);
     let right = match &item.parent {
-        Some(parent) if item.is_subtask() && card.under.is_none() => {
+        Some(parent) if item.is_subtask() && card.parent_card.is_none() => {
             quiet(shorten_item_number(parent.number.as_str(), cells)).into()
         }
         _ => estimate(board, &item),
@@ -128,7 +128,7 @@ fn due(item: &Item, today: Date, done: bool) -> Option<Span<'static>> {
 }
 
 fn subtasks(board: &OpenBoard, item: &Item, cells: usize) -> Option<Line<'static>> {
-    let (done, all) = board.subtasks_done(item);
+    let (done, all) = board.count_done_subtasks(item);
     let what = if cells < NARROW_CARD {
         "done"
     } else {
@@ -169,7 +169,7 @@ mod tests {
     fn shown(item: Item, cells: usize, selected: bool) -> Vec<String> {
         let card = Card {
             item: item.id.clone(),
-            under: None,
+            parent_card: None,
         };
         let board = open(vec![item, subtask("8", "1", "done")]);
         let rows = rows(&board, &card, Date::constant(2026, 12, 24), cells, selected);

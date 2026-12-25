@@ -37,9 +37,10 @@ struct Text(String);          // text from others, without control characters
 
 struct Board {
     id: BoardId, name: Text, columns: Vec<Column>, estimate: Estimate,
-    flag: Option<FieldId>,        // the field that marks an item as blocked
+    flag_field: Option<FieldId>,  // the field that marks an item as blocked
+    sprint_field: Option<FieldId>,    // the field that holds the sprint of an item
     filter_jql: Option<String>,   // what a board without sprints shows, as a search in Jira's words
-    sprints: Option<Sprints>, backlog: bool, ranked: bool,
+    sprints: Option<Sprints>, backlog: bool, order_can_change: bool,
 }
 struct Column { name: Text, statuses: Vec<Status> }
 struct Status { id: StatusId, name: Text, group: Group }
@@ -50,13 +51,13 @@ struct Rights { move_items: bool, assign: bool, order: bool }
 
 struct Item {
     id: ItemId, number: Text, title: Text, kind: Kind, project: ProjectId, status: StatusId,
-    person: Option<Person>, parent: Option<Parent>, subtasks: Vec<ItemId>,
+    person: Option<Person>, parent: Option<Parent>, sprint: Option<SprintId>, subtasks: Vec<ItemId>,
     priority: Option<Priority>, due: Option<Date>, estimate: Option<f64>, labels: Vec<Text>,
     blocked: bool, comments: u32, updated: Timestamp,
 }
 
 // crate lazyagile
-struct OpenBoard { board: Board, rights: HashMap<ProjectId, Rights>, order: Vec<ItemId>, saved: HashMap<ItemId, Item>, pending: Vec<Pending>, cursor: Cursor, current_since: Instant }
+struct OpenBoard { board: Board, rights: HashMap<ProjectId, Rights>, order: Vec<ItemId>, saved: HashMap<ItemId, Item>, pending: Vec<Pending>, cursor: Cursor, up_to_date_since: Instant }
 struct Pending { change: Change, before: Before, progress: Progress }      // see move-items
 
 fn update(state: &mut State, message: Message) -> Vec<Task>;

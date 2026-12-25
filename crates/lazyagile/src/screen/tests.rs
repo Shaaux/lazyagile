@@ -102,7 +102,7 @@ fn columns(count: usize) -> OpenBoard {
 #[test]
 fn a_wide_window() {
     let mut board = open(items());
-    board.step_aside(1);
+    board.move_cursor_right(1);
 
     assert_snapshot!(picture(&state(Some(board), 120, 34)));
 }
@@ -110,7 +110,7 @@ fn a_wide_window() {
 #[test]
 fn the_smallest_window() {
     let mut board = open(items());
-    board.step_aside(1);
+    board.move_cursor_right(1);
 
     assert_snapshot!(picture(&state(Some(board), 60, 20)));
 }
@@ -144,7 +144,7 @@ fn no_sprint_is_running() {
 #[test]
 fn many_columns_scroll_to_the_side() {
     let mut board = columns(12);
-    board.step_aside(5);
+    board.move_cursor_right(5);
 
     assert_snapshot!(picture(&state(Some(board), 160, 20)));
 }
@@ -155,7 +155,7 @@ fn long_names_of_hidden_columns_are_cut() {
     for column in &mut board.board.columns {
         column.name = Text::clean("Waiting for somebody else");
     }
-    board.step_aside(4);
+    board.move_cursor_right(4);
     let screen = screen(&state(Some(board), 60, 20));
 
     let line = screen.lines().find(|line| line.contains('«'));
@@ -191,7 +191,7 @@ fn a_column_shows_its_points_when_they_fit() {
 fn many_cards_scroll_down() {
     let all = (1..=12).map(|id| item(&id.to_string(), "open")).collect();
     let mut board = open(all);
-    board.step(6);
+    board.move_cursor_down(6);
 
     assert_snapshot!(picture(&state(Some(board), 80, 24)));
 }
@@ -313,7 +313,7 @@ fn a_day_that_comes_close_changes_color() {
 #[test]
 fn a_subtask_that_stands_apart_names_its_item_on_the_narrowest_column() {
     let mut board = open(items());
-    board.step_aside(1);
+    board.move_cursor_right(1);
     let screen = screen(&state(Some(board), 60, 20));
 
     let done: Vec<_> = screen
@@ -339,7 +339,7 @@ fn an_estimate_beside_a_long_number_gets_a_line_of_its_own() {
 #[test]
 fn a_board_without_items_is_empty() {
     let mut board = OpenBoard::new(sample::board(), me(), Instant::now());
-    board.numbers_loaded(vec![]);
+    board.order_loaded(vec![]);
 
     let screen = screen(&state(Some(board), 80, 20));
 
@@ -370,7 +370,7 @@ fn a_board_that_is_still_loading_is_not_empty() {
     assert!(!before.contains("empty") && !before.contains("to go"));
 
     let mut board = OpenBoard::new(sample::board(), me(), Instant::now());
-    board.numbers_loaded(numbers.clone());
+    board.order_loaded(numbers.clone());
     let mut state = state(Some(board), 80, 20);
 
     let nothing_yet = screen(&state);
@@ -398,6 +398,6 @@ fn text_on_a_color_of_ours_has_a_color_of_ours_too() {
         assert!(colored.clone().count() > 80);
         assert!(colored.all(|cell| cell.fg != Color::Reset), "{column}");
         board = state.board.unwrap();
-        board.step_aside(1);
+        board.move_cursor_right(1);
     }
 }

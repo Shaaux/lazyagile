@@ -2,21 +2,19 @@ use std::collections::HashMap;
 
 use crate::StatusId;
 
-/// Which moves a project allows, as far as I may see them.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Workflow {
     /// From and to. Without a from, the move is allowed from every status.
     pub moves: Vec<(Option<StatusId>, StatusId)>,
 }
 
-/// The status to move to first, on the shortest way from one status to
-/// another. That is the other one itself if there is a direct move, and
-/// `None` if there is no way.
-pub fn first_stop(workflow: &Workflow, from: &StatusId, to: &StatusId) -> Option<StatusId> {
-    // The first stop on the way to every status we reached so far.
+pub fn first_status_on_the_way(
+    workflow: &Workflow,
+    from: &StatusId,
+    to: &StatusId,
+) -> Option<StatusId> {
     let mut reached: HashMap<&StatusId, &StatusId> = HashMap::new();
     let mut here = vec![from];
-    // Every round is one move further, and no way needs more moves than exist.
     for _ in &workflow.moves {
         let mut next = Vec::new();
         for (start, end) in &workflow.moves {
@@ -26,7 +24,6 @@ pub fn first_stop(workflow: &Workflow, from: &StatusId, to: &StatusId) -> Option
             else {
                 continue;
             };
-            // Going back to the start is never on the shortest way.
             if end != from && !reached.contains_key(end) {
                 let first = reached.get(start).copied().unwrap_or(end);
                 reached.insert(end, first);
@@ -56,7 +53,7 @@ mod tests {
     }
 
     fn stop(moves: &[(&str, &str)], from: &str, to: &str) -> Option<String> {
-        first_stop(&workflow(moves), &StatusId::new(from), &StatusId::new(to))
+        first_status_on_the_way(&workflow(moves), &StatusId::new(from), &StatusId::new(to))
             .map(|status| status.as_str().to_owned())
     }
 

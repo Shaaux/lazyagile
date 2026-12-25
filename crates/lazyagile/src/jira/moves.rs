@@ -536,7 +536,7 @@ fn field(id: &str, raw: &RawField, on_move: bool) -> Field {
         id: FieldId::new(id),
         name: Text::clean(&raw.name),
         kind: field_kind(raw),
-        on_move,
+        sent_with_move: on_move,
     }
 }
 
