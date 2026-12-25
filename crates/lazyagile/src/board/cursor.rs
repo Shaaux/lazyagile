@@ -37,7 +37,7 @@ impl OpenBoard {
         let cards = self.cards();
         let item = self.cursor.item.as_ref();
         let found = cards.iter().enumerate().find_map(|(column, cards)| {
-            let position = cards.iter().position(|card| Some(&card.item) == item)?;
+            let position = cards.iter().position(|card| Some(card) == item)?;
             Some((column, position))
         });
         if let Some((column, position)) = found {
@@ -53,7 +53,7 @@ impl OpenBoard {
         let here = cards.get(column).map_or_default(Vec::as_slice);
         let position = position.min(here.len().saturating_sub(1));
         self.cursor = Cursor {
-            item: here.get(position).map(|card| card.item.clone()),
+            item: here.get(position).cloned(),
             column,
             position,
         };

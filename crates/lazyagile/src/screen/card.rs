@@ -1,10 +1,10 @@
 use jiff::civil::Date;
 use ratatui::text::{Line, Span};
-use rules::{Estimate, Item};
+use rules::{Estimate, Item, ItemId};
 
 use super::text::{cut, day_name, days_between, shorten_item_number, trimmed_number, width, wrap};
 use super::{bold, quiet};
-use crate::board::{Card, OpenBoard};
+use crate::board::OpenBoard;
 use crate::theme::{Role, icon, kind_icon, priority_icon};
 
 const NARROW_CARD: usize = 20;
@@ -23,13 +23,13 @@ impl Row {
     }
 }
 
-pub fn rows(board: &OpenBoard, card: &Card, today: Date, cells: usize, selected: bool) -> Vec<Row> {
-    let Some(item) = board.shown(&card.item) else {
+pub fn rows(board: &OpenBoard, id: &ItemId, today: Date, cells: usize, selected: bool) -> Vec<Row> {
+    let Some(item) = board.shown(id) else {
         return Vec::new();
     };
     let done = board.is_done(&item);
     let right = match &item.parent {
-        Some(parent) if item.is_subtask() && card.parent_card.is_none() => {
+        Some(parent) if item.is_subtask() => {
             quiet(shorten_item_number(parent.number.as_str(), cells)).into()
         }
         _ => estimate(board, &item),
@@ -172,18 +172,15 @@ fn last_line(board: &OpenBoard, item: &Item, cells: usize) -> Row {
 
 #[cfg(test)]
 mod tests {
-    use rules::{ItemId, Text};
+    use rules::Text;
 
     use super::*;
     use crate::board::sample::{item, open, subtask};
 
     fn shown(item: Item, cells: usize, selected: bool) -> Vec<String> {
-        let card = Card {
-            item: item.id.clone(),
-            parent_card: None,
-        };
+        let id = item.id.clone();
         let board = open(vec![item, subtask("8", "1", "done")]);
-        let rows = rows(&board, &card, Date::constant(2026, 12, 24), cells, selected);
+        let rows = rows(&board, &id, Date::constant(2026, 12, 24), cells, selected);
         let line = |row: Row| format!("{}|{}", row.left, row.right);
         rows.into_iter().map(line).collect()
     }
@@ -209,6 +206,17 @@ mod tests {
         // One cell stays empty before the estimate.
         assert_eq!(first(width(&all)), all);
         assert!(!first(width(&all) - 1).contains("blocked"));
+    }
+
+    #[test]
+    fn a_subtask_names_its_item_also_right_below_it() {
+        let board = open(vec![item("1", "doing"), subtask("8", "1", "doing")]);
+        let below_its_item = &board.cards()[1][1];
+        let today = Date::constant(2026, 12, 24);
+
+        let rows = rows(&board, below_its_item, today, 40, false);
+
+        assert_eq!(rows[0].right.to_string(), "LA-1");
     }
 
     #[test]

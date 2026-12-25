@@ -9,7 +9,7 @@ use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
-pub use cards::{Card, Total};
+pub use cards::Total;
 pub use check::Checked;
 pub use cursor::Cursor;
 pub use pending::{Before, ChangeId, Pending, Progress};

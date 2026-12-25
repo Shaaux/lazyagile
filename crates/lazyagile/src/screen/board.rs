@@ -4,12 +4,12 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Widget};
-use rules::{Column, Estimate, Sprint};
+use rules::{Column, Estimate, ItemId, Sprint};
 
 use super::card::{self, Row};
 use super::text::{cut, day_name, days_between, trimmed_number, width};
 use super::{WIDE_WINDOW, bold, highlight, key, put, put_right, quiet};
-use crate::board::{Card, Loading, OpenBoard};
+use crate::board::{Loading, OpenBoard};
 use crate::state::State;
 use crate::theme::{Role, icon};
 
@@ -140,7 +140,7 @@ fn hidden_columns(all: &[Column], shown: &[(usize, u16)], area: Rect, buffer: &m
 struct ColumnPicture<'a> {
     board: &'a OpenBoard,
     column: &'a Column,
-    cards: &'a [Card],
+    cards: &'a [ItemId],
     index: usize,
     today: Date,
 }

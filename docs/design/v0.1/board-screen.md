@@ -19,7 +19,7 @@ tags: [design, design-note]
 There is no diagram, because this only turns the state into a picture.
 
 ## Design
-- **Column**: an item is in the column that has its status. Items keep Jira's order. A subtask follows its item if both are in the same column. Otherwise it stands below the other cards, with its item's number.
+- **Column**: an item is in the column that has its status. Items keep Jira's order. A subtask follows its item if both are in the same column. Otherwise it stands below the other cards. Either way its card names its item.
 - **Width**: a column is at least 19 characters wide, and 29 from 110 characters on. The rest is to the side, and the line above names it.
 - **`z`** hides or shows subtasks until I quit.
 - **No running sprint**: the board says so, and that a sprint is started in Jira. From v0.3 it names our own key. Boards without sprints never show this.
@@ -29,10 +29,8 @@ There is no diagram, because this only turns the state into a picture.
 
 ### Interfaces
 ```rust
-struct Card { item: ItemId, parent_card: Option<ItemId> }       // parent_card: its item, if that is in the same column
-
 /// One list of cards per column, in order.
-fn cards(board: &OpenBoard, subtasks: bool) -> Vec<Vec<Card>>;
+fn cards(board: &OpenBoard, subtasks: bool) -> Vec<Vec<ItemId>>;
 fn column_total(board: &OpenBoard, column: usize) -> Total;      // items, and points or hours
 ```
 
@@ -46,7 +44,7 @@ Leave the width to the terminal and wrap the columns. Cards would then jump betw
 | Items and points per column | With points, hours and without estimates. Subtasks aren't counted | unit |
 | Everything on a card | A card with everything, and one with nothing | screen |
 | Without sprints | Everything that isn't in the backlog | unit |
-| Subtasks | Same column, another column, done, and hidden with `z` | unit |
+| Subtasks | Same column, another column, done, and hidden with `z`. Each names its item | unit |
 | No sprint is running | Message on a board with sprints, none on one without | screen |
 | Missing rights | Each right missing: bottom line, `?` and the message | unit |
 

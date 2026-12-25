@@ -5,12 +5,6 @@ use rules::{Estimate, Item, ItemId};
 
 use super::OpenBoard;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Card {
-    pub item: ItemId,
-    pub parent_card: Option<ItemId>,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Total {
     pub items: usize,
@@ -18,7 +12,7 @@ pub struct Total {
 }
 
 impl OpenBoard {
-    pub fn cards(&self) -> Vec<Vec<Card>> {
+    pub fn cards(&self) -> Vec<Vec<ItemId>> {
         let items = self.items_on_board();
         let subtasks = if self.subtasks_visible {
             self.subtasks_on_board(&items)
@@ -30,16 +24,13 @@ impl OpenBoard {
             .iter()
             .map(|item| (&item.id, self.column_of(item)))
             .collect();
-        let mut below: HashMap<&ItemId, Vec<Card>> = HashMap::new();
+        let mut below: HashMap<&ItemId, Vec<ItemId>> = HashMap::new();
         let mut apart = Vec::new();
         for subtask in &subtasks {
             let column = self.column_of(subtask);
             let parent = subtask.parent.as_ref().map(|parent| &parent.id);
             let beside = parent.filter(|parent| places.get(parent) == Some(&column));
-            let card = Card {
-                item: subtask.id.clone(),
-                parent_card: beside.cloned(),
-            };
+            let card = subtask.id.clone();
             match beside {
                 Some(parent) => below.entry(parent).or_default().push(card),
                 None => apart.push((column, card)),
@@ -52,11 +43,7 @@ impl OpenBoard {
         };
         for item in &items {
             let column = self.column_of(item);
-            let card = Card {
-                item: item.id.clone(),
-                parent_card: None,
-            };
-            add(column, card);
+            add(column, item.id.clone());
             for card in below.remove(&item.id).unwrap_or_default() {
                 add(column, card);
             }
@@ -135,13 +122,15 @@ mod tests {
     use super::*;
 
     fn columns(open: &OpenBoard) -> Vec<String> {
-        let name = |card: &Card| {
-            let mark = if card.parent_card.is_some() { "+" } else { "" };
-            format!("{mark}{}", card.item.as_str())
-        };
         open.cards()
             .iter()
-            .map(|cards| cards.iter().map(name).collect::<Vec<_>>().join(" "))
+            .map(|cards| {
+                cards
+                    .iter()
+                    .map(ItemId::as_str)
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            })
             .collect()
     }
 
@@ -176,7 +165,7 @@ mod tests {
             subtask("7", "elsewhere", "doing"),
         ]);
 
-        assert_eq!(columns(&open), ["", "1 +5 +4 2 7", "3 6"]);
+        assert_eq!(columns(&open), ["", "1 5 4 2 7", "3 6"]);
     }
 
     #[test]

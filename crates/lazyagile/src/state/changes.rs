@@ -142,9 +142,8 @@ pub fn move_past_neighbor(state: &mut State, side: Side) {
 }
 
 fn neighbor(open: &OpenBoard, item: &ItemId, side: Side) -> Option<ItemId> {
-    let column = open.cards().into_iter().nth(open.cursor().column)?;
+    let mut items = open.cards().into_iter().nth(open.cursor().column)?;
     let is_subtask = |id: &ItemId| open.last_from_jira(id).is_some_and(Item::is_subtask);
-    let mut items: Vec<_> = column.into_iter().map(|card| card.item).collect();
     items.retain(|id| !is_subtask(id));
     let position = items.iter().position(|id| id == item)?;
     let position = match side {
