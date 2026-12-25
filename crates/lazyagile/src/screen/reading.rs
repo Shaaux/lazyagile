@@ -4,15 +4,22 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::text::Line;
 
-use super::{bold, key, list_frame, middle_of_screen, put, quiet};
-use crate::keys::{KEYS, Place};
+use super::{bold, entries_of, key, list_frame, middle_of_screen, put, quiet};
+use crate::keys::Place;
 use crate::state::{State, Window};
 
 pub fn hidden_lines(state: &State) -> usize {
     let lines = match state.windows.last() {
-        Some(Window::Keys { .. }) => lines_of_keys().len(),
+        Some(Window::Keys { .. }) => lines_of_keys(state).len(),
         Some(Window::Account { .. }) => lines_of_account(state).len(),
-        None | Some(Window::Boards(_) | Window::SignIn(_) | Window::KeepInFile(_)) => 0,
+        None
+        | Some(
+            Window::Boards(_)
+            | Window::SignIn(_)
+            | Window::Move(_)
+            | Window::Form(_)
+            | Window::KeepInFile(_),
+        ) => 0,
     };
     let room = middle_of_screen(state.size).height.saturating_sub(2);
     lines.saturating_sub(usize::from(room))
@@ -27,14 +34,14 @@ pub fn draw(title: &str, lines: Vec<Line<'static>>, top: usize, area: Rect, buff
     }
 }
 
-pub fn lines_of_keys() -> Vec<Line<'static>> {
+pub fn lines_of_keys(state: &State) -> Vec<Line<'static>> {
     let mut lines = Vec::new();
     for place in Place::ALL {
         if !lines.is_empty() {
             lines.push(Line::default());
         }
         lines.push(bold(place.name()).into());
-        for entry in KEYS.iter().filter(|entry| entry.place == place) {
+        for entry in entries_of(state, place) {
             let keys: Vec<_> = entry.keys.iter().map(|(key, _)| *key).collect();
             lines.push(Line::from(vec![
                 key(format!("{:13}", keys.join(" "))),
@@ -111,11 +118,15 @@ pub fn lines_of_account(state: &State) -> Vec<Line<'static>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::keys::KEYS;
     use crate::state::sample::state;
 
     #[test]
     fn shows_every_key() {
-        let shown: Vec<_> = lines_of_keys().iter().map(ToString::to_string).collect();
+        let shown: Vec<_> = lines_of_keys(&state(60, 20))
+            .iter()
+            .map(ToString::to_string)
+            .collect();
 
         for entry in KEYS {
             assert!(
@@ -132,7 +143,7 @@ mod tests {
             state.windows = vec![Window::Keys { top: 0 }];
             hidden_lines(&state)
         };
-        let all = lines_of_keys().len();
+        let all = lines_of_keys(&state(60, 20)).len();
         let room = u16::try_from(all).unwrap() + 4 + 2;
 
         assert_eq!(
@@ -146,11 +157,11 @@ mod tests {
         let text_below_the_list = |top| {
             let area = Rect::new(0, 0, 60, 10);
             let mut buffer = Buffer::empty(area);
-            draw("", lines_of_keys(), top, area, &mut buffer);
+            draw("", lines_of_keys(&state(60, 20)), top, area, &mut buffer);
             let text = (1..58).map(|x| buffer[(x, 9)].symbol()).collect::<String>();
             text.trim_matches(['╰', '─', '╯', ' ']).to_owned()
         };
-        let last = lines_of_keys().len() - 8;
+        let last = lines_of_keys(&state(60, 20)).len() - 8;
 
         assert_eq!(text_below_the_list(0), format!("{last} more"));
         assert_eq!(text_below_the_list(2), format!("{} more", last - 2));

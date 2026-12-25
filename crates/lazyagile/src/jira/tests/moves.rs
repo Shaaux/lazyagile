@@ -5,7 +5,7 @@ use rules::{
 
 use super::*;
 use crate::board::sample;
-use crate::change::{Answer, Change, Field, FieldKind, Side, Target, Value as Answered};
+use crate::change::{Change, Field, FieldAnswer, FieldKind, Side, Target, Value as Answered};
 use crate::jira::{ChangeError, JiraError};
 
 const ITEM: &str = "/rest/api/3/issue/1";
@@ -67,7 +67,7 @@ fn field(id: &str, name: &str, kind: FieldKind, on_move: bool) -> Field {
     }
 }
 
-fn move_to(to: Target, answers: Vec<Answer>) -> Change {
+fn move_to(to: Target, answers: Vec<FieldAnswer>) -> Change {
     Change::Move {
         item: ItemId::new("1"),
         to,
@@ -159,7 +159,7 @@ async fn asks_only_for_what_i_did_not_answer() {
     let fields = json!({ "a": required("A", &text), "b": required("B", &text) });
     on_item(&server, json!([step("5", "done", &fields)])).await;
     on_values(&server, "b", json!({ "b": null })).await;
-    let answer = Answer {
+    let answer = FieldAnswer {
         field: field("a", "A", FieldKind::Line, true),
         value: Answered::Text("yes".into()),
     };
@@ -187,11 +187,11 @@ async fn sends_answers_with_the_move_or_before_it() {
     let body = json!({ "transition": { "id": "5" }, "fields": { "reason": "Shipped" } });
     let sent = on_post(&server, MOVES, body, json!({})).await;
     let answers = vec![
-        Answer {
+        FieldAnswer {
             field: field("reason", "Reason", FieldKind::Line, true),
             value: Answered::Text("Shipped".into()),
         },
-        Answer {
+        FieldAnswer {
             field: date(false),
             value: Answered::Text("2026-12-31".into()),
         },
@@ -274,7 +274,8 @@ async fn knows_what_kind_of_answer_a_field_needs() {
         "e": required("e", &json!({ "type": "user" })),
         "f": size,
         "g": parts,
-        "h": required("h", &json!({ "type": "option" }))
+        "h": required("h", &json!({ "type": "option" })),
+        "i": required("i", &json!({ "type": "user", "system": "assignee" }))
     });
     on_item(&server, json!([step("5", "done", &fields)])).await;
     let choice = |id: &str, name| crate::change::Choice {
@@ -303,6 +304,7 @@ async fn knows_what_kind_of_answer_a_field_needs() {
             FieldKind::OneOf(vec![choice("1", "Small"), choice("3", "Big")]),
             FieldKind::SeveralOf(vec![choice("2", "Web")]),
             FieldKind::Unsupported,
+            FieldKind::Assignee,
         ]
     );
 }
@@ -318,7 +320,7 @@ async fn sends_every_kind_of_answer_as_jira_wants_it() {
         ("d", FieldKind::SeveralOf(vec![]), chosen(&["1", "2"])),
         ("e", FieldKind::Person, chosen(&["ann"])),
     ];
-    let answers = answers.map(|(id, kind, value)| Answer {
+    let answers = answers.map(|(id, kind, value)| FieldAnswer {
         field: field(id, id, kind, false),
         value,
     });
@@ -506,7 +508,7 @@ async fn reads_the_workflow() {
 }
 
 fn move_with_date() -> Change {
-    let answer = Answer {
+    let answer = FieldAnswer {
         field: date(false),
         value: Answered::Text("2026-12-31".into()),
     };

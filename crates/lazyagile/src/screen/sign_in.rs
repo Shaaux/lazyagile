@@ -1,15 +1,13 @@
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
-use ratatui::style::{Modifier, Style};
-use ratatui::text::{Line, Span};
+use ratatui::text::Span;
 
-use super::text::{width, wrap};
-use super::{bold, frame, put, quiet};
+use super::text::wrap;
+use super::{bold, frame, in_the_middle, put, quiet, typing};
 use crate::state::{SignIn, Step};
 use crate::text_field::TextField;
 use crate::theme::Role;
 
-const WIDTH: u16 = 72;
 const HEIGHT: u16 = 16;
 const ANSWER_COLUMN: u16 = 15;
 
@@ -80,35 +78,8 @@ pub fn draw_question_about_file(area: Rect, buffer: &mut Buffer) {
     }
 }
 
-fn in_the_middle(area: Rect, height: u16) -> Rect {
-    let width = WIDTH.min(area.width - 2);
-    let height = height.min(area.height);
-    Rect {
-        x: area.x + (area.width - width) / 2,
-        y: area.y + (area.height - height) / 2,
-        width,
-        height,
-    }
-}
-
 fn hidden(field: &TextField) -> TextField {
     let dots = |text: &str| "•".repeat(text.chars().count());
     let (before, after) = field.parts();
     TextField::from_parts(dots(before), dots(after))
-}
-
-fn typing(field: &TextField, room: usize) -> Line<'static> {
-    let (before, after) = field.parts();
-    let mut before = before.to_owned();
-    while width(&before) + 2 > room && !before.is_empty() {
-        before.remove(0);
-    }
-    let mut after = after.chars();
-    let under = after.next().map_or(" ".into(), String::from);
-    let cursor = Style::new().add_modifier(Modifier::REVERSED);
-    Line::from(vec![
-        before.into(),
-        Span::styled(under, cursor),
-        after.collect::<String>().into(),
-    ])
 }

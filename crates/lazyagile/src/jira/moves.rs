@@ -7,7 +7,7 @@ use serde_json::{Map, Value as Json, json};
 
 use super::error::{self, Refusal};
 use super::{ChangeError, Jira, JiraError, RawPerson};
-use crate::change::{Answer, Change, Choice, Field, FieldKind, Side, Target, Value};
+use crate::change::{Change, Choice, Field, FieldAnswer, FieldKind, Side, Target, Value};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Moves {
@@ -20,6 +20,17 @@ pub struct Move {
     pub id: MoveId,
     pub to: StatusId,
     fields: Vec<MoveField>,
+}
+
+#[cfg(test)]
+impl Move {
+    pub fn for_test(to: StatusId) -> Self {
+        Self {
+            id: MoveId(String::new()),
+            to,
+            fields: Vec::new(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -248,7 +259,7 @@ impl Jira {
         &self,
         item: &ItemId,
         statuses: Vec<&StatusId>,
-        answers: &[Answer],
+        answers: &[FieldAnswer],
     ) -> Result<StatusId, ChangeError> {
         let now = self.moves(item).await?;
         if statuses.contains(&&now.status) {
@@ -284,7 +295,7 @@ impl Jira {
         &self,
         item: &ItemId,
         step: &Move,
-        answers: &[Answer],
+        answers: &[FieldAnswer],
     ) -> Result<(), ChangeError> {
         let open: Vec<_> = step
             .fields
@@ -319,7 +330,7 @@ impl Jira {
         &self,
         item: &ItemId,
         step: &Move,
-        answers: &[&Answer],
+        answers: &[&FieldAnswer],
     ) -> Result<(), ChangeError> {
         let path = format!("/rest/api/3/issue/{}", item.as_str());
         let body = json!({ "fields": values(answers) });
@@ -563,6 +574,7 @@ fn field_kind(raw: &RawField) -> FieldKind {
         ("string", _) => FieldKind::Line,
         ("number", _) => FieldKind::Number,
         ("date", _) => FieldKind::Date,
+        ("user", _) if raw.schema.system == "assignee" => FieldKind::Assignee,
         ("user", _) => FieldKind::Person,
         ("array", false) => FieldKind::SeveralOf(choices()),
         ("option" | "resolution" | "priority" | "version" | "component", false) => {
@@ -581,14 +593,14 @@ fn is_empty(value: Option<&Json>) -> bool {
     }
 }
 
-fn values(answers: &[&Answer]) -> Map<String, Json> {
+fn values(answers: &[&FieldAnswer]) -> Map<String, Json> {
     answers
         .iter()
         .map(|answer| (answer.field.id.as_str().to_owned(), value(answer)))
         .collect()
 }
 
-fn value(answer: &Answer) -> Json {
+fn value(answer: &FieldAnswer) -> Json {
     let ids = |ids: &[String], name: &str| {
         let ids = ids.iter().map(|id| json!({ name: id }));
         ids.collect::<Vec<_>>()
@@ -605,7 +617,7 @@ fn value(answer: &Answer) -> Json {
         (Value::Text(text), _) => json!(text),
         (Value::Number(number), _) => json!(number),
         (Value::Chosen(chosen), FieldKind::SeveralOf(_)) => json!(ids(chosen, "id")),
-        (Value::Chosen(chosen), FieldKind::Person) => {
+        (Value::Chosen(chosen), FieldKind::Person | FieldKind::Assignee) => {
             json!(ids(chosen, "accountId").first())
         }
         (Value::Chosen(chosen), _) => json!(ids(chosen, "id").first()),

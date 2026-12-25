@@ -5,7 +5,7 @@ pub enum Change {
     Move {
         item: ItemId,
         to: Target,
-        answers: Vec<Answer>,
+        answers: Vec<FieldAnswer>,
     },
     Rank {
         item: ItemId,
@@ -56,6 +56,7 @@ pub enum FieldKind {
     OneOf(Vec<Choice>),
     SeveralOf(Vec<Choice>),
     Person,
+    Assignee,
     Unsupported,
 }
 
@@ -66,7 +67,7 @@ pub struct Choice {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Answer {
+pub struct FieldAnswer {
     pub field: Field,
     pub value: Value,
 }

@@ -1,9 +1,10 @@
+use std::collections::HashMap;
 use std::time::Instant;
 
 use rules::{Group, ItemId, Person, SprintId, StatusId, Text};
 
 use super::OpenBoard;
-use crate::change::{Answer, Change, Field, Target};
+use crate::change::{Change, Field, FieldAnswer, FieldKind, Target};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ChangeId(u64);
@@ -14,6 +15,7 @@ pub struct Pending {
     pub change: Change,
     pub before: Before,
     pub progress: Progress,
+    pub failures: u32,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -47,8 +49,26 @@ impl OpenBoard {
     pub fn count_unsaved(&self) -> usize {
         self.pending
             .iter()
-            .filter(|pending| !matches!(pending.progress, Progress::Saved { .. }))
+            .filter(|pending| !is_saved(pending))
             .count()
+    }
+
+    pub fn has_unsaved_change(&self, item: &ItemId) -> bool {
+        self.pending
+            .iter()
+            .any(|pending| !is_saved(pending) && pending.change.item() == item)
+    }
+
+    pub fn numbers_of_changing_items(&self) -> HashMap<ItemId, Text> {
+        let items = self.pending.iter().map(|pending| pending.change.item());
+        items
+            .filter_map(|id| Some((id.clone(), self.last_from_jira(id)?.number.clone())))
+            .collect()
+    }
+
+    pub fn item_of_change(&self, id: ChangeId) -> Option<ItemId> {
+        let pending = self.pending.iter().find(|pending| pending.id == id)?;
+        Some(pending.change.item().clone())
     }
 
     pub fn add_change(&mut self, change: Change) -> ChangeId {
@@ -60,6 +80,7 @@ impl OpenBoard {
             change,
             before,
             progress: Progress::Waiting,
+            failures: 0,
         });
         self.keep_cursor_on_item();
         id
@@ -122,6 +143,13 @@ impl OpenBoard {
         self.set(id, Progress::Unclear { since: now });
     }
 
+    pub fn count_failure(&mut self, id: ChangeId) -> u32 {
+        self.find(id).map_or(0, |pending| {
+            pending.failures += 1;
+            pending.failures
+        })
+    }
+
     pub fn send_again_later(&mut self, id: ChangeId) {
         self.set(id, Progress::Waiting);
     }
@@ -130,7 +158,7 @@ impl OpenBoard {
         self.set(id, Progress::Asking(message, fields));
     }
 
-    pub fn add_answers(&mut self, id: ChangeId, new: Vec<Answer>) {
+    pub fn add_answers(&mut self, id: ChangeId, new: Vec<FieldAnswer>) {
         let Some(pending) = self.find(id) else {
             return;
         };
@@ -145,11 +173,17 @@ impl OpenBoard {
         let Some(pending) = self.pending.iter().find(|pending| pending.id == id) else {
             return;
         };
-        let (Change::Move { item, .. }, Before::Status(before)) =
+        let (Change::Move { item, answers, .. }, Before::Status(before)) =
             (&pending.change, &pending.before)
         else {
             return;
         };
+        if answers
+            .iter()
+            .any(|answer| answer.field.kind == FieldKind::Assignee)
+        {
+            return;
+        }
         let group = |id: &StatusId| self.board.status(id).map(|status| status.group);
         let Some(shown) = self.status_after(id) else {
             return;
@@ -415,7 +449,7 @@ mod tests {
             kind: FieldKind::Line,
             sent_with_move: true,
         };
-        let answer = |id: &str, text: &str| Answer {
+        let answer = |id: &str, text: &str| FieldAnswer {
             field: field(id),
             value: Value::Text(text.into()),
         };
@@ -450,4 +484,28 @@ mod tests {
     }
 
     use rules::Item;
+
+    #[test]
+    fn who_was_filled_in_for_the_move_keeps_the_item() {
+        let assignee = FieldAnswer {
+            field: Field {
+                id: FieldId::new("assignee"),
+                name: Text::clean("Assignee"),
+                kind: FieldKind::Assignee,
+                sent_with_move: true,
+            },
+            value: Value::Chosen(vec!["mira".into()]),
+        };
+        let mut open = open(vec![item("1", "open")]);
+        let id = open.add_change(Change::Move {
+            item: ItemId::new("1"),
+            to: Target::Column(1),
+            answers: vec![assignee],
+        });
+        open.start_sending();
+
+        open.mark_saved(id, None, Instant::now());
+
+        assert_eq!(open.pending().len(), 1);
+    }
 }
