@@ -1,5 +1,14 @@
 # https://embarkstudios.github.io/cargo-deny/
 
+[graph]
+# What we release for. Packages for other systems never end up in the app.
+targets = [
+    "x86_64-unknown-linux-musl",
+    "aarch64-unknown-linux-musl",
+    "x86_64-apple-darwin",
+    "aarch64-apple-darwin",
+]
+
 [advisories]
 yanked = "deny"
 

@@ -1,5 +1,3 @@
-//! The cursor stays on an item, not on a place.
-
 use rules::ItemId;
 
 use super::OpenBoard;
@@ -8,7 +6,6 @@ use super::OpenBoard;
 pub struct Cursor {
     pub item: Option<ItemId>,
     pub column: usize,
-    /// Where the item was, for when it disappears.
     pub position: usize,
 }
 
@@ -17,30 +14,26 @@ impl OpenBoard {
         &self.cursor
     }
 
-    /// Goes some cards down, or up.
-    pub fn step(&mut self, cards: isize) {
+    pub fn move_cursor_down(&mut self, cards: isize) {
         let position = self.cursor.position.saturating_add_signed(cards);
         self.go(self.cursor.column, position);
     }
 
-    /// Goes some columns to the right, or left.
-    pub fn step_aside(&mut self, columns: isize) {
+    pub fn move_cursor_right(&mut self, columns: isize) {
         let last = self.board.columns.len().saturating_sub(1);
         let column = self.cursor.column.saturating_add_signed(columns).min(last);
         self.go(column, self.cursor.position);
     }
 
-    pub fn go_to_first(&mut self) {
+    pub fn move_cursor_to_first(&mut self) {
         self.go(self.cursor.column, 0);
     }
 
-    pub fn go_to_last(&mut self) {
+    pub fn move_cursor_to_last(&mut self) {
         self.go(self.cursor.column, usize::MAX);
     }
 
-    /// Finds the item again after something on the board changed. If it is
-    /// gone, the cursor goes to the item that took its place, or the last one.
-    pub(super) fn follow(&mut self) {
+    pub(super) fn keep_cursor_on_item(&mut self) {
         let cards = self.cards();
         let item = self.cursor.item.as_ref();
         let found = cards.iter().enumerate().find_map(|(column, cards)| {
@@ -66,9 +59,13 @@ impl OpenBoard {
         };
     }
 
+    pub fn shows_subtasks(&self) -> bool {
+        self.subtasks_visible
+    }
+
     pub fn show_subtasks(&mut self, show: bool) {
-        self.subtasks = show;
-        self.follow();
+        self.subtasks_visible = show;
+        self.keep_cursor_on_item();
     }
 }
 
@@ -96,15 +93,15 @@ mod tests {
             item("3", "open"),
         ]);
 
-        open.step(1);
+        open.move_cursor_down(1);
         assert_eq!(at(&open), ("2", 0, 1));
-        open.step(5);
+        open.move_cursor_down(5);
         assert_eq!(at(&open), ("3", 0, 2));
-        open.step(-9);
+        open.move_cursor_down(-9);
         assert_eq!(at(&open), ("1", 0, 0));
-        open.go_to_last();
+        open.move_cursor_to_last();
         assert_eq!(at(&open), ("3", 0, 2));
-        open.go_to_first();
+        open.move_cursor_to_first();
         assert_eq!(at(&open), ("1", 0, 0));
     }
 
@@ -115,25 +112,24 @@ mod tests {
             item("2", "open"),
             item("3", "done"),
         ]);
-        open.step(1);
+        open.move_cursor_down(1);
 
-        open.step_aside(1);
+        open.move_cursor_right(1);
         assert_eq!(at(&open), ("none", 1, 0));
-        open.step_aside(1);
+        open.move_cursor_right(1);
         assert_eq!(at(&open), ("3", 2, 0));
-        open.step_aside(1);
+        open.move_cursor_right(1);
         assert_eq!(at(&open), ("3", 2, 0));
-        open.step_aside(-9);
+        open.move_cursor_right(-9);
         assert_eq!(at(&open), ("1", 0, 0));
     }
 
     #[test]
     fn follows_the_item_to_another_place_and_column() {
         let mut open = open(vec![item("1", "open"), item("2", "open")]);
-        open.step(1);
+        open.move_cursor_down(1);
 
-        open.numbers_loaded(vec![ItemId::new("2"), ItemId::new("1")]);
-        open.follow();
+        open.order_loaded(vec![ItemId::new("2"), ItemId::new("1")]);
         assert_eq!(at(&open), ("2", 0, 0));
 
         open.items_loaded(&[ItemId::new("2")], vec![item("2", "done")]);
@@ -147,26 +143,24 @@ mod tests {
             item("2", "open"),
             item("3", "open"),
         ]);
-        open.step(1);
+        open.move_cursor_down(1);
 
-        open.numbers_loaded(vec![ItemId::new("1"), ItemId::new("3")]);
-        open.follow();
+        open.order_loaded(vec![ItemId::new("1"), ItemId::new("3")]);
         assert_eq!(at(&open), ("3", 0, 1));
 
-        open.numbers_loaded(vec![ItemId::new("1")]);
-        open.follow();
+        open.order_loaded(vec![ItemId::new("1")]);
         assert_eq!(at(&open), ("1", 0, 0));
     }
 
     #[test]
     fn leaves_a_subtask_that_gets_hidden() {
         let mut open = open(vec![item("1", "open"), subtask("2", "1", "open")]);
-        open.step(1);
+        open.move_cursor_down(1);
         assert_eq!(at(&open).0, "2");
 
         open.show_subtasks(false);
 
         assert_eq!(at(&open), ("1", 0, 0));
-        assert!(!open.subtasks);
+        assert!(!open.shows_subtasks());
     }
 }

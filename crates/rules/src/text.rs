@@ -1,12 +1,9 @@
 use std::fmt;
 
-/// Text that someone else wrote. It can only be made by removing everything
-/// that could control the terminal, so uncleaned text doesn't compile.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Text(String);
 
 impl Text {
-    /// Keeps the text on one line and removes control characters.
     pub fn clean(raw: &str) -> Self {
         let kept = raw.chars().filter_map(|char| match char {
             '\n' | '\t' | '\u{2028}' | '\u{2029}' => Some(' '),

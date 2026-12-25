@@ -1,5 +1,3 @@
-//! The board that is open: what Jira last sent, with my own changes on top.
-
 mod cards;
 mod check;
 mod cursor;
@@ -7,6 +5,7 @@ mod pending;
 #[cfg(test)]
 pub(crate) mod sample;
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
@@ -19,20 +18,26 @@ use rules::{Board, Item, ItemId, Person, ProjectId, Rights};
 
 use crate::change::{Change, Side, Target};
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Loading {
+    Order,
+    Items(usize),
+    Done,
+}
+
 #[derive(Debug)]
 pub struct OpenBoard {
     pub board: Board,
     pub me: Person,
     pub rights: HashMap<ProjectId, Rights>,
-    /// Whether subtasks have their own cards.
-    pub subtasks: bool,
+    subtasks_visible: bool,
+    order_known: bool,
     order: Vec<ItemId>,
     saved: HashMap<ItemId, Item>,
     pending: Vec<Pending>,
     cursor: Cursor,
     next_change: u64,
-    /// When the newest check or load that was used had started.
-    current_since: Instant,
+    up_to_date_since: Instant,
 }
 
 impl OpenBoard {
@@ -41,74 +46,118 @@ impl OpenBoard {
             board,
             me,
             rights: HashMap::new(),
-            subtasks: true,
+            subtasks_visible: true,
+            order_known: false,
             order: Vec::new(),
             saved: HashMap::new(),
             pending: Vec::new(),
             cursor: Cursor::default(),
             next_change: 0,
-            current_since: now,
+            up_to_date_since: now,
         }
     }
 
-    pub fn current_since(&self) -> Instant {
-        self.current_since
+    pub fn up_to_date_since(&self) -> Instant {
+        self.up_to_date_since
     }
 
-    /// An item as I should see it, my unsaved changes included.
     pub fn shown(&self, id: &ItemId) -> Option<Item> {
-        let mut item = self.saved.get(id)?.clone();
-        for change in self.changes_of(id) {
-            self.apply(change, &mut item);
+        self.shown_item(id).map(Cow::into_owned)
+    }
+
+    fn shown_item(&self, id: &ItemId) -> Option<Cow<'_, Item>> {
+        self.item_after(id, &self.pending)
+    }
+
+    fn item_after(&self, id: &ItemId, pending: &[Pending]) -> Option<Cow<'_, Item>> {
+        let mut item = Cow::Borrowed(self.saved.get(id)?);
+        for pending in pending.iter().filter(|other| other.change.item() == id) {
+            self.apply(&pending.change, item.to_mut());
         }
         Some(item)
     }
 
-    /// The order of the board as I should see it.
     pub fn shown_order(&self) -> Vec<ItemId> {
+        self.order_after(&self.pending)
+    }
+
+    fn order_after(&self, pending: &[Pending]) -> Vec<ItemId> {
+        let away: HashSet<_> = pending
+            .iter()
+            .filter_map(|pending| match &pending.change {
+                Change::Move { item, to, .. } if self.leaves_board(to) => Some(item),
+                Change::Move { .. } | Change::Rank { .. } | Change::AssignToMe { .. } => None,
+            })
+            .collect();
+        let parent_is_away = |id: &ItemId| {
+            let subtask = self.saved.get(id).filter(|item| item.is_subtask());
+            let parent = subtask.and_then(|item| item.parent.as_ref());
+            parent.is_some_and(|parent| away.contains(&parent.id))
+        };
+        let mut order = self.ranked_order(pending);
+        order.retain(|id| !away.contains(id) && !parent_is_away(id));
+        order
+    }
+
+    fn ranked_order(&self, pending: &[Pending]) -> Vec<ItemId> {
         let mut order = self.order.clone();
-        for pending in &self.pending {
+        for pending in pending {
             if let Change::Rank {
                 item,
                 next_to,
                 side,
             } = &pending.change
             {
-                place(&mut order, item, next_to, *side);
+                place_next_to(&mut order, item, next_to, *side);
             }
         }
-        order.retain(|id| !self.left_the_board(id));
         order
     }
 
-    /// What Jira last said about an item.
-    pub fn saved(&self, id: &ItemId) -> Option<&Item> {
+    pub fn last_from_jira(&self, id: &ItemId) -> Option<&Item> {
         self.saved.get(id)
     }
 
-    /// Takes the numbers of everything on the board, before the items arrive.
-    pub fn numbers_loaded(&mut self, order: Vec<ItemId>) {
-        self.order = order;
+    pub fn items(&self) -> impl Iterator<Item = &Item> {
+        self.saved.values()
     }
 
-    /// Takes the items that were asked for. An item that didn't come was
-    /// deleted in the meantime.
+    pub fn order_loaded(&mut self, order: Vec<ItemId>) {
+        self.order_known = true;
+        self.order = order;
+        self.keep_cursor_on_item();
+    }
+
+    pub fn loading(&self) -> Loading {
+        match self.missing_item_ids().len() {
+            _ if !self.order_known => Loading::Order,
+            0 => Loading::Done,
+            items => Loading::Items(items),
+        }
+    }
+
     pub fn items_loaded(&mut self, asked: &[ItemId], items: Vec<Item>) {
         let arrived: HashSet<_> = items.iter().map(|item| item.id.clone()).collect();
         for item in items {
-            self.save(item);
+            self.keep_if_newer(item);
         }
-        let gone = |id: &ItemId| asked.contains(id) && !arrived.contains(id);
-        self.order.retain(|id| !gone(id));
-        self.saved.retain(|id, _| !gone(id));
-        for item in self.saved.values_mut() {
-            item.subtasks.retain(|id| !gone(id));
-        }
-        self.follow();
+        let gone = asked.iter().filter(|id| !arrived.contains(id));
+        self.remove_items(&gone.cloned().collect());
+        self.keep_cursor_on_item();
     }
 
-    /// The items that belong on the board but didn't arrive yet.
-    pub fn missing(&self) -> Vec<ItemId> {
+    fn remove_items(&mut self, gone: &HashSet<ItemId>) {
+        if gone.is_empty() {
+            return;
+        }
+        self.order.retain(|id| !gone.contains(id));
+        self.saved.retain(|id, _| !gone.contains(id));
+        for item in self.saved.values_mut() {
+            item.subtasks.retain(|id| !gone.contains(id));
+        }
+    }
+
+    pub fn missing_item_ids(&self) -> Vec<ItemId> {
         let subtasks = self
             .order
             .iter()
@@ -123,19 +172,16 @@ impl OpenBoard {
             .collect()
     }
 
-    /// Everything that is on the board, also what is still loading.
-    pub fn known(&self) -> HashSet<ItemId> {
+    pub fn known_item_ids(&self) -> HashSet<ItemId> {
         self.order
             .iter()
             .chain(self.saved.keys())
             .cloned()
-            .chain(self.missing())
+            .chain(self.missing_item_ids())
             .collect()
     }
 
-    /// Keeps the newest version of an item. Answers can arrive in the wrong
-    /// order, so an older one is ignored.
-    fn save(&mut self, item: Item) {
+    fn keep_if_newer(&mut self, item: Item) {
         let newer = self
             .saved
             .get(&item.id)
@@ -145,20 +191,12 @@ impl OpenBoard {
         }
     }
 
-    fn changes_of(&self, id: &ItemId) -> impl Iterator<Item = &Change> {
-        self.pending
-            .iter()
-            .map(|pending| &pending.change)
-            .filter(move |change| change.item() == id)
-    }
-
     fn apply(&self, change: &Change, item: &mut Item) {
         match change {
             Change::Move {
                 to: Target::Column(column),
                 ..
             } => {
-                // Which status it gets is up to Jira. Until then, the first.
                 let there = self.board.column_of(&item.status) == Some(*column);
                 let first = self
                     .board
@@ -182,20 +220,7 @@ impl OpenBoard {
         }
     }
 
-    /// Whether I moved the item to another sprint or the backlog.
-    fn left_the_board(&self, id: &ItemId) -> bool {
-        let gone = |id: &ItemId| {
-            self.changes_of(id)
-                .any(|change| matches!(change, Change::Move { to, .. } if self.leads_away(to)))
-        };
-        let parent = self.saved.get(id).filter(|item| item.is_subtask());
-        gone(id)
-            || parent
-                .and_then(|item| item.parent.as_ref())
-                .is_some_and(|parent| gone(&parent.id))
-    }
-
-    fn leads_away(&self, to: &Target) -> bool {
+    fn leaves_board(&self, to: &Target) -> bool {
         match to {
             Target::Column(_) | Target::Status(_) => false,
             Target::Sprint(sprint) => {
@@ -206,8 +231,7 @@ impl OpenBoard {
     }
 }
 
-/// Puts an item directly before or after another one.
-fn place(order: &mut Vec<ItemId>, item: &ItemId, next_to: &ItemId, side: Side) {
+fn place_next_to(order: &mut Vec<ItemId>, item: &ItemId, next_to: &ItemId, side: Side) {
     if item == next_to || !order.contains(item) || !order.contains(next_to) {
         return;
     }
@@ -232,27 +256,31 @@ mod tests {
     #[test]
     fn asks_for_what_did_not_arrive_and_for_listed_subtasks() {
         let mut open = OpenBoard::new(board(), sample::me(), Instant::now());
-        open.numbers_loaded(ids(&["1", "2"]));
-        assert_eq!(open.missing(), ids(&["1", "2"]));
+        open.order_loaded(ids(&["1", "2"]));
+        assert_eq!(open.missing_item_ids(), ids(&["1", "2"]));
 
         let mut first = item("1", "open");
         first.subtasks = ids(&["3"]);
         open.items_loaded(&ids(&["1"]), vec![first]);
 
-        assert_eq!(open.missing(), ids(&["2", "3"]));
-        assert_eq!(open.known(), HashSet::from_iter(ids(&["1", "2", "3"])));
+        assert_eq!(open.missing_item_ids(), ids(&["2", "3"]));
+        assert_eq!(
+            open.known_item_ids(),
+            HashSet::from_iter(ids(&["1", "2", "3"]))
+        );
     }
 
     #[test]
     fn an_item_that_was_deleted_while_loading_is_not_asked_for_again() {
         let mut open = OpenBoard::new(board(), sample::me(), Instant::now());
-        open.numbers_loaded(ids(&["1", "2"]));
+        open.order_loaded(ids(&["1", "2"]));
         let mut first = item("1", "open");
-        first.subtasks = ids(&["3"]);
+        first.subtasks = ids(&["3", "4"]);
         open.items_loaded(&ids(&["1", "2"]), vec![first]);
-        open.items_loaded(&ids(&["3"]), vec![]);
+        assert_eq!(open.missing_item_ids(), ids(&["3", "4"]));
+        open.items_loaded(&ids(&["3", "4"]), vec![subtask("4", "1", "open")]);
 
-        assert_eq!(open.missing(), []);
+        assert_eq!(open.missing_item_ids(), []);
         assert_eq!(open.shown_order(), ids(&["1"]));
     }
 
@@ -274,7 +302,7 @@ mod tests {
     fn a_subtask_leaves_the_board_with_its_item() {
         let mut open = open(vec![item("1", "open"), subtask("2", "1", "doing")]);
 
-        open.change(Change::Move {
+        open.add_change(Change::Move {
             item: ItemId::new("1"),
             to: Target::Backlog,
             answers: vec![],
@@ -294,7 +322,7 @@ mod tests {
         ];
         for (item, next_to, side, expected) in cases {
             let mut order = ids(&["1", "2", "3"]);
-            place(&mut order, &ItemId::new(item), &ItemId::new(next_to), side);
+            place_next_to(&mut order, &ItemId::new(item), &ItemId::new(next_to), side);
             assert_eq!(order, ids(&expected), "{item} {side:?} {next_to}");
         }
     }
