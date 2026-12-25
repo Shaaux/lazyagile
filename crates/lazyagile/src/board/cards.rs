@@ -8,7 +8,18 @@ use super::OpenBoard;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Card {
     pub item: ItemId,
-    pub parent_card: Option<ItemId>,
+    pub subtasks: Vec<ItemId>,
+}
+
+impl Card {
+    pub fn items(&self) -> impl Iterator<Item = &ItemId> {
+        std::iter::once(&self.item).chain(&self.subtasks)
+    }
+}
+
+struct SubtaskPlaces<'a> {
+    on_card_of: HashMap<ItemId, Vec<Cow<'a, Item>>>,
+    on_own_card: Vec<Cow<'a, Item>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -19,50 +30,37 @@ pub struct Total {
 
 impl OpenBoard {
     pub fn cards(&self) -> Vec<Vec<Card>> {
-        let items = self.items_on_board();
-        let subtasks = if self.subtasks_visible {
-            self.subtasks_on_board(&items)
-        } else {
-            Vec::new()
-        };
-        let mut columns = vec![Vec::new(); self.board.columns.len()];
-        let places: HashMap<_, _> = items
-            .iter()
-            .map(|item| (&item.id, self.column_of(item)))
-            .collect();
-        let mut below: HashMap<&ItemId, Vec<Card>> = HashMap::new();
-        let mut apart = Vec::new();
-        for subtask in &subtasks {
-            let column = self.column_of(subtask);
-            let parent = subtask.parent.as_ref().map(|parent| &parent.id);
-            let beside = parent.filter(|parent| places.get(parent) == Some(&column));
-            let card = Card {
-                item: subtask.id.clone(),
-                parent_card: beside.cloned(),
-            };
-            match beside {
-                Some(parent) => below.entry(parent).or_default().push(card),
-                None => apart.push((column, card)),
+        let mut columns = self.cards_with_subtasks();
+        if !self.subtasks_visible {
+            let is_subtask =
+                |id: &ItemId| self.shown_item(id).is_some_and(|item| item.is_subtask());
+            for cards in &mut columns {
+                cards.retain(|card| !is_subtask(&card.item));
+                for card in cards {
+                    card.subtasks.clear();
+                }
             }
         }
-        let mut add = |column: Option<usize>, card| {
+        columns
+    }
+
+    fn cards_with_subtasks(&self) -> Vec<Vec<Card>> {
+        let items = self.items_on_board();
+        let mut subtasks = self.subtask_places(&items);
+        let mut columns = vec![Vec::new(); self.board.columns.len()];
+        for item in items.iter().chain(&subtasks.on_own_card) {
+            let mut on_card = subtasks.on_card_of.remove(&item.id).unwrap_or_default();
+            if self.is_done(item) {
+                on_card.retain(|subtask| !self.is_done(subtask));
+            }
+            let card = Card {
+                item: item.id.clone(),
+                subtasks: on_card.iter().map(|subtask| subtask.id.clone()).collect(),
+            };
+            let column = self.column_of(item);
             if let Some(cards) = column.and_then(|column| columns.get_mut(column)) {
                 cards.push(card);
             }
-        };
-        for item in &items {
-            let column = self.column_of(item);
-            let card = Card {
-                item: item.id.clone(),
-                parent_card: None,
-            };
-            add(column, card);
-            for card in below.remove(&item.id).unwrap_or_default() {
-                add(column, card);
-            }
-        }
-        for (column, card) in apart {
-            add(column, card);
         }
         columns
     }
@@ -80,22 +78,28 @@ impl OpenBoard {
     }
 
     pub fn count_blocked(&self) -> usize {
-        let items = self.items_on_board();
-        let subtasks = self.subtasks_on_board(&items);
-        let stuck = |item: &&Cow<'_, Item>| {
-            item.blocked && !self.is_done(item) && self.column_of(item).is_some()
-        };
-        items.iter().chain(&subtasks).filter(stuck).count()
+        self.cards_with_subtasks()
+            .iter()
+            .flatten()
+            .flat_map(Card::items)
+            .filter_map(|id| self.shown_item(id))
+            .filter(|item| item.blocked && !self.is_done(item))
+            .count()
     }
 
     pub fn count_done_subtasks(&self, item: &Item) -> (usize, usize) {
-        let done = item
-            .subtasks
-            .iter()
-            .filter_map(|id| self.shown_item(id))
-            .filter(|subtask| self.is_done(subtask))
-            .count();
-        (done, item.subtasks.len())
+        let is_part_of_item = |id: &&ItemId| match self.saved.get(*id) {
+            Some(subtask) => {
+                let parent = subtask.parent.as_ref();
+                subtask.is_subtask() && parent.is_some_and(|parent| parent.id == item.id)
+            }
+            None => item.subtasks.contains(id),
+        };
+        let known = item.subtasks.iter().chain(&self.order);
+        let subtasks: HashSet<_> = known.filter(is_part_of_item).collect();
+        let shown = subtasks.iter().filter_map(|id| self.shown_item(id));
+        let done = shown.filter(|subtask| self.is_done(subtask)).count();
+        (done, subtasks.len())
     }
 
     pub fn is_done(&self, item: &Item) -> bool {
@@ -110,6 +114,23 @@ impl OpenBoard {
             .filter_map(|id| self.shown_item(id))
             .filter(|item| !item.is_subtask())
             .collect()
+    }
+
+    fn subtask_places(&self, items: &[Cow<'_, Item>]) -> SubtaskPlaces<'_> {
+        let with_card = items.iter().filter(|item| self.column_of(item).is_some());
+        let with_card: HashSet<_> = with_card.map(|item| &item.id).collect();
+        let mut places = SubtaskPlaces {
+            on_card_of: HashMap::new(),
+            on_own_card: Vec::new(),
+        };
+        for subtask in self.subtasks_on_board(items) {
+            let parent = subtask.parent.as_ref().map(|parent| parent.id.clone());
+            match parent.filter(|parent| with_card.contains(parent)) {
+                Some(parent) => places.on_card_of.entry(parent).or_default().push(subtask),
+                None => places.on_own_card.push(subtask),
+            }
+        }
+        places
     }
 
     fn subtasks_on_board(&self, items: &[Cow<'_, Item>]) -> Vec<Cow<'_, Item>> {
@@ -136,8 +157,11 @@ mod tests {
 
     fn columns(open: &OpenBoard) -> Vec<String> {
         let name = |card: &Card| {
-            let mark = if card.parent_card.is_some() { "+" } else { "" };
-            format!("{mark}{}", card.item.as_str())
+            let subtasks: Vec<_> = card.subtasks.iter().map(ItemId::as_str).collect();
+            match subtasks.as_slice() {
+                [] => card.item.as_str().to_owned(),
+                _ => format!("{}({})", card.item.as_str(), subtasks.join(" ")),
+            }
         };
         open.cards()
             .iter()
@@ -165,18 +189,48 @@ mod tests {
     }
 
     #[test]
-    fn a_subtask_follows_its_item_or_stands_below_the_others() {
+    fn a_subtask_is_on_the_card_of_its_item_whatever_its_status_is() {
         let open = open(vec![
-            with_subtasks("1", "doing", &["5", "4", "6"]),
+            with_subtasks("1", "doing", &["6", "5", "4", "7"]),
             item("2", "doing"),
-            item("3", "done"),
             subtask("4", "1", "doing"),
-            subtask("5", "1", "testing"),
+            subtask("5", "1", "open"),
             subtask("6", "1", "done"),
-            subtask("7", "elsewhere", "doing"),
+            subtask("7", "1", "hidden"),
+            subtask("8", "2", "open"),
         ]);
 
-        assert_eq!(columns(&open), ["", "1 +5 +4 2 7", "3 6"]);
+        assert_eq!(columns(&open), ["", "1(6 5 4 7) 2(8)", ""]);
+    }
+
+    #[test]
+    fn an_item_that_is_done_lists_only_its_open_subtasks() {
+        let open = open(vec![
+            item("1", "done"),
+            subtask("2", "1", "done"),
+            subtask("3", "1", "doing"),
+            subtask("4", "1", "canceled"),
+        ]);
+
+        assert_eq!(columns(&open), ["", "", "1(3)"]);
+    }
+
+    #[test]
+    fn a_subtask_without_an_item_here_has_a_card_in_the_column_of_its_status() {
+        let without_item = Item {
+            parent: None,
+            ..subtask("4", "", "done")
+        };
+        let mut open = open(vec![
+            subtask("2", "elsewhere", "doing"),
+            item("1", "doing"),
+            with_subtasks("3", "hidden", &["5"]),
+            without_item,
+            subtask("6", "elsewhere", "hidden"),
+        ]);
+        open.items_loaded(&[ItemId::new("5")], vec![subtask("5", "3", "open")]);
+
+        assert_eq!(columns(&open), ["5", "1 2", "4"]);
     }
 
     #[test]
@@ -184,7 +238,7 @@ mod tests {
         let mut open = open(vec![with_subtasks("1", "doing", &["2"])]);
         open.items_loaded(&[ItemId::new("2")], vec![subtask("2", "1", "done")]);
 
-        assert_eq!(columns(&open), ["", "1", "2"]);
+        assert_eq!(columns(&open), ["", "1(2)", ""]);
     }
 
     #[test]
@@ -234,12 +288,14 @@ mod tests {
             item("3", "doing"),
             blocked(item("4", "done")),
             blocked(item("5", "hidden")),
+            blocked(subtask("6", "4", "open")),
+            blocked(subtask("7", "4", "done")),
         ]);
-        assert_eq!(open.count_blocked(), 2);
+        assert_eq!(open.count_blocked(), 3);
 
         open.show_subtasks(false);
 
-        assert_eq!(open.count_blocked(), 2);
+        assert_eq!(open.count_blocked(), 3);
     }
 
     #[test]
@@ -253,5 +309,18 @@ mod tests {
         let item = open.shown(&ItemId::new("1")).unwrap();
 
         assert_eq!(open.count_done_subtasks(&item), (2, 4));
+    }
+
+    #[test]
+    fn counts_a_new_subtask_before_its_item_lists_it_and_not_one_that_left() {
+        let open = open(vec![
+            with_subtasks("1", "doing", &["2"]),
+            subtask("2", "9", "done"),
+            subtask("3", "1", "done"),
+            subtask("4", "1", "doing"),
+        ]);
+        let item = open.shown(&ItemId::new("1")).unwrap();
+
+        assert_eq!(open.count_done_subtasks(&item), (1, 2));
     }
 }

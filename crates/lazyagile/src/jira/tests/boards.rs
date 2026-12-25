@@ -34,7 +34,8 @@ async fn set_up_with_filter(server: &MockServer, estimation: Value, jql: &str, s
     let statuses = json!([
         status("1", "Open", "new"),
         status("3", "Doing", "indeterminate"),
-        status("4", "Closed", "done")
+        status("4", "Closed", "done"),
+        status("5", "Canceled", "done")
     ]);
     on_get(server, "/rest/api/3/status", statuses).await;
     let fields = json!([
@@ -127,6 +128,9 @@ async fn reads_a_board_with_sprints() {
         .collect();
     // Jira didn't tell what status 99 is.
     assert_eq!(columns, [("To Do", 1), ("In Progress", 1), ("Done", 1)]);
+    let without_column = board.statuses_without_column.iter();
+    let without_column: Vec<_> = without_column.map(|status| status.name.as_str()).collect();
+    assert_eq!(without_column, ["Canceled"]);
     let groups: Vec<_> = board
         .columns
         .iter()

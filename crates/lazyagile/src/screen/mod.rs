@@ -9,6 +9,7 @@ mod item_card;
 mod menu;
 mod reading;
 mod sign_in;
+mod subtask;
 #[cfg(test)]
 mod tests;
 mod text;

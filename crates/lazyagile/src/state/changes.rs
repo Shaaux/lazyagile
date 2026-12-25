@@ -98,9 +98,11 @@ pub fn move_to_next_column(state: &mut State, columns: isize) {
     let Some(open) = &mut state.board else {
         return;
     };
-    let target = open.cursor().column.checked_add_signed(columns);
+    let from = open.board.column_of(&item.status);
+    let target = from.and_then(|index| index.checked_add_signed(columns));
     let column = target.and_then(|index| Some((index, open.board.columns.get(index)?)));
     let problem = match column {
+        None if from.is_none() => "Its status isn't in a column of this board. m moves it".into(),
         None => "There is no column on that side".into(),
         Some((_, column)) if column.statuses.is_empty() => {
             format!("{} has no status in Jira", column.name.as_str())
@@ -127,7 +129,7 @@ pub fn move_past_neighbor(state: &mut State, side: Side) {
     let problem = if !open.board.order_can_change {
         "This board isn't sorted by hand in Jira"
     } else if item.is_subtask() {
-        "A subtask follows its item"
+        "A subtask can't be placed from here yet"
     } else if let Some(next_to) = neighbor(open, &item.id, side) {
         open.add_change(Change::Rank {
             item: item.id,
