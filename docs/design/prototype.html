@@ -2304,21 +2304,17 @@ function mine(S) {
     ],
   }));
 }
-// Board: subtasks are cards of their own, right after their item when they share its column
 function column(S, i) {
   const d = S.d,
     id = colsOf(d)[i][0],
-    l = base(id),
-    inn = (k) => spot(d, k) === id,
-    subs = (k) => (S.fold ? [] : d.items[k].subs.filter(inn)),
-    top = d[l].filter(inn);
-  return [
-    ...top.flatMap((k) => [k, ...subs(k)]),
-    ...[...NOW.filter((q) => q !== l), l]
-      .flatMap((q) => d[q])
-      .filter((k) => !top.includes(k))
-      .flatMap(subs),
-  ];
+    ok = (k) => passes(S, k);
+  return d[base(id)]
+    .filter((k) => spot(d, k) === id)
+    .map((k) => {
+      const subs = S.fold ? [] : d.items[k].subs.filter((q) => ok(q) && (id !== 'done' || spot(d, q) !== 'done'));
+      return { k, subs, match: ok(k) || d.items[k].subs.some(ok) };
+    })
+    .filter((c) => c.match);
 }
 const look = (S) => Math.max(1, Math.min(S.look || 1, side(S.d).length)); // which planned sprint is beside the backlog
 function listOf(S, pane = S.pane[S.tab]) {
@@ -2335,7 +2331,9 @@ function listOf(S, pane = S.pane[S.tab]) {
           ? needsOf(d).map((n) => ({ t: 'need', n, k: n.key }))
           : d.feed.map((f) => ({ t: 'feed', f, k: (f[3] + f[4]).match(/[A-Z]+-\d+/)?.[0] }));
     case 1:
-      return ok(column(S, pane)).map(item);
+      return column(S, pane)
+        .flatMap((c) => [c.k, ...c.subs])
+        .map(item);
     case 2:
       if (pane) return side(d)[pane - 1] ? ok(d[side(d)[pane - 1]]).map(item) : [];
       if (flowing(d)) return ok(d.backlog).map(item);
@@ -2402,7 +2400,10 @@ const here = (S) => {
     : listOf(S)[at(S)];
 };
 const goTo = (S, k) => {
-  const i = listOf(S).findIndex((x) => x.k === k);
+  const l = listOf(S),
+    find = (q) => l.findIndex((x) => x.k === q),
+    itemOfHiddenSubtask = () => (S.tab === 1 && S.d.items[k] ? find(S.d.items[k].parent) : -1),
+    i = find(k) < 0 ? itemOfHiddenSubtask() : find(k);
   if (i >= 0) S.cur[slot(S)] = i;
 };
 
@@ -5260,19 +5261,25 @@ function several(S, key) {
     end = () => {
       S.sel = [];
     };
-  const go = (to, keep, note) => {
-    const want = note ? [] : all.filter((k) => wantsNote(S, k, to));
+  const moving = S.tab === 1 && top.length ? top : all;
+  const go = (to, keep, note, keys = moving) => {
+    const want = note ? [] : keys.filter((k) => wantsNote(S, k, to));
     if (want.length)
       return askNote(S, want, (t) => {
         S.sel = all.filter((k) => S.d.items[k]);
-        go(to, keep, t);
+        go(
+          to,
+          keep,
+          t,
+          keys.filter((k) => S.d.items[k]),
+        );
       });
     change(S, (q) => {
-      const ks = all.filter((k) => spot(q, k) !== to && !refused(q, k, to) && (!q.items[k].parent || isNow(to))),
+      const ks = keys.filter((k) => spot(q, k) !== to && !refused(q, k, to) && (!q.items[k].parent || isNow(to))),
         up = to === 'todo' || !isNow(to);
       let freed = '';
       if (!ks.length) {
-        S.toast = all.some((k) => refused(q, k, to) && spot(q, k) !== to)
+        S.toast = keys.some((k) => refused(q, k, to) && spot(q, k) !== to)
           ? "Jira doesn't let these go straight to Done. The rules of your board there decide that"
           : 'They are there already';
         return false;
@@ -5307,14 +5314,18 @@ function several(S, key) {
       return;
     }
     const row_ = S.tab === 1 ? colsOf(d).map(([l]) => l) : ['backlog', ...side(d)],
-      on = [...new Set(all.map((k) => row_.indexOf(spot(d, k))))],
+      on = [...new Set(moving.map((k) => row_.indexOf(spot(d, k))))],
       from = on.length === 1 && on[0] >= 0 ? on[0] : S.pane[S.tab];
     if (S.tab === 1) {
+      if (!top.length && on.length > 1) {
+        S.toast = 'These subtasks have different statuses. m gives them the same one';
+        return;
+      }
       const p = from + step;
       if (colsOf(d)[p]) {
-        S.pane[1] = p;
+        if (top.length) S.pane[1] = p;
         go(colsOf(d)[p][0], 1);
-        goTo(S, all[0]);
+        goTo(S, moving[0]);
       }
       return;
     }
@@ -5331,9 +5342,9 @@ function several(S, key) {
     if (!top.length && idle) return none();
     menu(
       S,
-      `Move ${n} to`,
+      `Move ${plural(moving.length, 'item')} to`,
       [
-        ...(idle ? [] : [['s', flowing(d) ? 'To do' : 'To do, this sprint', '', ''], ...colKeys(d, all)]),
+        ...(idle ? [] : [['s', flowing(d) ? 'To do' : 'To do, this sprint', '', ''], ...colKeys(d, moving)]),
         ...(top.length
           ? [
               ...d.plans.slice(0, 8).map((p, i) => {
@@ -6319,7 +6330,6 @@ function newSub(S, id) {
     const c = S.ov.findLast((o) => o.t === 'card');
     if (c && c.k === up) c.i = S.d.items[up].subs.length - 1;
     else if (!c) {
-      if (S.tab === 1 && !S.fold) S.pane[1] = 0;
       goTo(S, k);
     }
     if (here(S)?.k === k) S.toast += '. w gives it to someone';
@@ -7640,10 +7650,12 @@ function onKey_(S, key, ctrl) {
         step = key === 'L' ? 1 : -1;
       if (!k) return true;
       if (S.tab === 1) {
-        const p = S.pane[1] + step;
-        if (colsOf(S.d)[p]) {
-          S.pane[1] = p;
-          move(S, k, colsOf(S.d)[p][0]);
+        const cols = colsOf(S.d),
+          sub = !!S.d.items[k].parent,
+          p = (sub ? cols.findIndex(([l]) => l === spot(S.d, k)) : S.pane[1]) + step;
+        if (cols[p]) {
+          if (!sub) S.pane[1] = p;
+          move(S, k, cols[p][0]);
         }
       } else if (S.tab === 2) {
         const p = S.pane[2],
@@ -7679,7 +7691,15 @@ function onKey_(S, key, ctrl) {
         return true;
       }
       if (a && !own(a)) {
-        S.toast = `J and K order subtasks on the card of ${S.d.items[a.k].parent}`;
+        const o = l[i + step];
+        if (o && S.d.items[o.k].parent === S.d.items[a.k].parent) {
+          change(S, (d) => {
+            const q = d.items[d.items[a.k].parent].subs,
+              m = q.indexOf(a.k);
+            q.splice(q.indexOf(o.k), 0, ...q.splice(m, 1));
+          });
+          goTo(S, a.k);
+        }
         return true;
       }
       if (a && b) {
@@ -7740,16 +7760,17 @@ function onKey_(S, key, ctrl) {
       if (k) newSub(S, k);
       return true;
     }
-    case 'z':
+    case 'z': {
       if (S.tab !== 1) {
-        S.toast = 'z folds the subtasks on Board';
+        S.toast = 'z hides the subtasks on Board';
         return true;
       }
+      const on = here(S);
       S.fold = !S.fold;
-      S.toast = S.fold
-        ? 'Subtasks are folded into their items on the board. z shows them'
-        : 'Subtasks are cards of their own again';
+      if (on) goTo(S, on.k);
+      S.toast = S.fold ? 'Subtasks are hidden on the board. z shows them' : 'Each card shows its subtasks again';
       return true;
+    }
     case '/':
       S.ov.push({ t: 'prompt', find: 1, label: 'Find', text: '', i: 0 });
       return true;
@@ -8644,34 +8665,37 @@ function home(g, S) {
 
 // ---- 2 Board ----------------------------------------------------------------------------------
 const short = (l, n, w) => (l.length > n ? [...l.slice(0, n - 1), cut(l.slice(n - 1).join(' '), w)] : l);
-function cardLines(S, k, w, sel, done, small) {
+function cardLines(S, k, w, { sel, done, small, countSubtasks }) {
   // the card as lines: [left parts, right parts]
   const d = S.d,
     it = d.items[k],
     p = firstPr(d, k),
     bs = brOf(d, k),
     bare = openBr(d, k),
-    pt = [
-      it.parent ? it.parent : num(it.pts),
-      it.parent || (done && !sel) ? g_ : '',
-      it.parent || (done && !sel) ? 0 : 1,
-    ],
+    pt = [num(it.pts), done && !sel ? g_ : '', done && !sel ? 0 : 1],
     bl = blocked(d, k),
     by = bl && blockedBy(d, k);
   const mark = MARKED.includes(k) && [I.boxed, Y];
-  if (done && !sel)
-    return [
-      [[mark || [I[it.parent ? 'sub' : 'ok'], G], ' ', [k, g_]], [pt]],
-      [[[cut(it.title, w), g_]], []],
-    ];
+  const count = countSubtasks
+    ? [
+        [
+          [
+            [I.boxed + ' ', G],
+            [`${subsDone(d, k)} of ${it.subs.length}${small ? ' done' : ' subtasks'}`, g_],
+          ],
+          [],
+        ],
+      ]
+    : [];
+  if (done && !sel) return [[[mark || [I.ok, G], ' ', [k, g_]], [pt]], [[[cut(it.title, w), g_]], []], ...count];
   const o = [
       [
         [
-          mark || [I[it.parent ? 'sub' : done ? 'ok' : it.kind], done ? G : KIND[it.kind]],
+          mark || [I[done ? 'ok' : it.kind], done ? G : KIND[it.kind]],
           ' ',
           [k, sel ? '' : g_],
           ...(bl
-            ? ['  ', [I.block + (it.parent || small ? '' : ' blocked'), R]]
+            ? ['  ', [I.block + (small ? '' : ' blocked'), R]]
             : notes(d, k).length
               ? [[`  ${I.msg} ${notes(d, k).length}`, g_]]
               : []),
@@ -8704,14 +8728,7 @@ function cardLines(S, k, w, sel, done, small) {
       ]);
     if (bare.length > 3) o.push([[[`and ${bare.length - 3} more`, g_]], []]);
   }
-  if (sel && it.subs.length)
-    o.push([
-      [
-        [I.boxed + ' ', G],
-        [`${subsDone(d, k)} of ${it.subs.length}${small ? ' done' : ' subtasks'}`, g_],
-      ],
-      [],
-    ]);
+  o.push(...count);
   if (bl && !by) {
     const t = wrap(it.stuck, w),
       n = sel ? 4 : 2;
@@ -8744,6 +8761,73 @@ function cardLines(S, k, w, sel, done, small) {
   o.push([[who], right]);
   return o;
 }
+const SUBTASKS_WITHOUT_CURSOR = 4;
+function subLines(S, k, w, sel) {
+  const d = S.d,
+    small = w < 24,
+    it = d.items[k],
+    status = spot(d, k),
+    [, name, c] = colsOf(d).find(([l]) => l === status),
+    done = status === 'done',
+    bl = blocked(d, k),
+    by = bl && blockedBy(d, k),
+    soon = it.due && !done && dueIn(d, it) <= 1,
+    tag = [...(soon ? [[I.cal + ' ', dueColor(d, it)]] : []), [cut(name, Math.max(11, Math.floor(w * 0.4))), c || g_]],
+    room = w - 3 - (small ? 0 : tag.reduce((n, q) => n + len(q[0]), 0)),
+    mark = MARKED.includes(k) ? [I.boxed, Y] : bl ? [I.block, R] : done ? [I.ok, G] : [I.sub, small && c ? c : M],
+    head = (t, right) => [[mark, ' ', [t, done && !sel ? g_ : '', sel]], right];
+  if (!sel) return [head(cut(it.title, room), small ? [] : tag)];
+  const p = firstPr(d, k),
+    title = it.title.trim().replace(/\s+/g, ' '),
+    first = wrap(title, room)[0],
+    rest = title.slice(first.length).trim();
+  return [
+    head(first, small ? [] : tag),
+    ...wrap(rest, w - 2).map((t) => [['  ', [t, '', 1]], []]),
+    ...(small ? [[['  ', ...tag], []]] : []),
+    [['  ', [`${k}  ${it.who || 'nobody yet'}`, g_]], p.length && !small ? [[prName(p[0]), prState(p[0])[1]]] : []],
+    ...(it.due && !done ? [[['  ', [`${I.cal} due ${dueWord(d, it)}`, dueColor(d, it)]], []]] : []),
+    ...(bl ? [[['  ', [cut(by ? `by ${by}` : it.stuck, w - 2), R]], []]] : []),
+  ];
+}
+function wholeCard(S, { k, subs }, w, cursor, done, small) {
+  const d = S.d,
+    inside = cursor === k || subs.includes(cursor),
+    open = subs.filter((q) => spot(d, q) !== 'done'),
+    openFirst = [...open, ...subs.filter((q) => !open.includes(q))].slice(0, SUBTASKS_WITHOUT_CURSOR),
+    shown = inside ? subs : small ? [] : subs.filter((q) => openFirst.includes(q)),
+    all = d.items[k].subs.filter((q) => !done || spot(d, q) !== 'done'),
+    more = shown.length ? all.length - shown.length : 0,
+    lines = cardLines(S, k, w, {
+      sel: cursor === k || (inside && !small),
+      done,
+      small,
+      countSubtasks: !shown.length && all.length > 0,
+    }),
+    starts = [];
+  let from = 0,
+    to = lines.length;
+  for (const q of shown) {
+    const l = subLines(S, q, w, q === cursor);
+    starts.push(lines.length);
+    if (q === cursor) [from, to] = [lines.length, lines.length + l.length];
+    lines.push(...l);
+  }
+  if (more) lines.push([['  ', [`${plural(more, 'more subtask')}`, g_]], []]);
+  return { lines, from, to, inside, starts, more };
+}
+function fitCard({ lines, from, to, inside, starts, more }, rows, small) {
+  if (lines.length <= rows) return { lines, from, to: inside ? to : 0 };
+  const skip = inside ? Math.min(from, Math.max(0, to - rows + 1)) : 0,
+    below = starts.filter((n) => n >= skip + rows - 1).length + more,
+    cutOff = lines.length - skip > rows && below > 0,
+    mark = [['  ', [small ? `${below} more` : plural(below, 'more subtask'), g_]], []];
+  return {
+    lines: cutOff ? [...lines.slice(skip, skip + rows - 1), mark] : lines.slice(skip, skip + rows),
+    from: from - skip,
+    to: inside ? to - skip : 0,
+  };
+}
 function board(g, S) {
   const d = S.d;
   sprintHead(g, d);
@@ -8757,7 +8841,7 @@ function board(g, S) {
     [S.filter ? ' changes it' : ' filters', g_],
   );
   let x = 0;
-  const nb = ['todo', 'prog', 'review']
+  const nb = ['todo', 'prog', 'review', 'done']
       .flatMap((l) => d[l])
       .flatMap((k) => [k, ...d.items[k].subs])
       .filter((k) => blocked(d, k)).length,
@@ -8803,22 +8887,27 @@ function board(g, S) {
     if (i < left || i >= left + N) return;
     const f = S.pane[1] === i,
       w = CW + (f ? wider : 0),
-      ks = listOf(S, i).map((z) => z.k),
-      s = at(S, i);
+      col = column(S, i),
+      ks = col.map((z) => z.k),
+      cursor = f ? (listOf(S, i)[at(S, i)] || {}).k : '',
+      s = Math.max(
+        0,
+        col.findIndex((z) => z.k === cursor || z.subs.includes(cursor)),
+      );
     const cap = d.now.idle ? 0 : capOf(d, l),
       n = inCol(d, l);
     g.box(x, 5, w, bot - 4, name, cap ? '' : small ? String(ks.length) : `${ks.length}, ${pts(d, ks)} pts`, f, c);
     if (cap) g.right(x + w - 2, 5, [small ? ` ${n}/${cap} ` : ` ${n} of ${cap} `, n > cap ? R : g_, n > cap]);
-    const cards = ks.map((k, j) => cardLines(S, k, w - 5, f && j === s, l === 'done', small));
+    const cards = col.map((z) => wholeCard(S, z, w - 5, cursor, l === 'done', small));
     let from = 0;
-    const tall = (a, b) => cards.slice(a, b + 1).reduce((n, q) => n + q.length + 1, 0);
+    const tall = (a, b) => cards.slice(a, b + 1).reduce((n, q) => n + q.lines.length + 1, 0);
     while (f && from < s && tall(from, s) > bot - y0 + 1) from++;
     let y = y0,
       j = from;
-    for (; j < cards.length && (y + cards[j].length <= bot || (f && j === s)); j++) {
-      const sel = f && j === s;
-      for (let [a, b] of cards[j]) {
-        if (y >= bot) break;
+    for (; j < cards.length && (y + cards[j].lines.length <= bot || j === from || (f && j === s)); j++) {
+      const card = fitCard(cards[j], bot - y, small);
+      card.lines.forEach(([a, b], n) => {
+        if (y >= bot) return;
         const all_ = (q) => q.reduce((n, p) => n + len(nm(Array.isArray(p) ? p[0] : p)), 0);
         if (b.length && all_(a) + all_(b) + 1 > w - 5)
           b =
@@ -8826,11 +8915,11 @@ function board(g, S) {
               ? [[b[0][0].trim(), b[0][1]]]
               : clip(b, Math.max(0, w - 6 - all_(a)));
         a = clip(a, w - 5);
-        if (sel) g.sel(x + 1, y, w - 2);
+        if (n >= card.from && n < card.to) g.sel(x + 1, y, w - 2);
         g.seq(x + 3, y, ...a);
         if (b.length) g.right(x + w - 2, y, ...b);
         y++;
-      }
+      });
       y++;
     }
     if (from) g.put(x + 3, y0 > 6 ? 6 : bot, `${from} above`, g_);
@@ -11352,7 +11441,7 @@ function layer(g, S, o) {
       _,
       ['Find'],
       ['/', 'find anything, also PRs'],
-      ['f z', 'filter, fold subtasks'],
+      ['f z', 'filter, hide subtasks'],
       ['C', 'closed items, finished epics'],
       [':', 'command, or an item number'],
       ['y Y', 'copy number, with its title'],
