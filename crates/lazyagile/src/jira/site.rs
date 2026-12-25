@@ -43,6 +43,10 @@ impl Address {
         Site(self)
     }
 
+    pub fn as_str(&self) -> &str {
+        self.0.as_str()
+    }
+
     pub fn host(&self) -> &str {
         self.0.host_str().unwrap_or_default()
     }

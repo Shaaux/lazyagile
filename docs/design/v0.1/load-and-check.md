@@ -43,7 +43,7 @@ impl Jira {
 }
 struct Checked { started: Instant, sprints: Option<Sprints>, order: Vec<ItemId>, items: Vec<Item>, gone: Vec<ItemId> }
 
-enum Connection { Connecting, Live { checked: Instant }, Slowed { until: Instant }, Lost { since: Instant }, SignedOut }
+enum Connection { Connecting, Live { checked: Instant }, Slowed { until: Instant }, Lost { until: Instant }, SignedOut }
 struct Cursor { item: Option<ItemId>, position: usize }
 ```
 

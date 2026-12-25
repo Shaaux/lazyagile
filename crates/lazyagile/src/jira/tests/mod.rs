@@ -7,20 +7,14 @@ use httpmock::Method::{GET, POST, PUT};
 use httpmock::{Mock, MockServer};
 use serde_json::{Value, json};
 
-use super::{Address, Jira, REQUEST_TIMEOUT, Site, client};
-use crate::account::Token;
+use super::{Address, Jira, Site, client};
 
 fn site(server: &MockServer) -> Site {
     Address::unencrypted_for_test(&server.base_url()).confirmed_by_user()
 }
 
 fn jira(server: &MockServer) -> Jira {
-    Jira {
-        client: client(REQUEST_TIMEOUT).unwrap(),
-        site: site(server),
-        email: "me@acme.test".into(),
-        token: Token::new("secret"),
-    }
+    Jira::signed_in_for_test(site(server))
 }
 
 async fn on_get<'a>(server: &'a MockServer, path: &str, answer: Value) -> Mock<'a> {

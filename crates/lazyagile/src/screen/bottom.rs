@@ -20,10 +20,12 @@ pub fn draw(state: &State, area: Rect, buffer: &mut Buffer) {
         y: area.y + 2,
         ..area
     };
-    let mut line = Line::from(vec![
-        Span::styled(" NORMAL ", Role::Focus.label()),
-        "  ".into(),
-    ]);
+    let mode = if state.place() == Place::Text {
+        " INSERT "
+    } else {
+        " NORMAL "
+    };
+    let mut line = Line::from(vec![Span::styled(mode, Role::Focus.label()), "  ".into()]);
     if let Some(number) = under_cursor(state) {
         line.push_span(bold(number));
     }
@@ -42,7 +44,8 @@ fn hints(place: Place, width: u16) -> Line<'static> {
             .filter_map(|entry| Some(hint(entry, entry.short?)))
     };
     let mut hints: Vec<_> = main(place).collect();
-    let all: Vec<_> = main(Place::Everywhere).collect();
+    let has_all = !matches!(place, Place::Text | Place::Question);
+    let all: Vec<_> = main(Place::Everywhere).filter(|_| has_all).collect();
     let join = |hints: &[Vec<Span<'static>>]| {
         let hints = hints.iter().chain(&all).map(Vec::as_slice);
         Line::from(hints.collect::<Vec<_>>().join(&Span::raw("   ")))
@@ -77,7 +80,7 @@ fn connection(state: &State) -> Line<'static> {
             Role::Review,
             format!("Jira asked us to wait {}", since(until)),
         ),
-        Connection::Lost => (Role::Blocked, "no connection, trying again".into()),
+        Connection::Lost { .. } => (Role::Blocked, "no connection, trying again".into()),
         Connection::SignedOut => (Role::Blocked, "signed out of Jira".into()),
     };
     Line::from(vec![Span::styled("● ", mark.style()), quiet(text)])
@@ -92,23 +95,10 @@ fn short_duration(time: Duration) -> String {
 
 #[cfg(test)]
 mod tests {
-    use std::time::Instant;
-
-    use ratatui::layout::Size;
     use ratatui::style::Color;
 
     use super::*;
-    use crate::state::Now;
-
-    fn state() -> State {
-        let now = Now {
-            instant: Instant::now(),
-            time: "2026-12-24T12:00:00+01:00[Europe/Amsterdam]"
-                .parse()
-                .unwrap(),
-        };
-        State::new(now, Size::new(60, 20))
-    }
+    use crate::state::sample::state;
 
     #[test]
     fn shows_every_hint_that_fits() {
@@ -126,7 +116,7 @@ mod tests {
 
     #[test]
     fn cuts_a_long_message_and_colors_one_line() {
-        let mut state = state();
+        let mut state = state(60, 20);
         state.message = Some("x".repeat(100));
         let mut buffer = Buffer::empty(Rect::new(0, 0, 60, 8));
 

@@ -1,0 +1,2 @@
+# These connect to the real keychain of a computer, which a test must not touch.
+exclude_re = ["replace keychain ->"]
