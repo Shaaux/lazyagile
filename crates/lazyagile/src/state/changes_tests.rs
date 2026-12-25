@@ -126,6 +126,55 @@ fn a_card_moves_back_to_the_left() {
     assert_eq!(change, move_to_column("3", 0));
 }
 
+fn state_with_subtask_in(status: &str) -> State {
+    let mut state = state();
+    let subtask = board::subtask("11", "1", status);
+    let open = state.board.as_mut().unwrap();
+    open.items_loaded(&[ItemId::new("11")], vec![subtask]);
+    state
+}
+
+#[test]
+fn a_subtask_gets_another_status_and_stays_on_the_card_of_its_item() {
+    let to_done = Change::Move {
+        item: ItemId::new("11"),
+        to: Target::Status(StatusId::new("done")),
+        answers: vec![],
+    };
+    for (status, keys, expected) in [
+        ("open", "L", move_to_column("11", 1)),
+        ("doing", "L", move_to_column("11", 2)),
+        ("doing", "H", move_to_column("11", 0)),
+        ("open", "md", to_done),
+    ] {
+        let mut state = state_with_subtask_in(status);
+        type_keys(&mut state, "j");
+
+        let (_, change) = only_save(type_keys(&mut state, keys));
+
+        assert_eq!(change, expected);
+        let cursor = state.board.as_ref().unwrap().cursor();
+        assert_eq!((cursor.column, cursor.position), (0, 1));
+        assert_eq!(cursor.item, Some(ItemId::new("11")));
+    }
+
+    let mut state = state_with_subtask_in("done");
+    assert_eq!(saves(type_keys(&mut state, "jL")), []);
+    assert_eq!(message(&state), "There is no column on that side");
+}
+
+#[test]
+fn a_subtask_whose_status_is_in_no_column_only_moves_with_the_menu() {
+    let mut state = state_with_subtask_in("hidden");
+
+    assert_eq!(saves(type_keys(&mut state, "jL")), []);
+
+    let expected = "Its status isn't in a column of this board. m moves it";
+    assert_eq!(message(&state), expected);
+    type_keys(&mut state, "m");
+    assert_eq!(on_top(&state), "menu");
+}
+
 #[test]
 fn says_why_a_card_cannot_move_aside() {
     let mut state = state();
@@ -160,7 +209,7 @@ fn says_why_a_card_cannot_change_places() {
 
     for (keys, expected) in [
         ("K", "There is no card on that side"),
-        ("jK", "A subtask follows its item"),
+        ("jK", "A subtask can't be placed from here yet"),
         ("jJ", "There is no card on that side"),
     ] {
         assert_eq!(saves(type_keys(&mut state, keys)), [], "{keys}");

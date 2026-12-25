@@ -6,7 +6,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Widget};
 use rules::{Column, Estimate, Sprint};
 
-use super::card::{self, Row};
+use super::card::{self, CardContext, Row};
 use super::text::{cut, day_name, days_between, trimmed_number, width};
 use super::{WIDE_WINDOW, bold, highlight, key, put, put_right, quiet};
 use crate::board::{Card, Loading, OpenBoard};
@@ -161,25 +161,28 @@ impl ColumnPicture<'_> {
             }
             return;
         }
-        let selected = here.then(|| self.board.cursor().position);
-        let cells = usize::from(inside.width) - 3;
-        let rows = |place| {
-            let card = self.cards.get(place);
-            card.map_or_default(|card| {
-                card::rows(self.board, card, self.today, cells, selected == Some(place))
-            })
+        let context = CardContext {
+            board: self.board,
+            today: self.today,
+            cells: usize::from(inside.width) - 3,
         };
-        let height = |place| rows(place).len();
-        let (from, to) = cards_in_view(
-            self.cards.len(),
-            selected.unwrap_or(0),
-            inside.height.into(),
-            height,
-        );
+        let cursor = self.board.cursor().item.as_ref().filter(|_| here);
+        let under_cursor = |card: &Card| card.items().any(|item| Some(item) == cursor);
+        let selected = self.cards.iter().position(under_cursor).unwrap_or(0);
+        let draw = |card| card::draw(&context, card, cursor);
+        let height = |place: usize| {
+            let card = self.cards.get(place);
+            card.map_or(0, |card| draw(card).rows.len())
+        };
+        let room = usize::from(inside.height);
+        let (from, to) = cards_in_view(self.cards.len(), selected, room, height);
         let mut y = 0;
-        for place in from..to {
-            for row in rows(place) {
-                put_row(row, y, selected == Some(place), inside, buffer);
+        for card in self.cards.iter().take(to).skip(from) {
+            let height = usize::from(inside.height.saturating_sub(y));
+            let picture = draw(card).scroll_to_cursor(height, &context);
+            for (place, row) in picture.rows.into_iter().enumerate() {
+                let selected = picture.under_cursor.contains(&place);
+                put_row(row, y, selected, inside, buffer);
                 y += 1;
             }
             y += 1;
@@ -227,7 +230,7 @@ impl ColumnPicture<'_> {
 }
 
 /// Which cards to show, from one up to another. The selected one always
-/// fits, or at least its first lines do. Only the cards close to it are
+/// fits, or is the only one. Only the cards close to it are
 /// measured, because there can be thousands.
 fn cards_in_view(
     count: usize,
@@ -248,9 +251,6 @@ fn cards_in_view(
 }
 
 fn put_row(row: Row, y: u16, selected: bool, area: Rect, buffer: &mut Buffer) {
-    if y >= area.height {
-        return;
-    }
     put(buffer, area, 2, y, row.left);
     put_right(buffer, area, 1, y, row.right);
     if selected {

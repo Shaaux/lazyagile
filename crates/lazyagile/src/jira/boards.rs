@@ -197,11 +197,20 @@ impl Jira {
             self.has_backlog(id, features.as_ref()),
             self.is_ranked(configuration.filter.as_ref()),
         );
+        let statuses = statuses?;
+        let statuses = statuses.iter().map(Status::from);
+        let mut statuses: HashMap<_, _> =
+            statuses.map(|status| (status.id.clone(), status)).collect();
+        let columns = columns(&configuration.column_config, &statuses);
+        for status in columns.iter().flat_map(|column| &column.statuses) {
+            statuses.remove(&status.id);
+        }
         let filter = configuration.sub_query.map(|sub| sub.query.trim().into());
         Ok(Board {
             id: id.clone(),
             name: Text::clean(&configuration.name),
-            columns: columns(&configuration.column_config, &statuses?),
+            columns,
+            statuses_without_column: statuses.into_values().collect(),
             estimate: estimate(configuration.estimation),
             flag_field: flag,
             sprint_field,
@@ -357,14 +366,9 @@ impl From<RawSprint> for Sprint {
     }
 }
 
-fn columns(raw: &RawColumns, statuses: &[RawStatus]) -> Vec<Column> {
-    let known: HashMap<_, _> = statuses
-        .iter()
-        .map(|status| (status.id.as_str(), status))
-        .collect();
-    let status = |reference: &Reference| {
-        let raw = known.get(reference.id.as_str())?;
-        Some(Status {
+impl From<&RawStatus> for Status {
+    fn from(raw: &RawStatus) -> Self {
+        Self {
             id: StatusId::new(&raw.id),
             name: Text::clean(&raw.name),
             group: match raw.status_category.key.as_str() {
@@ -372,13 +376,17 @@ fn columns(raw: &RawColumns, statuses: &[RawStatus]) -> Vec<Column> {
                 "indeterminate" => Group::InProgress,
                 _ => Group::ToDo,
             },
-        })
-    };
+        }
+    }
+}
+
+fn columns(raw: &RawColumns, statuses: &HashMap<StatusId, Status>) -> Vec<Column> {
+    let known = |raw: &Reference| statuses.get(&StatusId::new(&raw.id)).cloned();
     raw.columns
         .iter()
         .map(|column| Column {
             name: Text::clean(&column.name),
-            statuses: column.statuses.iter().filter_map(status).collect(),
+            statuses: column.statuses.iter().filter_map(known).collect(),
         })
         .collect()
 }

@@ -138,7 +138,7 @@ pub const KEYS: &[Entry] = &[
     entry(
         Place::Board,
         &[("j", Action::Down), ("k", Action::Up)],
-        "next card, previous card",
+        "next card or subtask, previous one",
         Some("card"),
     ),
     entry(

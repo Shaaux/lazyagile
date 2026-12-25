@@ -59,6 +59,7 @@ pub fn board() -> Board {
             ),
             column("Done", vec![status("done", "Done", Group::Done)]),
         ],
+        statuses_without_column: vec![status("canceled", "Canceled", Group::Done)],
         estimate: Estimate::Points(rules::FieldId::new("points")),
         flag_field: None,
         sprint_field: Some(rules::FieldId::new("sprint")),

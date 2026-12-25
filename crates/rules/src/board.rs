@@ -7,6 +7,7 @@ pub struct Board {
     pub id: BoardId,
     pub name: Text,
     pub columns: Vec<Column>,
+    pub statuses_without_column: Vec<Status>,
     pub estimate: Estimate,
     pub flag_field: Option<FieldId>,
     pub sprint_field: Option<FieldId>,
@@ -27,6 +28,7 @@ impl Board {
         self.columns
             .iter()
             .flat_map(|column| &column.statuses)
+            .chain(&self.statuses_without_column)
             .find(|status| status.id == *id)
     }
 
@@ -127,6 +129,7 @@ mod tests {
                     ],
                 },
             ],
+            statuses_without_column: vec![status("canceled", Group::Done)],
             estimate: Estimate::None,
             flag_field: None,
             sprint_field: None,
@@ -147,13 +150,18 @@ mod tests {
     }
 
     #[test]
-    fn finds_a_status_in_any_column() {
+    fn finds_a_status_in_any_column_and_in_none() {
         let board = board(None);
 
         assert_eq!(
             board.status(&StatusId::new("retest")),
             Some(&status("retest", Group::InProgress))
         );
+        assert_eq!(
+            board.status(&StatusId::new("canceled")),
+            Some(&status("canceled", Group::Done))
+        );
+        assert_eq!(board.column_of(&StatusId::new("canceled")), None);
         assert_eq!(board.status(&StatusId::new("hidden")), None);
     }
 

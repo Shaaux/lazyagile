@@ -112,14 +112,8 @@ fn why_details_are_missing(state: &State, card: &ItemCard) -> &'static str {
 }
 
 fn status_span(open: &OpenBoard, item: &Item) -> Span<'static> {
-    let status = open.board.status(&item.status);
-    status.map_or_else(
-        || quiet("…"),
-        |status| {
-            let role = Role::of_group(status.group);
-            Span::styled(status.name.as_str().to_owned(), role.style())
-        },
-    )
+    let name = card::status_name(open, item).to_owned();
+    Span::styled(name, card::status_role(open, item).style())
 }
 
 fn kind_and_status(open: &OpenBoard, item: &Item) -> Line<'static> {

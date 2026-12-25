@@ -1,6 +1,6 @@
 use rules::ItemId;
 
-use super::OpenBoard;
+use super::{Card, OpenBoard};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Cursor {
@@ -34,26 +34,31 @@ impl OpenBoard {
     }
 
     pub(super) fn keep_cursor_on_item(&mut self) {
-        let cards = self.cards();
         let item = self.cursor.item.as_ref();
-        let found = cards.iter().enumerate().find_map(|(column, cards)| {
-            let position = cards.iter().position(|card| Some(&card.item) == item)?;
-            Some((column, position))
+        let place = item.and_then(|item| {
+            let its_item = || self.shown_item(item)?.parent.clone();
+            self.place_of(item)
+                .or_else(|| self.place_of(&its_item()?.id))
         });
-        if let Some((column, position)) = found {
-            self.cursor.column = column;
-            self.cursor.position = position;
-        } else {
-            self.go(self.cursor.column, self.cursor.position);
-        }
+        let (column, position) = place.unwrap_or((self.cursor.column, self.cursor.position));
+        self.go(column, position);
+    }
+
+    fn place_of(&self, item: &ItemId) -> Option<(usize, usize)> {
+        let cards = self.cards();
+        cards.iter().enumerate().find_map(|(column, cards)| {
+            let mut items = cards.iter().flat_map(Card::items);
+            Some((column, items.position(|id| id == item)?))
+        })
     }
 
     fn go(&mut self, column: usize, position: usize) {
         let cards = self.cards();
-        let here = cards.get(column).map_or_default(Vec::as_slice);
-        let position = position.min(here.len().saturating_sub(1));
+        let cards = cards.get(column).map_or_default(Vec::as_slice);
+        let items: Vec<_> = cards.iter().flat_map(Card::items).collect();
+        let position = position.min(items.len().saturating_sub(1));
         self.cursor = Cursor {
-            item: here.get(position).map(|card| card.item.clone()),
+            item: items.get(position).map(|item| (*item).clone()),
             column,
             position,
         };
@@ -153,14 +158,42 @@ mod tests {
     }
 
     #[test]
-    fn leaves_a_subtask_that_gets_hidden() {
-        let mut open = open(vec![item("1", "open"), subtask("2", "1", "open")]);
-        open.move_cursor_down(1);
-        assert_eq!(at(&open).0, "2");
+    fn goes_through_the_subtasks_of_a_card_to_the_next_card() {
+        let mut open = open(vec![
+            item("1", "open"),
+            item("2", "open"),
+            subtask("3", "1", "done"),
+            subtask("4", "1", "open"),
+        ]);
 
-        open.show_subtasks(false);
+        for expected in [("3", 0, 1), ("4", 0, 2), ("2", 0, 3)] {
+            open.move_cursor_down(1);
+            assert_eq!(at(&open), expected);
+        }
+    }
 
-        assert_eq!(at(&open), ("1", 0, 0));
-        assert!(!open.shows_subtasks());
+    #[test]
+    fn a_subtask_that_leaves_the_card_hands_the_cursor_to_its_item() {
+        let on_the_second = || {
+            let mut open = open(vec![
+                item("1", "done"),
+                item("2", "done"),
+                subtask("3", "2", "doing"),
+                subtask("4", "2", "doing"),
+            ]);
+            open.move_cursor_right(2);
+            open.move_cursor_down(3);
+            assert_eq!(at(&open), ("4", 2, 3));
+            open
+        };
+
+        let mut hidden = on_the_second();
+        hidden.show_subtasks(false);
+        assert_eq!(at(&hidden), ("2", 2, 1));
+        assert!(!hidden.shows_subtasks());
+
+        let mut done = on_the_second();
+        done.items_loaded(&[ItemId::new("4")], vec![subtask("4", "2", "done")]);
+        assert_eq!(at(&done), ("2", 2, 1));
     }
 }

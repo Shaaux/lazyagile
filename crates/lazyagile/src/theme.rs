@@ -84,7 +84,7 @@ pub mod icon {
     pub const LOW: &str = "\u{f0140}";
     pub const LOWEST: &str = "\u{f013c}";
     pub const OTHER_PRIORITY: &str = "\u{f01fc}";
-    pub(super) const SUBTASK: &str = "\u{f060d}";
+    pub const SUBTASK: &str = "\u{f060d}";
     pub(super) const EPIC: &str = "\u{f140b}";
     pub(super) const STORY: &str = "\u{f00c0}";
     pub(super) const BUG: &str = "\u{f00e4}";

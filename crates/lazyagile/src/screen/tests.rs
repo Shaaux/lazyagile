@@ -575,17 +575,72 @@ fn a_day_that_comes_close_changes_color() {
 }
 
 #[test]
-fn a_subtask_that_stands_apart_names_its_item_on_the_narrowest_column() {
-    let mut board = open(items());
-    board.move_cursor_right(1);
+fn a_subtask_without_its_item_here_names_it_on_the_narrowest_column() {
+    let board = open(vec![subtask("144", "142", "done")]);
     let screen = screen(&state(Some(board), 60, 20));
 
-    let done: Vec<_> = screen
-        .lines()
-        .filter(|line| line.contains("LA-144"))
-        .collect();
-    assert_eq!(done.len(), 1);
-    assert_eq!(screen.matches("LA-142").count(), 3, "{screen}");
+    let shown = ["LA-144", "LA-142"].map(|number| screen.contains(number));
+    assert_eq!(shown, [true, true], "{screen}");
+}
+
+fn twenty_subtasks() -> OpenBoard {
+    let statuses = ["done", "doing", "open", "testing"];
+    let subtasks = (201..=220).zip(statuses.iter().cycle());
+    let subtasks = subtasks.map(|(number, status)| {
+        let title = format!("Part {number} of the work");
+        Item {
+            blocked: number == 203,
+            due: (number == 206).then(|| "2026-12-25".parse().unwrap()),
+            person: Some(person("mira", "Mira")),
+            ..titled(subtask(&number.to_string(), "142", status), &title)
+        }
+    });
+    let mut items = items();
+    items.retain(|item| !item.is_subtask());
+    items[1].subtasks = (201..=220).map(|id| ItemId::new(id.to_string())).collect();
+    items.extend(subtasks);
+    let mut board = open(items);
+    board.move_cursor_right(1);
+    board
+}
+
+#[test]
+fn twenty_subtasks_with_the_cursor_elsewhere() {
+    let mut board = twenty_subtasks();
+    board.move_cursor_right(-1);
+
+    assert_snapshot!(picture(&state(Some(board), 120, 34)));
+}
+
+#[test]
+fn a_subtask_under_the_cursor_on_a_wide_column() {
+    let mut board = twenty_subtasks();
+    board.move_cursor_down(6);
+
+    assert_snapshot!(picture(&state(Some(board), 120, 24)));
+}
+
+#[test]
+fn a_subtask_under_the_cursor_on_a_narrow_column() {
+    let mut board = twenty_subtasks();
+    board.move_cursor_down(6);
+
+    assert_snapshot!(picture(&state(Some(board), 60, 20)));
+}
+
+#[test]
+fn every_subtask_can_be_brought_into_sight() {
+    for (width, height) in [(60, 20), (80, 24), (120, 34)] {
+        let mut state = state(Some(twenty_subtasks()), width, height);
+        for number in 201..=220 {
+            state.board.as_mut().unwrap().move_cursor_down(1);
+            let number = format!("LA-{number}  Mira");
+            assert!(
+                screen(&state).contains(&number),
+                "{number} in {width}x{height}"
+            );
+        }
+    }
 }
 
 #[test]
