@@ -11,7 +11,7 @@ Pushing a version tag starts the release workflow ([[0038-release-with-our-own-w
 
 ## A new version
 1. Pick the number with [Semantic Versioning](https://semver.org/). A version to try first ends in `-rc.1`. It is marked as a pre-release on GitHub, and Homebrew doesn't get it.
-2. In one pull request, set `version` in `Cargo.toml`, run `cargo check` so that `Cargo.lock` follows, and write `docs/release-notes/v0.1.0.md` for the people who use the app.
+2. In one pull request, set `version` in `Cargo.toml`, run `cargo check` so that `Cargo.lock` follows, and write `docs/release-notes/v0.1.0.md` for the people who use the app. Update the README too, because every download contains it.
 3. After the merge and when every check on `main` has passed, Shaaux pushes the tag:
    ```
    git switch main && git pull --ff-only
