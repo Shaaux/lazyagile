@@ -10,6 +10,8 @@ import sys
 import tomllib
 from pathlib import Path
 
+from build_prototype import PROTOTYPE, build_prototype
+
 ROOT = Path(__file__).resolve().parent.parent
 OWNER = "Shaaux <142783397+Shaaux@users.noreply.github.com>"
 LOG = ROOT / "docs/dependencies"
@@ -95,6 +97,15 @@ def check_documents():
             yield f"{page.relative_to(ROOT)}: status must be one of {', '.join(sorted(DESIGN_STATUS))}"
 
 
+def check_prototype():
+    where = PROTOTYPE.relative_to(ROOT)
+    try:
+        if PROTOTYPE.read_text(encoding="utf-8") != build_prototype():
+            yield f"{where}: out of date, run tools/build_prototype.py"
+    except (OSError, ValueError) as error:
+        yield f"{where}: {error}"
+
+
 def check_commits(commits):
     log = subprocess.run(
         ["git", "log", "-z", "--format=%h%n%an <%ae>%n%cn <%ce>%n%B", commits],
@@ -109,7 +120,7 @@ def check_commits(commits):
 
 
 def main(args):
-    problems = [*check_dependencies(), *check_documents()]
+    problems = [*check_dependencies(), *check_documents(), *check_prototype()]
     if args[:1] == ["--commits"]:
         problems += check_commits(args[1])
     print("\n".join(problems) or "No problems found.")
