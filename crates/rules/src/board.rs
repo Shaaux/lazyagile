@@ -9,6 +9,9 @@ pub struct Board {
     pub name: Text,
     pub columns: Vec<Column>,
     pub estimate: Estimate,
+    /// The field that marks an item as blocked.
+    pub flag: Option<FieldId>,
+    pub filter_jql: Option<String>,
     /// Empty if the board doesn't use sprints.
     pub sprints: Option<Sprints>,
     pub backlog: bool,
@@ -135,6 +138,8 @@ mod tests {
                 },
             ],
             estimate: Estimate::None,
+            flag: None,
+            filter_jql: None,
             sprints,
             backlog: true,
             ranked: true,
