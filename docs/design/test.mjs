@@ -324,20 +324,20 @@ const T = {
     assert.ok(!A.render(Z).over);
   },
   'block for a reason': () => {
-    const S = run('2jBb');
+    const S = run('2zjBb');
     run('Needs a decision from legal<Enter>', S);
     assert.equal(S.d.items['LA-151'].stuck, 'Needs a decision from legal');
     assert.match(A.render(S).text(), /3 blocked/);
     assert.match(A.render(S).text(), /Needs a decision/);
     run('B1', S);
     assert.equal(S.d.items['LA-151'].stuck, undefined);
-    assert.match(run('2jBb<Enter>').d.items['LA-151'].stuck, /no reason/);
-    assert.equal(run('2jBb<Backspace>').d.items['LA-151'].stuck, undefined);
+    assert.match(run('2zjBb<Enter>').d.items['LA-151'].stuck, /no reason/);
+    assert.equal(run('2zjBb<Backspace>').d.items['LA-151'].stuck, undefined);
   },
   'block by an item': () => {
-    const S = run('2jBb138<Enter>');
+    const S = run('2zjBb138<Enter>');
     assert.equal(S.d.items['LA-151'].waits?.[0], 'LA-138');
-    const Q = run('2jBbforks<ArrowDown><Enter>');
+    const Q = run('2zjBbforks<ArrowDown><Enter>');
     assert.equal(Q.d.items['LA-151'].waits?.[0], 'LA-141');
     assert.match(run('2Bb130<Enter>').toast, /itself waiting/);
     assert.equal(run('2Bb130<Enter>').d.items['LA-142'].waits, undefined);
@@ -356,9 +356,13 @@ const T = {
     assert.equal(A.here(S).k, 'LA-130');
   },
   'subtasks on the board': () => {
-    const S = run('2lG');
+    const S = run('2G');
     assert.equal(A.here(S).k, 'LA-149');
-    run('L', S);
+    assert.equal(S.d.items['LA-149'].st, 'review');
+    assert.equal(A.placeOf(S.d, 'LA-120'), 'prog');
+    run('HHL', S);
+    assert.equal(S.d.items['LA-149'].st, 'prog');
+    run('LL', S);
     assert.equal(S.d.items['LA-149'].st, 'done');
     assert.match(S.toast, /Every subtask of LA-120 is done/);
     assert.equal(A.here(S).k, 'LA-149');
@@ -367,16 +371,159 @@ const T = {
     assert.equal(S.d.items['LA-149'].who, 'Mira');
     run('p', S);
     assert.match(S.toast, /Points stay/);
-    run('J', S);
-    assert.match(S.toast, /card of LA-120/);
     run('B', S);
+  },
+  'columns count items, not subtasks': () => {
+    const S = run('2');
+    const items = (i) => A.listOf(S, i).filter((x) => !S.d.items[x.k].parent).length;
+    assert.deepEqual([0, 1, 2, 3].map(items), [4, 3, 2, 7]);
+    assert.match(A.render(S, 145, 40).text(), /To do ─+ 4, 9 pts/);
+    assert.match(A.render(S, 145, 40).text(), /In review ─+ 2, 8 pts/);
+    assert.match(A.render(S, 145, 40).text(), /Validate the token +Done/);
+    assert.match(A.render(S, 145, 40).text(), /Expire links after… +In review/);
+  },
+  'subtasks have an order on the board': () => {
+    const S = run('2jJ');
+    assert.deepEqual([...S.d.items['LA-142'].subs], ['LA-144', 'LA-143', 'LA-145']);
+    assert.equal(A.here(S).k, 'LA-143');
+    run('KK', S);
+    assert.deepEqual([...S.d.items['LA-142'].subs], ['LA-143', 'LA-144', 'LA-145']);
+  },
+  'a done item shows only open subtasks': () => {
+    const S = run('2LL');
+    assert.equal(A.placeOf(S.d, 'LA-142'), 'done');
+    assert.deepEqual(
+      A.listOf(S)
+        .slice(0, 3)
+        .map((x) => x.k),
+      ['LA-142', 'LA-144', 'LA-145'],
+    );
+    run('jL', S);
+    assert.equal(S.d.items['LA-144'].st, 'done');
+    assert.equal(A.here(S).k, 'LA-142');
+  },
+  'many subtasks on a card': () => {
+    const S = run('2' + 'j'.repeat(5));
+    assert.equal(A.here(S).k, 'LA-120');
+    for (let i = 0; i < 25; i++) run(`ASubtask number ${i}<Enter>`, S);
+    for (const [w, h] of [
+      [60, 20],
+      [80, 24],
+      [120, 34],
+    ]) {
+      for (const k of [
+        'gg',
+        'G',
+        'k',
+        'k',
+        'k',
+        'k',
+        'k',
+        'k',
+        'k',
+        'k',
+        'k',
+        'k',
+        'k',
+        'k',
+        'k',
+        'k',
+        'k',
+        'k',
+        'k',
+        'k',
+        'k',
+      ]) {
+        run(k, S);
+        const g = A.render(S, w, h);
+        assert.ok(!g.over);
+        const key = A.here(S).k,
+          columns = g.text().split('\n').slice(5, -4).join('\n');
+        assert.ok(columns.includes(key), `${key} at ${w}x${h}`);
+      }
+    }
+    run('gg', S);
+    assert.match(A.render(S, 145, 60).text(), /22 more subtasks/);
+  },
+  'mixed selection keeps subtasks with their item': () => {
+    const S = run('2vvL');
+    assert.equal(A.placeOf(S.d, 'LA-142'), 'review');
+    assert.equal(S.d.items['LA-143'].st, 'done');
+    assert.equal(A.here(S).k, 'LA-142');
+  },
+  'm on a mixed selection keeps subtasks with their item': () => {
+    const S = run('2vvmr');
+    assert.equal(A.placeOf(S.d, 'LA-142'), 'review');
+    assert.equal(S.d.items['LA-143'].st, 'done');
+  },
+  'selected subtasks with different statuses stay': () => {
+    for (const key of ['H', 'L']) {
+      const S = run('2jvv' + key);
+      assert.equal(S.d.items['LA-143'].st, 'done');
+      assert.equal(S.d.items['LA-144'].st, 'review');
+      assert.match(S.toast, /different statuses/);
+    }
+  },
+  'a done card says that subtasks are open': () => {
+    const S = run('2LLjjj');
+    assert.match(A.render(S, 80, 24).text(), /1 of 3 done/);
+    run('z', S);
+    assert.match(A.render(S, 145, 40).text(), /1 of 3 subtasks/);
+  },
+  'hiding subtasks keeps the same cards under a filter': () => {
+    const S = run('2');
+    S.d.items['LA-149'].who = 'Priya';
+    S.d.items['LA-149'].st = 'done';
+    run('jjjjjLL', S);
+    const cards = () => A.render(S, 145, 60).text().includes('LA-120');
+    assert.equal(A.placeOf(S.d, 'LA-120'), 'done');
+    S.filter = [{ by: 'who', v: 'Priya' }];
+    assert.ok(cards());
+    run('z', S);
+    assert.ok(cards());
+  },
+  'blocked subtasks of a done item count': () => {
+    const S = run('2');
+    S.d.items['LA-144'].stuck = 'Waiting';
+    run('LL', S);
+    assert.match(A.render(S, 145, 40).text(), /2 blocked/); // LA-120 and LA-144, LA-130 is free now
+  },
+  'an item taller than its column keeps its top': () => {
+    const S = run('2');
+    S.d.items['LA-142'].stuck = 'Waiting for the people of another company to answer us';
+    const lines = A.render(S, 60, 20).text().split('\n').slice(5, -4).join('\n');
+    assert.match(lines, /LA-142/);
+  },
+  'a card taller than its column is cut, not left out': () => {
+    const S = run('2Dtomorrow<Enter>AOne<Enter>ATwo<Enter>l');
+    const text = A.render(S, 120, 20).text();
+    assert.match(text, /LA-142/);
+    assert.match(text, /more subtasks/);
+  },
+  'a cut card says that there are more subtasks': () => {
+    assert.match(A.render(run('2'), 60, 20).text(), /3 more/);
+    const S = run('2');
+    for (let i = 0; i < 25; i++) run(`ASubtask number ${i}<Enter>`, S);
+    run('gg', S);
+    assert.match(A.render(S, 120, 34).text(), /more subtasks/);
+  },
+  'long words in a subtask title stay whole': () => {
+    const S = run('2jAHandle authentication errors<Enter>L');
+    assert.match(A.render(S, 120, 34).text(), /authentication errors/);
+    assert.doesNotMatch(A.render(S, 120, 34).text(), /authenticat ion/);
+  },
+  'the menu for a mixed selection is about the items': () => {
+    const S = run(':jira<Enter>2vvm');
+    const text = A.render(S, 145, 40).text();
+    assert.match(text, /Move 1 item to/);
+    assert.match(text, /Jira wants Testing first/);
   },
   'make subtasks': () => {
     for (const how of [
       '2AWrite docs<Enter>',
       '2<Enter>aWrite docs<Enter>',
       '2a<Tab><Tab><Tab>Write docs<Enter>',
-      '2lGkAWrite docs<Enter>',
+      '2jAWrite docs<Enter>',
       '1AWrite docs<Enter>',
     ]) {
       const S = run(how),
@@ -414,9 +561,12 @@ const T = {
   },
   'fold subtasks': () => {
     const S = run('2z');
-    assert.equal(A.listOf(S, 2).length, 2);
+    assert.equal(A.listOf(S, 1).length, 3);
+    assert.match(A.render(S).text(), /1 of 3 subtasks/);
     run('z', S);
-    assert.equal(A.listOf(S, 2).length, 4);
+    assert.equal(A.listOf(S, 1).length, 7);
+    const Q = run('2jz');
+    assert.equal(A.here(Q).k, 'LA-142');
   },
   'open subtasks are named': () => {
     assert.match(run('2LL').toast, /2 subtasks are not/);
@@ -905,7 +1055,10 @@ const T = {
   },
   filter: () => {
     const S = run('2fm');
-    assert.ok(A.listOf(S).every((x) => S.d.items[x.k].who === 'you'));
+    assert.deepEqual(
+      A.listOf(S).map((x) => x.k),
+      ['LA-142', 'LA-143', 'LA-145', 'LA-151', 'LA-120', 'LA-149'], // Jonas has LA-120, but LA-149 in it is yours
+    );
     run('q', S);
     assert.equal(S.filter, null);
     assert.equal(run('2f5').filter[0].v, 'server');
@@ -997,7 +1150,7 @@ const T = {
     assert.ok(!S.d.items['WEB-36']);
   },
   'work between my teams': () => {
-    const S = run('2jmtwS2');
+    const S = run('2zjmtwS2');
     const n = S.d.news.find((q) => q.id === 'LA-151');
     assert.equal(n.from, 'platform');
     run('5mbS1', S);
@@ -1005,10 +1158,10 @@ const T = {
     assert.equal(z.st, 'taken');
     run('u', S);
     assert.match(S.toast, /can't be undone/);
-    const D = run('2jmtwS25xNo time<Enter>S1');
+    const D = run('2zjmtwS25xNo time<Enter>S1');
     assert.equal(D.d.news[0].id, 'LA-151');
     assert.equal(D.d.news[0].back.why, 'No time');
-    const B = run('2jmtwS2S15');
+    const B = run('2zjmtwS2S15');
     const i = A.listOf(B).findIndex((q) => q.s && q.s.id === 'LA-151');
     B.cur['4.0'] = i;
     run('xS2', B);
@@ -1064,14 +1217,14 @@ const T = {
     assert.equal(run('6j<Enter><Enter>c').ov.length > 1, true);
   },
   'comments between teams': () => {
-    const S = run('2jcMine<C-s>qmtwS25');
+    const S = run('2zjcMine<C-s>qmtwS25');
     assert.equal(S.d.news.find((n) => n.id === 'LA-151').comments.length, 1);
     run('ccTheirs<C-s>qmbS1', S);
     assert.equal(S.d.items['LA-151'].comments.length, 2);
     run('S2', S);
     const k = Object.keys(S.d.items).find((k) => S.d.items[k].orig === 'LA-151');
     assert.equal(S.d.items[k].comments.length, 2);
-    const D = run('2jmtwS25cNo<C-s>qxWhy<Enter>S1');
+    const D = run('2zjmtwS25cNo<C-s>qxWhy<Enter>S1');
     assert.equal(D.d.items['LA-151'].comments[0].text, 'No');
   },
   'find everything': () => {
@@ -1253,7 +1406,7 @@ const T = {
   },
   following: () => {
     assert.match(run('1F').toast, /is yours/);
-    const S = run('2jjF');
+    const S = run('2zjjF');
     assert.match(S.toast, /You follow LA-120 now/);
     run(':notify<Enter>', S);
     assert.match(S.toast + S.d.needs[0].a, /Jonas moved LA-120 to/);
@@ -1265,9 +1418,9 @@ const T = {
     assert.match(A.render(S).text(), /F stop following/);
     run('F', S);
     assert.match(S.toast, /don't follow/);
-    const L = run('2jjFfF');
+    const L = run('2zjjFfF');
     assert.equal(A.listOf(L).length, 1);
-    assert.match(run(':jira<Enter>2jjF').toast, /watch it in Jira/);
+    assert.match(run(':jira<Enter>2zjjF').toast, /watch it in Jira/);
   },
   'open items of other teams': () => {
     for (const k of ['/web-24<Enter>', ':web-24<Enter>', '1ccsee WEB-24<C-s><Enter>']) {
@@ -1284,10 +1437,10 @@ const T = {
     assert.equal(run(':offline<Enter>/web-24<Enter>').d.team, 'platform');
   },
   'follow ends, cursor stays': () => {
-    assert.ok(!('LA-120' in run('2jjFw1').d.follow));
-    assert.ok(!('LA-120' in run('2jjFmtw').d.follow));
-    assert.ok('LA-120' in run('2jjFmtwu').d.follow);
-    assert.equal(run('2jjF:notify<Enter>y').copy, 'LA-120');
+    assert.ok(!('LA-120' in run('2zjjFw1').d.follow));
+    assert.ok(!('LA-120' in run('2zjjFmtw').d.follow));
+    assert.ok('LA-120' in run('2zjjFmtwu').d.follow);
+    assert.equal(run('2zjjF:notify<Enter>y').copy, 'LA-120');
   },
   'copy from lists': () => {
     assert.equal(run('3Cy').copy, 'LA-112');
@@ -1315,7 +1468,7 @@ const T = {
     assert.equal(S.ov.at(-1).k, 'LA-147');
     run('q', S);
     assert.equal(S.ov.at(-1).t, 'talk');
-    const O = run('2jjck');
+    const O = run('2zjjck');
     assert.match(A.render(O).text(), /enter open LA-149/);
     run('<Enter>', O);
     assert.equal(O.ov.at(-1).k, 'LA-149');
@@ -1401,16 +1554,16 @@ const T = {
     assert.equal(run('5e2e0').d.news[0].epic, '');
   },
   'blocked by two': () => {
-    const S = run('2jBb138<Enter>Bb139<Enter>');
+    const S = run('2zjBb138<Enter>Bb139<Enter>');
     assert.equal(S.d.items['LA-151'].waits.length, 2);
     assert.match(S.toast, /LA-138 and LA-139/);
     run('B1', S);
     assert.match(S.toast, /still blocked by LA-139/);
     run('B1', S);
     assert.equal(S.d.items['LA-151'].waits, undefined);
-    const Q = run('2jBb138<Enter>Bb139<Enter>/138<Enter>md');
+    const Q = run('2zjBb138<Enter>Bb139<Enter>/138<Enter>md');
     assert.equal(Q.d.items['LA-151'].waits.length, 1);
-    assert.match(run('2jBb142<Enter>kBb151<Enter>').toast, /itself waiting/);
+    assert.match(run('2zjBb142<Enter>kBb151<Enter>').toast, /itself waiting/);
   },
   history: () => {
     const S = run('2p5w2rNew name<Enter>Lt b<Enter>h');
@@ -1899,7 +2052,7 @@ const T = {
     run('/142<Enter>', D);
     assert.match(A.render(D).text(), /Status +Testing/);
     run('q', D);
-    const V = run(':jira<Enter>2vvmd');
+    const V = run(':jira<Enter>2zvvmd');
     assert.match(V.toast, /straight to Done/);
     run(':jira<Enter>2vvmlBoth<Enter>', V);
     assert.equal(V.d.items['LA-151'].col, 'ship');
@@ -2179,7 +2332,7 @@ const T = {
     assert.equal(S.timer.k, 'LA-142');
     for (const v of '123456') assert.match(A.render(run(v, S)).text(), /LA-142 0m/);
     S.timer.from -= 25 * 6e4;
-    run('2jT', S);
+    run('2zjT', S);
     assert.equal(S.timer.k, 'LA-151');
     assert.equal(S.d.items['LA-142'].log.at(-1).m, 25);
     S.timer.from -= 65 * 6e4;
@@ -2201,7 +2354,7 @@ const T = {
     run('S22T<Enter>', C);
     assert.equal(C.timer.team, 'web');
     assert.equal(C.teams.platform.d.items['LA-142'].log.at(-1).m, 10);
-    const X = run('2T:overnight<Enter>jT');
+    const X = run('2zT:overnight<Enter>jT');
     assert.match(X.ov.at(-1).label, /LA-142/);
     run('1h<Enter>', X);
     assert.equal(X.timer.k, 'LA-151');
@@ -2305,7 +2458,7 @@ const T = {
     }
   },
   'what Jira decides': () => {
-    const S = run(':jira<Enter>2jBbNeeds legal<Enter>');
+    const S = run(':jira<Enter>2zjBbNeeds legal<Enter>');
     assert.match(S.toast, /Flagged in Jira, with your reason/);
     assert.match(S.d.items['LA-151'].comments.at(-1).text, /Flag added. Needs legal/);
     assert.match(run(':jira<Enter>,jj<Enter>').toast, /comes from the board in Jira/);
@@ -2494,7 +2647,7 @@ const T = {
     assert.equal(X.d.closed.length, 2);
     const G = run('3vvvx');
     assert.equal(G.d.closed.length, 5);
-    const M = run('2vvL');
+    const M = run('2zvvL');
     assert.equal(A.placeOf(M.d, 'LA-142'), 'review');
     assert.equal(A.placeOf(M.d, 'LA-151'), 'review');
     run('LL', M);
@@ -2520,7 +2673,7 @@ const T = {
     assert.match(run('1jvp').toast, /Only subtasks/);
   },
   'wait for another team': () => {
-    const S = run('2jBbweb-24<Enter>');
+    const S = run('2zjBbweb-24<Enter>');
     const i = () => S.d.items['LA-151'];
     assert.equal(i().far[0].team, 'web');
     assert.match(S.toast, /WEB-24 of team web until that is done/);
@@ -2529,17 +2682,17 @@ const T = {
     assert.equal(i().far, undefined);
     assert.match(S.d.needs[0].a, /Team web finished WEB-24/);
     assert.match(S.d.feed[0][3] + S.d.feed[0][4], /LA-151 is no longer blocked/);
-    const M = run('2jBbmb-47<Enter>BT');
+    const M = run('2zjBbmb-47<Enter>BT');
     assert.equal(M.d.items['LA-151'].far, undefined);
     assert.equal(M.d.needs[0].key, 'LA-151');
-    const N = run('2jBbmb-47<Enter>B1');
+    const N = run('2zjBbmb-47<Enter>B1');
     assert.equal(N.d.items['LA-151'].far, undefined);
-    const B = run('2jBb138<Enter>Bbweb-24<Enter>');
+    const B = run('2zjBb138<Enter>Bbweb-24<Enter>');
     assert.match(B.toast, /LA-138 and WEB-24 of team web until both/);
     run('B2', B);
     assert.equal(B.d.items['LA-151'].far, undefined);
     assert.equal(B.d.items['LA-151'].waits[0], 'LA-138');
-    const C = run('2jBbweb-24<Enter>S2:24<Enter>xS1');
+    const C = run('2zjBbweb-24<Enter>S2:24<Enter>xS1');
     assert.equal(C.d.items['LA-151'].far, undefined);
     assert.match(C.d.needs[0].a, /closed/);
     const Q = run('2mtwS25mbS1');
@@ -2550,7 +2703,7 @@ const T = {
     D.d.sent[0].x = 1;
     run('u', D);
     assert.equal(D.d.items['LA-130'].waits[0], 'LA-142');
-    assert.match(A.render(run('2jBbwrite the pricing')).text(), /team web/);
+    assert.match(A.render(run('2zjBbwrite the pricing')).text(), /team web/);
   },
   'nothing sticks out': () => {
     for (const team of ['', 'S2'])

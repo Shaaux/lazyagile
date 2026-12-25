@@ -25,8 +25,8 @@ tags: [design, design-note]
 ![[pending-change.mmd]]
 
 ## Design
-- **`H L`** move to the next column. In a column with several statuses, the app picks the first one Jira allows.
-- **`J K`** change the place in the column. Jira has one order for the whole board, so the app places the item directly before or after its new neighbor. Subtasks follow their item, and a message says so.
+- **`H L`** move to the next column. On a subtask, they change its status to that of the next column, and the subtask stays on the card of its item. In a column with several statuses, the app picks the first one Jira allows.
+- **`J K`** change the place in the column. Jira has one order for the whole board, so the app places the item directly before or after its new neighbor. A subtask can't be placed with them yet, and a message says so.
 - **`m`** opens a menu with every status, the planned sprints and the backlog. It opens immediately, and Jira's answer then marks what isn't allowed. A subtask only gets statuses, because it stays in its item's sprint.
 - **Required fields**: the app asks for those that have no value yet. Jira sometimes only names a field when it refuses, and that field may not belong to the move. The app then reads which fields the item has, saves the answer on the item and tries the move again. If Jira names no field, or one we can't ask for, its message shows and says to fill it in in Jira.
 - **Queue**: changes to one item are sent one after another, and so are all changes of place on the board, because each one depends on the order before it. If one is refused, the later ones for that item are taken back too. Assigning the item to me stays, because it belongs to a move that Jira already has.
@@ -92,6 +92,7 @@ Ask Jira first and move the card after its answer. Then every move waits for the
 | Required fields | Known in advance. Named only when refusing, on the move and on the item. Not named. Left. Unsupported | integration |
 | Assigned to me | Nobody has it, someone took it just before, assigning refused, connection lost in between | integration |
 | Cursor moves with the card | `H L J K` | unit |
+| Subtask stays on its card | `H L m`, with an item in another column | unit |
 | Two quick moves | First refused, both taken back | unit |
 | Two quick changes of place | On two items, where the second depends on the first | integration |
 | Lost answers | Drop the answer, or make it unreadable, at each request of each kind of change. Then a check where it arrived, didn't, or the item is gone | integration |

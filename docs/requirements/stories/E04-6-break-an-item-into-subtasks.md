@@ -15,6 +15,6 @@ tags: [requirements, story]
 As a developer, I want to split an item into subtasks, so that several people can work on one story.
 - `A` adds one. A subtask has its own status, person, description, due date, branch and blocked mark.
 - A subtask has the same epic and sprint as its item. It has no estimate and no subtasks.
-- `space` on the card finishes a subtask or reopens it.
+- `space` on the card finishes a subtask or reopens it. `J K` change the order of the subtasks.
 - When the last subtask is done, Lazyagile shows a message but doesn't move the item.
 - If I finish an item with open subtasks, a message names them.
