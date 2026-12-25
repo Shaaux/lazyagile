@@ -12,10 +12,9 @@ sequenceDiagram
         and
             T->>+J: numbers, the same way as when loading
             J--)-T: numbers
-        and
-            T->>+J: items changed in the last minutes
-            J--)-T: items
         end
+        T->>+J: items changed in the last minutes, also subtasks on the whole site
+        J--)-T: items
         opt a number is not known yet
             T->>+J: those items
             J--)-T: items

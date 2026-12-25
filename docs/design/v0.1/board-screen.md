@@ -29,11 +29,11 @@ There is no diagram, because this only turns the state into a picture.
 
 ### Interfaces
 ```rust
-struct Card { item: ItemId, under: Option<ItemId> }       // under: its item, if that is in the same column
+struct Card { item: ItemId, parent_card: Option<ItemId> }       // parent_card: its item, if that is in the same column
 
 /// One list of cards per column, in order.
 fn cards(board: &OpenBoard, subtasks: bool) -> Vec<Vec<Card>>;
-fn total(board: &OpenBoard, column: usize) -> Total;      // items, and points or hours
+fn column_total(board: &OpenBoard, column: usize) -> Total;      // items, and points or hours
 ```
 
 ## Simpler option
