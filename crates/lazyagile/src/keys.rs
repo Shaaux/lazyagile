@@ -401,7 +401,7 @@ fn is_two_key_sequence(key: &str) -> bool {
 
 #[allow(
     clippy::wildcard_enum_match_arm,
-    reason = "most keys only need the name that crossterm gives them"
+    reason = "crossterm names the other keys the same on every system"
 )]
 pub fn name(event: &KeyEvent) -> Option<String> {
     if event.kind == KeyEventKind::Release {
@@ -414,6 +414,8 @@ pub fn name(event: &KeyEvent) -> Option<String> {
         KeyCode::Char(' ') => "space".into(),
         KeyCode::Char(char) => char.to_string(),
         KeyCode::Enter => "enter".into(),
+        KeyCode::Backspace => "backspace".into(),
+        KeyCode::Delete => "delete".into(),
         KeyCode::Null
         | KeyCode::CapsLock
         | KeyCode::ScrollLock
@@ -494,6 +496,8 @@ mod tests {
             (KeyCode::Tab, "tab"),
             (KeyCode::F(1), "f1"),
             (KeyCode::Char(' '), "space"),
+            (KeyCode::Backspace, "backspace"),
+            (KeyCode::Delete, "delete"),
         ] {
             assert_eq!(named(code, none).as_deref(), Some(name));
         }
