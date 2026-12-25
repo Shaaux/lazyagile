@@ -529,11 +529,11 @@ fn picks_a_board_from_the_list() {
     let mut state = started(None);
     sign_in(&mut state, Ok(()));
     let list = Answer::Boards(names(&["7", "8", "9"]));
-    let details = |id| Question::Details(BoardId::new(id));
+    let details = |id| Question::BoardDetails(BoardId::new(id));
 
     let tasks = answer(&mut state, Question::Boards, Ok(list));
     assert_eq!(tasks, ["7", "8", "9"].map(|id| Task::Ask(details(id))));
-    let eight = Answer::Details(Box::new(with_id("8")));
+    let eight = Answer::BoardDetails(Box::new(with_id("8")));
     assert_eq!(answer(&mut state, details("8"), Ok(eight)), []);
     type_keys(&mut state, "q");
     assert_eq!(message(&state), "Pick a board, or leave with ctrl-c");
@@ -862,7 +862,11 @@ fn a_window_opens_once_and_comes_on_top() {
         Window::Boards(_) => "boards",
         Window::Keys { .. } => "keys",
         Window::Account { .. } => "account",
-        Window::SignIn(_) | Window::Move(_) | Window::Form(_) | Window::KeepInFile(_) => "other",
+        Window::SignIn(_)
+        | Window::Card(_)
+        | Window::Move(_)
+        | Window::Form(_)
+        | Window::KeepInFile(_) => "other",
     });
     assert_eq!(kinds.collect::<Vec<_>>(), ["boards", "account", "keys"]);
     type_keys(&mut state, "2");

@@ -494,7 +494,9 @@ fn the_menu_moves_an_item_anywhere() {
     ] {
         let mut state = state();
         let mut tasks = type_keys(&mut state, keys);
-        tasks.extend(press(&mut state, KeyCode::Enter));
+        if state.place() == Place::Menu {
+            tasks.extend(press(&mut state, KeyCode::Enter));
+        }
 
         let (_, change) = only_save(tasks);
 

@@ -59,7 +59,7 @@ pub fn leave_when_saved(state: &mut State) -> Vec<Task> {
             state.board = None;
             state
                 .windows
-                .retain(|window| !matches!(window, Window::Move(_)));
+                .retain(|window| !matches!(window, Window::Move(_) | Window::Card(_)));
             state.next_board = Some(board);
         }
     }
@@ -76,12 +76,14 @@ fn why_nothing_can_change(connection: Connection) -> Option<&'static str> {
 
 fn item_to_change(state: &mut State, needed: fn(&Rights) -> bool) -> Option<Item> {
     let open = state.board.as_ref()?;
-    let under_cursor = open.cursor().item.as_ref();
-    let item = under_cursor.and_then(|id| open.shown(id));
+    let item = state.item_in_front();
     let may = |item: &Item| open.rights.get(&item.project).is_none_or(needed);
     let problem = match (&item, why_nothing_can_change(state.connection)) {
         (None, _) => "There is no card here",
         (Some(_), Some(reason)) => reason,
+        (Some(item), None) if open.last_from_jira(&item.id).is_none() => {
+            "This item isn't on the board any more, so it can't change here"
+        }
         (Some(item), None) if !may(item) => "You don't have the right to do this in Jira",
         (Some(_), None) => return item,
     };
@@ -396,6 +398,7 @@ pub fn close_forms_of_gone_changes(state: &mut State) {
         | Window::Account { .. }
         | Window::Boards(_)
         | Window::SignIn(_)
+        | Window::Card(_)
         | Window::Move(_)
         | Window::KeepInFile(_) => true,
     });

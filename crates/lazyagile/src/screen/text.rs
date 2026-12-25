@@ -31,7 +31,7 @@ pub fn wrap(text: &str, cells: usize) -> Vec<String> {
             }
             lines.push(std::mem::take(&mut line));
         }
-        let mut pieces = break_word(word, cells);
+        let mut pieces = break_by_width(word, cells);
         line = pieces.pop().unwrap_or_default();
         lines.append(&mut pieces);
     }
@@ -41,10 +41,10 @@ pub fn wrap(text: &str, cells: usize) -> Vec<String> {
     lines
 }
 
-fn break_word(word: &str, cells: usize) -> Vec<String> {
+pub fn break_by_width(text: &str, cells: usize) -> Vec<String> {
     let mut pieces = Vec::new();
     let mut piece = String::new();
-    for letter in Span::raw(word).styled_graphemes(Style::new()) {
+    for letter in Span::raw(text).styled_graphemes(Style::new()) {
         if !piece.is_empty() && width(&piece) + width(letter.symbol) > cells {
             pieces.push(std::mem::take(&mut piece));
         }

@@ -77,14 +77,16 @@ pub enum Place {
     Boards,
     Text,
     Question,
+    Card,
     Menu,
     Choices,
 }
 
 impl Place {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Board,
         Self::Everywhere,
+        Self::Card,
         Self::Menu,
         Self::Choices,
         Self::Boards,
@@ -101,6 +103,7 @@ impl Place {
             Self::Boards => "In the list of boards",
             Self::Text => "While typing",
             Self::Question => "At a question",
+            Self::Card => "On the card of an item",
             Self::Menu => "In the menu to move",
             Self::Choices => "In a list of choices",
         }
@@ -146,6 +149,12 @@ pub const KEYS: &[Entry] = &[
     ),
     entry(
         Place::Board,
+        &[("enter", Action::Enter)],
+        "everything about this item",
+        Some("open"),
+    ),
+    entry(
+        Place::Board,
         &[("gg", Action::First), ("G", Action::Last)],
         "first card, last card",
         None,
@@ -183,6 +192,34 @@ pub const KEYS: &[Entry] = &[
         "hide or show subtasks",
         Some("subtasks"),
     ),
+    entry(
+        Place::Card,
+        &[("j", Action::Down), ("k", Action::Up)],
+        "next subtask, previous subtask, or scroll",
+        Some("subtask"),
+    ),
+    entry(
+        Place::Card,
+        &[("gg", Action::First), ("G", Action::Last)],
+        "to the top, to the end",
+        None,
+    ),
+    entry(
+        Place::Card,
+        &[("enter", Action::Enter)],
+        "open the subtask",
+        Some("open"),
+    ),
+    Entry {
+        needs: Some(|rights| rights.move_items || rights.order),
+        ..entry(
+            Place::Card,
+            &[("m", Action::ShowMoveMenu)],
+            "move it to a status, sprint or backlog",
+            Some("move"),
+        )
+    },
+    entry(Place::Card, &[("q", Action::Back)], "back", Some("back")),
     entry(
         Place::Menu,
         &[("j", Action::Down), ("k", Action::Up)],
@@ -349,7 +386,12 @@ fn works_in(place: Place, action: Action) -> bool {
                 | Action::ShowBoards
                 | Action::ShowAccount
         ),
-        Place::Everywhere | Place::Board | Place::Reading | Place::Boards | Place::Text => true,
+        Place::Card
+        | Place::Everywhere
+        | Place::Board
+        | Place::Reading
+        | Place::Boards
+        | Place::Text => true,
     }
 }
 

@@ -16,6 +16,7 @@ pub fn hidden_lines(state: &State) -> usize {
         | Some(
             Window::Boards(_)
             | Window::SignIn(_)
+            | Window::Card(_)
             | Window::Move(_)
             | Window::Form(_)
             | Window::KeepInFile(_),

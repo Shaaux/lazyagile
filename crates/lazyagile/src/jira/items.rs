@@ -127,12 +127,20 @@ fn or_default<'de, D: Deserializer<'de>, T: Default + Deserialize<'de>>(
     Ok(Option::deserialize(raw)?.unwrap_or_default())
 }
 
-/// Jira writes `2026-12-24T13:00:00.000+0100`.
 pub(super) fn jira_time<'de, D: Deserializer<'de>>(raw: D) -> Result<Timestamp, D::Error> {
     let text = String::deserialize(raw)?;
-    Timestamp::strptime("%Y-%m-%dT%H:%M:%S%.f%z", &text)
-        .or_else(|_| text.parse())
-        .map_err(serde::de::Error::custom)
+    read_time(&text).map_err(serde::de::Error::custom)
+}
+
+/// Jira writes `2026-12-24T13:00:00.000+0100`.
+pub(super) fn read_time(text: &str) -> Result<Timestamp, jiff::Error> {
+    Timestamp::strptime("%Y-%m-%dT%H:%M:%S%.f%z", text).or_else(|_| text.parse())
+}
+
+impl RawItem {
+    pub(super) fn other_fields(&self) -> Value {
+        Value::Object(self.fields.other.clone())
+    }
 }
 
 impl Jira {
@@ -357,7 +365,7 @@ pub(super) fn to_items(raw: Vec<RawItem>, board: &Board) -> Vec<Item> {
     raw.into_iter().map(|raw| to_item(raw, board)).collect()
 }
 
-fn to_item(raw: RawItem, board: &Board) -> Item {
+pub(super) fn to_item(raw: RawItem, board: &Board) -> Item {
     let fields = raw.fields;
     let number = |id: &str| fields.other.get(id).and_then(Value::as_f64);
     let estimate = match &board.estimate {

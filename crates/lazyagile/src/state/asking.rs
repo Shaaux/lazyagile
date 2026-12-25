@@ -6,9 +6,9 @@ use std::time::{Duration, Instant};
 
 use rules::{Board, BoardId, Item, ItemId, Kind, KindId, ProjectId, Rights, Workflow};
 
-use super::{Connection, Menu, State, Task, Window};
+use super::{Connection, Menu, State, Task, Window, item_card};
 use crate::board::{Checked, OpenBoard, Progress};
-use crate::jira::{BoardName, JiraError, Moves};
+use crate::jira::{BoardName, Details, JiraError, Moves};
 use crate::screen;
 
 const TIME_BETWEEN_CHECKS: Duration = Duration::from_secs(10);
@@ -21,11 +21,12 @@ const MAX_LARGE_AT_ONCE: usize = 4;
 pub enum Question {
     SignIn,
     Boards,
-    Details(BoardId),
+    BoardDetails(BoardId),
     Board(BoardId),
     Order,
     Items(Vec<ItemId>),
     Rights(ProjectId),
+    ItemDetails(ItemId),
     Moves {
         menu: u32,
         item: ItemId,
@@ -41,12 +42,13 @@ pub enum Question {
 #[derive(Clone, Debug)]
 pub enum Answer {
     Boards(Vec<BoardName>),
-    Details(Box<Board>),
+    BoardDetails(Box<Board>),
     Board(Box<Board>),
     Order(Vec<ItemId>),
     Items(Vec<ItemId>, Vec<Item>),
     Rights(ProjectId, Rights),
     Checked(Checked),
+    ItemDetails(Box<Details>),
     Moves { menu: u32, moves: Moves },
     Workflow(ProjectId, KindId, Workflow),
 }
@@ -97,13 +99,18 @@ impl Asking {
     fn may_start(&self, question: &Question) -> bool {
         let is_check = |question: &Question| matches!(question, Question::Check { .. });
         let is_same = |other: &Question| question == other || is_check(question) && is_check(other);
-        let is_large =
-            |question: &Question| matches!(question, Question::Items(_) | Question::Details(_));
+        let is_large = |question: &Question| {
+            matches!(question, Question::Items(_) | Question::BoardDetails(_))
+        };
         let full =
             self.underway.iter().filter(|other| is_large(other)).count() >= MAX_LARGE_AT_ONCE;
         !(self.underway.iter().any(is_same)
             || self.resting.iter().any(|(other, _)| is_same(other))
             || is_large(question) && full)
+    }
+
+    pub fn has_failed(&self, question: &Question) -> bool {
+        self.resting.iter().any(|(other, _)| other == question)
     }
 
     fn items_underway(&self) -> HashSet<&ItemId> {
@@ -157,7 +164,12 @@ fn wanted_questions(state: &State) -> Vec<Question> {
             }
             let room = screen::boards_that_fit(state.size);
             let ids = list.visible_without_details(room);
-            wanted.extend(ids.into_iter().map(Question::Details));
+            wanted.extend(ids.into_iter().map(Question::BoardDetails));
+        }
+        if let Window::Card(card) = window
+            && state.needs_details(card)
+        {
+            wanted.push(Question::ItemDetails(card.item.id.clone()));
         }
         if let Window::Move(menu) = window {
             wanted.extend(questions_about_menu(menu, state));
@@ -265,6 +277,8 @@ pub fn handle_failure(state: &mut State, question: Question, error: &JiraError) 
                 // Not everyone may see it, and the menu works without it too.
                 let workflow = (project.clone(), kind.id.clone());
                 state.workflows.insert(workflow, None);
+            } else if let (Question::ItemDetails(item), JiraError::NotFound) = (&question, error) {
+                item_card::close_card_of_gone_item(state, item);
             } else if matches!(question, Question::Board(_)) && is_final {
                 state.next_board = None;
                 state.message = Some(format!(
@@ -318,7 +332,7 @@ mod tests {
         asking.underway.push(items(9));
 
         assert!(!asking.may_start(&items(8)));
-        assert!(!asking.may_start(&Question::Details(BoardId::new("7"))));
+        assert!(!asking.may_start(&Question::BoardDetails(BoardId::new("7"))));
         assert!(asking.may_start(&Question::Order));
     }
 }

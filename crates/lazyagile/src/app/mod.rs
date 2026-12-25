@@ -185,7 +185,7 @@ async fn ask_jira(
     Ok(match question {
         Question::SignIn => return Err(JiraError::Unexpected),
         Question::Boards => Answer::Boards(jira.boards().await?),
-        Question::Details(id) => Answer::Details(Box::new(jira.board(&id).await?)),
+        Question::BoardDetails(id) => Answer::BoardDetails(Box::new(jira.board(&id).await?)),
         Question::Board(id) => Answer::Board(Box::new(jira.board(&id).await?)),
         Question::Order => Answer::Order(jira.item_ids(&board?).await?),
         Question::Items(ids) => {
@@ -195,6 +195,10 @@ async fn ask_jira(
         Question::Rights(project) => {
             let rights = jira.rights(&project).await?;
             Answer::Rights(project, rights)
+        }
+        Question::ItemDetails(item) => {
+            let details = jira.details(&item, &board?).await?;
+            Answer::ItemDetails(Box::new(details))
         }
         Question::Moves { menu, item } => {
             let moves = jira.moves(&item).await?;

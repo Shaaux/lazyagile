@@ -4,6 +4,9 @@ mod changes;
 #[cfg(test)]
 mod changes_tests;
 mod form;
+mod item_card;
+#[cfg(test)]
+mod item_card_tests;
 mod keys;
 mod menu;
 #[cfg(test)]
@@ -36,6 +39,7 @@ pub use changes::{AfterSaving, SentChange};
 #[cfg(test)]
 pub use form::FieldQuestion;
 pub use form::{Form, Input, Pick};
+pub use item_card::ItemCard;
 pub use menu::{CanMove, Menu};
 pub use sign_in::{SignIn, Step};
 
@@ -100,6 +104,7 @@ pub enum Window {
     Account { top: usize },
     Boards(BoardList),
     SignIn(Box<SignIn>),
+    Card(Box<ItemCard>),
     Move(Box<Menu>),
     Form(Form),
     KeepInFile(Token),
@@ -170,6 +175,7 @@ impl State {
             None => Place::Board,
             Some(Window::Keys { .. } | Window::Account { .. }) => Place::Reading,
             Some(Window::Boards(_)) => Place::Boards,
+            Some(Window::Card(_)) => Place::Card,
             Some(Window::Move(_)) => Place::Menu,
             Some(Window::Form(form)) => match form.question().map(|question| &question.input) {
                 Some(Input::Pick(_)) => Place::Choices,
@@ -295,8 +301,7 @@ impl State {
 
     fn rights_here(&self) -> Option<&Rights> {
         let open = self.board.as_ref()?;
-        let item = open.last_from_jira(open.cursor().item.as_ref()?)?;
-        open.rights.get(&item.project)
+        open.rights.get(&self.item_in_front()?.project)
     }
 
     pub fn may_use(&self, entry: &Entry) -> bool {
@@ -311,6 +316,7 @@ pub fn update(state: &mut State, message: Message, now: Now) -> Vec<Task> {
     state.now = now;
     let mut tasks = handle_message(state, message);
     changes::close_forms_of_gone_changes(state);
+    item_card::refresh_cards(state);
     tasks.extend(changes::leave_when_saved(state));
     show_board_list_if_no_board_is_open(state);
     tasks.extend(asking::start_wanted_questions(state));
@@ -475,7 +481,7 @@ fn answered(state: &mut State, question: Question, result: Result<Answer, JiraEr
     }
     match answer {
         Answer::Boards(names) => board_names_arrived(state, names),
-        Answer::Details(board) => {
+        Answer::BoardDetails(board) => {
             if let Some(list) = state.board_list() {
                 list.details.insert(board.id.clone(), *board);
             }
@@ -493,6 +499,7 @@ fn answered(state: &mut State, question: Question, result: Result<Answer, JiraEr
             changes::apply_check(state, checked);
             mark_up_to_date(state);
         }
+        Answer::ItemDetails(details) => item_card::details_arrived(state, &details),
         Answer::Moves { menu: id, moves } => {
             if let Some(menu) = state.menu().filter(|menu| menu.id == id) {
                 menu.item.status = moves.status;
