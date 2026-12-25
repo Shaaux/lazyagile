@@ -220,6 +220,17 @@ mod tests {
     }
 
     #[test]
+    fn an_item_of_an_epic_shows_its_estimate() {
+        let of_an_epic = Item {
+            parent: subtask("8", "90", "open").parent,
+            estimate: Some(3.0),
+            ..titled("Title")
+        };
+
+        assert!(shown(of_an_epic, 40, false)[0].ends_with("|3"));
+    }
+
+    #[test]
     fn a_long_title_is_cut_on_a_narrow_card() {
         let title = |cells, selected| {
             let rows = shown(titled("one two three four five six"), cells, selected);
